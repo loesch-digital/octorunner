@@ -1,5 +1,6 @@
 import AppKit
 import CoreModels
+import Darwin
 import Foundation
 import OSLog
 
@@ -205,9 +206,21 @@ public enum AppUpdateHandoff {
         _ = try await open(journal.update.installed, arguments: [])
     }
 
+    nonisolated static func hasProcessExited(_ pid: pid_t, appKitReportsExit: @autoclosure () -> Bool = false) -> Bool {
+        // AppKit can return -1 for a candidate that exited before open() returned.
+        guard pid > 0 else { return appKitReportsExit() }
+        // AppKit can keep an exited app marked as running while its helper is
+        // still in the same process coalition. Check the kernel's PID state.
+        return kill(pid, 0) == -1 && errno == ESRCH
+    }
+
+    private static func hasExited(_ application: NSRunningApplication) -> Bool {
+        hasProcessExited(application.processIdentifier, appKitReportsExit: application.isTerminated)
+    }
+
     private static func otherInstances(_ identifier: String) -> [NSRunningApplication] {
         NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
-            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated }
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !hasExited($0) }
     }
 
     private static func readManifest(_ path: String) -> StagedAppUpdate? {
@@ -231,10 +244,7 @@ public enum AppUpdateHandoff {
             withExtendedLifetime(installer) {}
         }
         do {
-            let parent = NSRunningApplication(processIdentifier: parentPID)
-            try await wait(until: {
-                parent?.isTerminated ?? (kill(parentPID, 0) != 0 && errno == ESRCH)
-            }, timeout: .seconds(120))
+            try await wait(until: { hasProcessExited(parentPID) }, timeout: .seconds(120))
             guard FileManager.default.fileExists(atPath: update.approval.path) else { return }
             lease = try AppUpdateJournal.lease(exclusive: true)
             guard lease != nil else { throw AppUpdateError.couldNotReplace }
@@ -301,14 +311,14 @@ public enum AppUpdateHandoff {
         let application = try await open(url, arguments: [startupArgument, update.manifest.path])
         do {
             try await wait(until: {
-                if application.isTerminated { throw AppUpdateError.couldNotStart }
+                if hasExited(application) { throw AppUpdateError.couldNotStart }
                 let receipt = try? String(contentsOf: update.receipt, encoding: .utf8)
                 return receipt == String(application.processIdentifier)
             }, timeout: .seconds(30))
         } catch {
-            if !application.isTerminated {
+            if !hasExited(application) {
                 _ = application.forceTerminate()
-                do { try await wait(until: { application.isTerminated }, timeout: .seconds(5)) }
+                do { try await wait(until: { hasExited(application) }, timeout: .seconds(5)) }
                 catch { throw AppUpdateError.manualRecoveryRequired }
             }
             throw AppUpdateError.couldNotStart
