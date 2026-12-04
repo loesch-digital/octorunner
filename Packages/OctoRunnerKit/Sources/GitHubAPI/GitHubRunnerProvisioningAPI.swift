@@ -95,13 +95,13 @@ public actor GitHubRunnerProvisioningClient {
 
     public func fetchUserRepositories(token: String) async throws -> [GitHubRepositorySummaryDTO] {
         let url = URL(string: "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET")
+        let data = try await sendRequest(url: url, token: token, method: "GET").data
         return try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: data)
     }
 
     public func fetchUserOrganizations(token: String) async throws -> [GitHubOrganizationSummaryDTO] {
         let url = URL(string: "https://api.github.com/user/orgs?per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET")
+        let data = try await sendRequest(url: url, token: token, method: "GET").data
         return try JSONDecoder().decode([GitHubOrganizationSummaryDTO].self, from: data)
     }
 
@@ -117,8 +117,13 @@ public actor GitHubRunnerProvisioningClient {
             endpointURL = URL(string: "https://api.github.com/orgs/\(owner)/actions/runners/downloads")!
         }
 
-        let data = try await sendRequest(url: endpointURL, token: token, method: "GET")
-        let packages = try JSONDecoder().decode([GitHubRunnerDownloadDTO].self, from: data)
+        let response = try await sendRequest(url: endpointURL, token: token, method: "GET")
+        let packages = try JSONDecoder().decode([GitHubRunnerDownloadDTO].self, from: response.data)
+        if response.statusCode == 200, packages.isEmpty {
+            let package = try await GitHubRunnerRelease.latestArm64Download(transport: transport)
+            try Task.checkCancellation()
+            return package
+        }
         guard let match = packages.first(where: { $0.os == "osx" && $0.architecture == "arm64" }) else {
             throw GitHubProvisioningError.noArm64RunnerPackageFound
         }
@@ -137,7 +142,7 @@ public actor GitHubRunnerProvisioningClient {
             endpointURL = URL(string: "https://api.github.com/orgs/\(owner)/actions/runners/registration-token")!
         }
 
-        let data = try await sendRequest(url: endpointURL, token: token, method: "POST")
+        let data = try await sendRequest(url: endpointURL, token: token, method: "POST").data
         return try JSONDecoder().decode(GitHubRegistrationTokenDTO.self, from: data)
     }
 
@@ -156,7 +161,7 @@ public actor GitHubRunnerProvisioningClient {
         }
 
         let body = try JSONSerialization.data(withJSONObject: ["labels": labels])
-        let data = try await sendRequest(url: endpointURL, token: token, method: "PUT", body: body)
+        let data = try await sendRequest(url: endpointURL, token: token, method: "PUT", body: body).data
         let response = try JSONDecoder().decode(LabelResponse.self, from: data)
         return response.labels.map(\.name)
     }
@@ -192,7 +197,9 @@ public actor GitHubRunnerProvisioningClient {
         return (parts[0], parts.count == 2 ? parts[1] : nil)
     }
 
-    private func sendRequest(url: URL, token: String, method: String, body: Data? = nil) async throws -> Data {
+    private func sendRequest(
+        url: URL, token: String, method: String, body: Data? = nil
+    ) async throws -> GitHubActionsHTTPResponse {
         try Task.checkCancellation()
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw GitHubProvisioningError.missingAuthToken
@@ -213,6 +220,6 @@ public actor GitHubRunnerProvisioningClient {
         guard (200..<300).contains(response.statusCode) else {
             throw GitHubProvisioningError.httpError(response.statusCode, "Runner API request failed.")
         }
-        return response.data
+        return response
     }
 }
