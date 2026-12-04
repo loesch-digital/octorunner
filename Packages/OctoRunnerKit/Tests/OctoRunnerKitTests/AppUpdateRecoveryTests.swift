@@ -22,6 +22,28 @@ struct AppUpdateRecoveryTests {
         #expect(terminationReturned)
     }
 
+    @Test("The installer can tell an exited process from one still running")
+    func installerUsesKernelProcessState() throws {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/cat")
+        let input = Pipe()
+        process.standardInput = input
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        let pid = process.processIdentifier
+
+        #expect(!AppUpdateHandoff.hasProcessExited(pid))
+        try input.fileHandleForWriting.close()
+        process.waitUntilExit()
+        #expect(AppUpdateHandoff.hasProcessExited(pid))
+    }
+
+    @Test("A missing PID requires AppKit confirmation that the application exited")
+    func installerHandlesMissingProcessIdentifier() {
+        #expect(!AppUpdateHandoff.hasProcessExited(-1))
+        #expect(AppUpdateHandoff.hasProcessExited(-1, appKitReportsExit: true))
+    }
+
     @Test("A corrupt archive leaves the installed app and staging directory intact")
     func corruptArchive() async throws {
         try await withUpdateDirectory { directory in
