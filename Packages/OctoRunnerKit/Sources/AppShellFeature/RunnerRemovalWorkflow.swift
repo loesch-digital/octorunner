@@ -12,12 +12,24 @@ struct RunnerRemovalJob: Equatable, Identifiable {
     let name: String
 }
 
+struct RunnerRemovalWorker: Equatable {
+    let pid: Int32
+    let startedAt: Date
+}
+
 enum RunnerRemovalActivity: Equatable {
     case idle
-    case busy([RunnerRemovalJob])
+    case busy([RunnerRemovalJob], worker: RunnerRemovalWorker? = nil)
     case unknown
 
     var requiresConfirmation: Bool { self != .idle }
+
+    func verifyReview(_ reviewed: Self) throws {
+        if requiresConfirmation, self != reviewed { throw RunnerRemovalNeedsReview(activity: self) }
+        if case .busy(let jobs, nil) = self, jobs.isEmpty {
+            throw RunnerRemovalError.jobIdentityUnavailable
+        }
+    }
 }
 
 struct RunnerRemovalNeedsReview: Error {
@@ -56,7 +68,11 @@ final class RunnerRemovalWorkflow {
         let remaining = selection.subtracting(completed)
         if !remaining.isEmpty {
             let fresh = try await activity()
-            if fresh.requiresConfirmation, fresh != confirmed { return .review(fresh) }
+            do {
+                try fresh.verifyReview(confirmed)
+            } catch let review as RunnerRemovalNeedsReview {
+                return .review(review.activity)
+            }
             try await validate(remaining)
             for action in RunnerRemovalAction.allCases where remaining.contains(action) {
                 do {

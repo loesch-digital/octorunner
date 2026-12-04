@@ -26,6 +26,8 @@ final class RunnerRemovalOperations {
     private let remote = GitHubRunnerSyncActor()
     private let sampler = RunnerProcessSampler()
     private let storage = RunnerRemovalStorage()
+    private var installation: RunnerRemovalStorage.Installation?
+    private var hasDirectReservation = false
     private(set) var verifiedPaths: RunnerRemovalStorage.Paths?
 
     init(runner: RunnerEntity, account: GitHubAccountEntity?, context: ModelContext, supervisor: RunnerSupervisorActor,
@@ -40,7 +42,8 @@ final class RunnerRemovalOperations {
         workPath = runner.workDirectoryPath
         self.account = account.map(RunnerSyncAccount.init)
         githubAvailable = account != nil && registration != nil
-        serviceAvailable = !runner.isImportedLocal && (mode == .direct || (root != nil && launchAgents != nil))
+        serviceAvailable = !runner.isImportedLocal && registration != nil && root != nil
+            && (mode == .direct || launchAgents != nil)
         self.context = context
         self.supervisor = supervisor
         self.launchAgents = launchAgents
@@ -48,7 +51,11 @@ final class RunnerRemovalOperations {
 
     func inspectStorage() async -> RunnerRemovalStorage.Paths? {
         guard mode != .external, let root, let registration,
-              let verified = try? await storage.inspect(root: root, registration: registration),
+              let reviewedInstallation = try? await storage.inspectInstallation(root: root, registration: registration) else {
+            return nil
+        }
+        installation = reviewedInstallation
+        guard let verified = try? await storage.inspect(installation: reviewedInstallation),
               LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: verified.work)
                 == LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: URL(filePath: workPath)) else { return nil }
         verifiedPaths = verified
@@ -56,22 +63,25 @@ final class RunnerRemovalOperations {
     }
 
     func activity() async throws -> RunnerRemovalActivity {
-        _ = try currentRunner()
+        try await activity(using: try? await remoteLookup())
+    }
+
+    private func activity(using lookup: RunnerLookupResult?) async throws -> RunnerRemovalActivity {
         let identity = root.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:))
-        let lookup = try? await remoteLookup()
         let presence = try? await sampler.sample()
         let local = identity.flatMap { presence?[$0] }
         let runner = try currentRunner()
         let jobs = observedJobs(for: runner)
-        if local?.isWorkerActive == true {
-            return .busy(jobs)
+        let worker = local?.workerPID.flatMap { pid in
+            RunnerLaunchAgentInspector.processStartTime(pid: pid).map { RunnerRemovalWorker(pid: pid, startedAt: $0) }
+        }
+        if local?.isWorkerActive == true || !jobs.isEmpty {
+            return .busy(jobs, worker: worker)
         }
         if case .found(let github, _) = lookup {
-            return github.busy ? .busy(jobs) : (presence == nil && root != nil ? .unknown : .idle)
+            return github.busy ? .busy([]) : (presence == nil && root != nil ? .unknown : .idle)
         }
-        if !jobs.isEmpty || runner.status == .busy {
-            return .busy(jobs)
-        }
+        if runner.status == .busy { return .busy([]) }
         if presence != nil, root != nil, local?.listenerPID == nil, lookup == .notFound || !githubAvailable {
             return .idle
         }
@@ -80,6 +90,8 @@ final class RunnerRemovalOperations {
 
     func validate(_ actions: Set<RunnerRemovalAction>) async throws {
         _ = try currentRunner()
+        if actions.contains(.service) { try await verifyInstallation() }
+        else { try await reserveDirectRemoval() }
         if actions.contains(.github) {
             guard let account else { throw RunnerRemovalError.githubAccountChanged }
             _ = try await client.readToken(for: account.credentialKey)
@@ -103,47 +115,71 @@ final class RunnerRemovalOperations {
     }
 
     func removeEntry() async throws {
-        let direct = mode == .direct
-        if direct {
-            guard await supervisor.reserveRemoval(runnerID: id) else { throw RunnerSupervisionError.operationInProgress }
+        try await reserveDirectRemoval()
+        try Task.checkCancellation()
+        let runner = try currentRunner()
+        try context.transaction {
+            context.delete(runner)
+            context.insert(AuditLogEntity(category: .runnerLifecycle, severity: .warning,
+                title: "Runner Removed from Pool", summary: "Removed runner \(name) (\(id.uuidString)) from local pool",
+                actorAccountLogin: try activeAccount()?.login, targetRunnerName: name))
         }
-        do {
-            try Task.checkCancellation()
-            let runner = try currentRunner()
-            try context.transaction {
-                context.delete(runner)
-                context.insert(AuditLogEntity(category: .runnerLifecycle, severity: .warning,
-                    title: "Runner Removed from Pool", summary: "Removed runner \(name) (\(id.uuidString)) from local pool",
-                    actorAccountLogin: try activeAccount()?.login, targetRunnerName: name))
-            }
-        } catch {
-            if direct { await supervisor.finishRemoval(runnerID: id, removed: false) }
-            throw error
+        if let root, let registration { LocalRunnerImportStore.rememberRemoval(root: root, configuration: registration) }
+        if hasDirectReservation {
+            hasDirectReservation = false
+            await supervisor.finishRemoval(runnerID: id, removed: true)
         }
-        if direct { await supervisor.finishRemoval(runnerID: id, removed: true) }
+    }
+
+    func releaseReservation() async {
+        guard hasDirectReservation else { return }
+        hasDirectReservation = false
+        await supervisor.finishRemoval(runnerID: id, removed: false)
+    }
+
+    private func reserveDirectRemoval() async throws {
+        guard mode == .direct, !hasDirectReservation else { return }
+        guard await supervisor.reserveRemoval(runnerID: id) else {
+            throw RunnerRemovalError.directServiceRunning
+        }
+        hasDirectReservation = true
+    }
+
+    private func verifyInstallation() async throws {
+        guard let installation else { throw RunnerSupervisionError.notManaged }
+        try await storage.revalidateInstallation(installation)
+        _ = try currentRunner()
     }
 
     private func stopService(reviewed: RunnerRemovalActivity) async throws {
         guard serviceAvailable else { throw RunnerSupervisionError.notManaged }
-        let currentActivity = try await requireReviewedActivity(reviewed)
         if mode == .direct {
+            let runtime = await supervisor.snapshot(runnerID: id)
+            try await verifyInstallation()
+            let currentActivity = try await requireReviewedActivity(reviewed)
             do {
-                if currentActivity.requiresConfirmation || reviewed == .unknown {
-                    try await supervisor.forceStop(runnerID: id)
+                if case .busy(_, .some) = currentActivity, runtime?.pid != nil {
+                    guard let generation = runtime?.generation else { throw RunnerSupervisionError.operationInProgress }
+                    try await supervisor.forceStop(runnerID: id, expectedGeneration: generation)
                 } else {
                     try await supervisor.stop(runnerID: id)
                 }
             } catch RunnerSupervisionError.runnerBusy {
-                let runner = try currentRunner()
-                throw RunnerRemovalNeedsReview(activity: .busy(observedJobs(for: runner)))
-            } catch RunnerSupervisionError.activityUnknown {
-                throw RunnerRemovalNeedsReview(activity: .unknown)
+                let fresh = try await activity()
+                if fresh != reviewed { throw RunnerRemovalNeedsReview(activity: fresh) }
+                throw RunnerRemovalError.jobIdentityUnavailable
             }
+            try await reserveDirectRemoval()
         } else {
             guard let root, let launchAgents else { throw RunnerSupervisionError.notManaged }
             try await launchAgents.uninstallDefinition(
                 .init(name: name, rootDirectory: root, label: RunnerServiceLabel.forRunner(named: name))
-            ) { _ = try await self.requireReviewedActivity(reviewed) }
+            ) {
+                guard try await self.requireReviewedActivity(reviewed) != .unknown else {
+                    throw RunnerRemovalError.jobIdentityUnavailable
+                }
+                try await self.verifyInstallation()
+            }
         }
     }
 
@@ -181,14 +217,10 @@ final class RunnerRemovalOperations {
         guard let registration, let account else { throw RunnerRemovalError.githubAccountChanged }
         let token = try await client.readToken(for: account.credentialKey)
         try verifyAccount()
-        switch try await remote.lookupRunner(for: registration, token: token) {
+        let lookup = try await remote.lookupRunner(for: registration, token: token)
+        switch lookup {
         case .found(let runner, _):
             guard runner.name == registration.agentName else { throw RunnerRemovalError.targetChanged }
-            if runner.busy {
-                let current = try currentRunner()
-                let fresh = RunnerRemovalActivity.busy(observedJobs(for: current))
-                if fresh != reviewed { throw RunnerRemovalNeedsReview(activity: fresh) }
-            }
         case .notFound:
             let inventory = try await remote.inventory(for: registration.gitHubUrl, token: token)
             try verifyAccount()
@@ -201,6 +233,9 @@ final class RunnerRemovalOperations {
             throw RunnerRemovalError.githubStatusUnavailable
         }
         try await client.removeRunnerRegistration(scopeURL: registration.gitHubUrl, runnerID: registration.agentId, token: token) {
+            let fresh = try await self.activity(using: lookup)
+            try fresh.verifyReview(reviewed)
+            guard fresh != .unknown else { throw RunnerRemovalError.jobIdentityUnavailable }
             try await self.verifyAccount()
         }
     }
@@ -219,9 +254,7 @@ final class RunnerRemovalOperations {
 
     private func requireReviewedActivity(_ reviewed: RunnerRemovalActivity) async throws -> RunnerRemovalActivity {
         let fresh = try await activity()
-        if fresh.requiresConfirmation, fresh != reviewed {
-            throw RunnerRemovalNeedsReview(activity: fresh)
-        }
+        try fresh.verifyReview(reviewed)
         return fresh
     }
 
@@ -271,4 +304,5 @@ final class RunnerRemovalOperations {
 
 enum RunnerRemovalError: Error {
     case targetChanged, githubAccountChanged, githubStatusUnavailable, serviceStillInstalled
+    case jobIdentityUnavailable, directServiceRunning
 }

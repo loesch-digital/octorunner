@@ -4,6 +4,12 @@ import SyncKit
 
 /// Issues a snapshot of the exact app-owned directories reviewed in the dialog.
 public actor RunnerRemovalStorage {
+    public struct Installation: Sendable {
+        fileprivate let root: URL
+        fileprivate let source: RunnerMigrationSource
+        fileprivate let rootIdentity: stat
+    }
+
     public struct Paths: Sendable {
         public let root: URL
         public let work: URL
@@ -29,7 +35,7 @@ public actor RunnerRemovalStorage {
         self.trash = trash
     }
 
-    public func inspect(root: URL, registration: LocalDotRunnerConfig) throws -> Paths {
+    public func inspectInstallation(root: URL, registration: LocalDotRunnerConfig) throws -> Installation {
         try RunnerProvisionerActor.validateRunnerName(registration.agentName)
         let expected = managedRoot.appending(path: registration.agentName)
         guard root.isFileURL,
@@ -42,6 +48,25 @@ public actor RunnerRemovalStorage {
             throw RunnerSupervisionError.notManaged
         }
 
+        return Installation(root: expected, source: source, rootIdentity: rootIdentity)
+    }
+
+    public func revalidateInstallation(_ installation: Installation) throws {
+        guard RunnerDirectoryFiles.sameFile(try identity(at: installation.root), as: installation.rootIdentity) else {
+            throw RunnerSupervisionError.notManaged
+        }
+        try installation.source.revalidate()
+    }
+
+    public func inspect(root: URL, registration: LocalDotRunnerConfig) throws -> Paths {
+        try inspect(installation: inspectInstallation(root: root, registration: registration))
+    }
+
+    public func inspect(installation: Installation) throws -> Paths {
+        try revalidateInstallation(installation)
+        let expected = installation.root
+        let source = installation.source
+        let rootIdentity = installation.rootIdentity
         let external = RunnerWorkspaceDirectory.location(for: expected, in: workspaceBase)
         switch source.configuration.workFolder {
         case "_work":

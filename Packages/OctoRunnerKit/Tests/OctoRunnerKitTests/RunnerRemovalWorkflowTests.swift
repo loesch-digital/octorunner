@@ -69,6 +69,22 @@ struct RunnerRemovalWorkflowTests {
         #expect(fixture.events.isEmpty)
     }
 
+    @Test func aDifferentUnidentifiedWorkerNeedsItsOwnConfirmation() async throws {
+        let reviewed = RunnerRemovalActivity.busy([], worker: .init(pid: 90, startedAt: .distantPast))
+        let replacement = RunnerRemovalActivity.busy([], worker: .init(pid: 91, startedAt: .distantPast))
+        let fixture = RemovalWorkflowFixture(activity: replacement)
+        #expect(try await fixture.workflow.execute([.service], confirmed: reviewed) == .review(replacement))
+        #expect(fixture.events == ["activity"])
+    }
+
+    @Test func anUnidentifiedRemoteJobCannotBeInterruptedFromAnOldWarning() async throws {
+        let fixture = RemovalWorkflowFixture(activity: .busy([]))
+        await #expect(throws: RunnerRemovalError.jobIdentityUnavailable) {
+            _ = try await fixture.workflow.execute([.github], confirmed: .busy([]))
+        }
+        #expect(fixture.events == ["activity"])
+    }
+
     @Test func removingOnlyTheListEntryDoesNotStopOrUnregister() async throws {
         let fixture = RemovalWorkflowFixture(activity: .busy([]))
         #expect(try await fixture.workflow.execute([], confirmed: .idle) == .complete)

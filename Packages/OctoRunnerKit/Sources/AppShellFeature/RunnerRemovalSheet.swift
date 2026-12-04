@@ -6,7 +6,7 @@ struct RunnerRemovalSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    let operations: RunnerRemovalOperations
+    @State private var operations: RunnerRemovalOperations
     @State private var workflow: RunnerRemovalWorkflow
     @State private var selection: Set<RunnerRemovalAction>
     @State private var available: Set<RunnerRemovalAction>
@@ -18,7 +18,7 @@ struct RunnerRemovalSheet: View {
     @State private var submitTask: Task<Void, Never>?
 
     init(operations: RunnerRemovalOperations) {
-        self.operations = operations
+        _operations = State(initialValue: operations)
         let defaults: Set<RunnerRemovalAction> = Set([
             operations.serviceAvailable ? .service : nil,
             operations.githubAvailable ? .github : nil
@@ -39,10 +39,12 @@ struct RunnerRemovalSheet: View {
             completed: workflow.completed, failure: failure, toggle: setSelected, cancel: { dismiss() }, confirm: submit)
         .interactiveDismissDisabled(applying)
         .task {
-            defer { loading = false }
-            activity = (try? await operations.activity()) ?? .unknown
+            async let reviewedActivity = try? operations.activity()
+            let verified = await inspectPaths()
+            activity = await reviewedActivity ?? .unknown
+            loading = false
+            if let verified { await measurePaths(verified) }
         }
-        .task { await loadPaths() }
     }
 
     private var displayScope: String {
@@ -57,12 +59,16 @@ struct RunnerRemovalSheet: View {
         else { selection.remove(action) }
     }
 
-    private func loadPaths() async {
+    private func inspectPaths() async -> RunnerRemovalStorage.Paths? {
         if let root = operations.root, !operations.workPath.isEmpty {
             paths = .init(root: root.path(percentEncoded: false), work: operations.workPath)
         }
-        guard let reviewed = await operations.inspectStorage(), !Task.isCancelled else { return }
+        guard let reviewed = await operations.inspectStorage(), !Task.isCancelled else { return nil }
         available.insert(.files)
+        return reviewed
+    }
+
+    private func measurePaths(_ reviewed: RunnerRemovalStorage.Paths) async {
         let root = reviewed.root.path(percentEncoded: false)
         let work = reviewed.work.path(percentEncoded: false)
         let measurer = RunnerWorkFolderMeasurer()
@@ -87,18 +93,23 @@ struct RunnerRemovalSheet: View {
             } catch {
                 failure = message(for: error)
             }
+            await operations.releaseReservation()
         }
     }
 
     private func message(for error: any Error) -> String {
         let key: String.LocalizationValue
         switch error {
-        case RunnerRemovalError.targetChanged:
+        case RunnerRemovalError.targetChanged, RunnerMigrationError.sourceChanged:
             key = "This runner has changed. Close the dialog and review it again."
         case RunnerRemovalError.githubAccountChanged:
             key = "The active GitHub account has changed. Review the runner with that account before removing it."
         case RunnerRemovalError.githubStatusUnavailable:
             key = "GitHub could not verify this runner. Check the account and runner permissions and try again."
+        case RunnerRemovalError.jobIdentityUnavailable, RunnerSupervisionError.activityUnknown:
+            key = "The running job could not be verified. Wait for it to finish and try again."
+        case RunnerRemovalError.directServiceRunning:
+            key = "Select the local service option or stop this runner before removing it."
         case RunnerRemovalError.serviceStillInstalled:
             key = "Stop and remove the local service before moving its folders to Trash."
         case RunnerSupervisionError.notManaged:

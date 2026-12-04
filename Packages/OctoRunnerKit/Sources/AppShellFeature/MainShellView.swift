@@ -366,7 +366,9 @@ public struct MainShellView: View {
             return
         }
         guard !Task.isCancelled else { return }
-        let count = LocalRunnerImportStore.upsert(discovered, into: modelContext, excludingPaths: protectedPaths)
+        let explicitPaths = Set(extraDirs.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:)))
+        let count = LocalRunnerImportStore.upsert(discovered, into: modelContext,
+            excludingPaths: protectedPaths, explicitPaths: explicitPaths)
         if manual {
             updateStatusMessage = count > 0
                 ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)

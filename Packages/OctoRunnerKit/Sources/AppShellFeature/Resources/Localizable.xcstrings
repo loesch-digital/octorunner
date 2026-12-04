@@ -1,8 +1,46 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The running job could not be verified. Wait for it to finish and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der laufende Job konnte nicht bestätigt werden. Warte, bis er beendet ist, und versuche es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The running job could not be verified. Wait for it to finish and try again."
+          }
+        }
+      }
+    },
+    "Select the local service option or stop this runner before removing it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die Option für den lokalen Dienst oder stoppe diesen Runner, bevor du ihn entfernst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the local service option or stop this runner before removing it."
+          }
+        }
+      }
+    },
     "The folders could not be moved to Trash. A folder is still at %@.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folders could not be moved to Trash. A folder is still at %@."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -73,6 +111,12 @@
     },
     "Shows options for removing this runner": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows options for removing this runner"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",

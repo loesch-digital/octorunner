@@ -32,6 +32,23 @@ struct LaunchAgentDiagnosticsTests {
         #expect(await command.commands.allSatisfy { $0.first == "print" })
     }
 
+    @Test("Uninstall rechecks the loaded service after the job review")
+    func uninstallRejectsReplacementDuringReview() async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        await command.set(status: 0, output: fixture.launchctlOutput(pid: 123))
+        let inspector = fixture.inspector(command)
+        await #expect(throws: RunnerSupervisionError.notManaged) {
+            try await inspector.uninstallDefinition(fixture.target) {
+                await command.set(status: 0, output: fixture.launchctlOutput(pid: 124))
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: fixture.plist.path))
+        #expect(await command.commands.allSatisfy { $0.first == "print" })
+    }
+
     @Test("Loading a LaunchAgent respects reservations held by process and storage operations")
     func directoryReservation() async throws {
         let fixture = try LaunchAgentDiagnosticFixture()

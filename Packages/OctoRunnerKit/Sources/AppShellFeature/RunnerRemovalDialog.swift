@@ -111,7 +111,7 @@ struct RunnerRemovalDialog: View {
                 ? "If a job is running, continuing could interrupt it."
                 : "Continuing may interrupt the jobs assigned to this runner."))
                 .font(.callout)
-            if case .busy(let jobs) = activity, !jobs.isEmpty {
+            if case .busy(let jobs, _) = activity, !jobs.isEmpty {
                 if jobs.count <= 3 {
                     jobRows(jobs)
                 } else {
