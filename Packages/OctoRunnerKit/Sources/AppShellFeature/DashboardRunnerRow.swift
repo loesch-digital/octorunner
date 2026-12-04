@@ -76,7 +76,7 @@ public struct DashboardRunnerRow: View {
             }
 
             DashboardRunnerResourceLine(runnerName: runner.name, usage: resourceUsage,
-                                        workFolderPath: runner.workDirectoryPath) {
+                                        workFolderPath: runner.workDirectoryPath, installationPath: runner.rootDirectoryPath) {
                 statusContent
             }
 

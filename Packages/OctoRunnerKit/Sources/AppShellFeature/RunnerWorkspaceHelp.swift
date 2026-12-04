@@ -8,7 +8,7 @@ struct RunnerWorkspaceHelp: View {
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             VStack(alignment: .leading, spacing: 12) {
-                guidance("RUNNER_WORKSPACE", "The pipeline directory inside this runner's _work folder. Use it for build folders outside the checkout, such as DerivedData, SourcePackages and TestResults.")
+                guidance("RUNNER_WORKSPACE", "The per-repository directory within the runner's work folder. Use it for build folders outside the checkout, such as DerivedData, SourcePackages and TestResults.")
                 guidance("GITHUB_WORKSPACE", "The checkout and default working directory for workflow steps. With the default checkout layout it sits inside RUNNER_WORKSPACE; custom checkout paths can change the layout.")
                 guidance("RUNNER_TEMP", "Temporary job files. GitHub cleans this directory at the beginning and end of each job, subject to file permissions.")
                 guidance("RUNNER_NAME", "The registered runner name, for example itemflux-1 or itemflux-2. It identifies the runner; it does not configure build paths or simulator isolation.")
@@ -24,8 +24,8 @@ struct RunnerWorkspaceHelp: View {
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                Text("Each runner instance has its own _work folder. Later jobs on the same runner can reuse these paths. For separate results per attempt, add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT to the results path.", bundle: .module)
-                Text("Clean only your own build subfolders after all consumers finish. Do not delete _work or RUNNER_WORKSPACE while the job or its post-steps are running. Deleting SourcePackages also removes its cache benefit. Simulators and global Xcode caches require separate configuration.", bundle: .module)
+                Text("New runners get a private work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.", bundle: .module)
+                Text("Clean only your own build subfolders after all consumers finish. Keep the runner's work folder and RUNNER_WORKSPACE in place until the job and its post-steps finish. Removing SourcePackages clears its cache. Configure simulators and global Xcode caches separately.", bundle: .module)
                 Text("RUNNER_WORKSPACE is set by the GitHub runner implementation but is currently absent from GitHub's variables reference. This example requires it and stops if it is missing.", bundle: .module)
                 Link(destination: URL(string: "https://docs.github.com/en/actions/reference/workflows-and-actions/variables")!) {
                     Text("GitHub Actions variable reference", bundle: .module)

@@ -9,16 +9,23 @@ Open **Runners** in the main window. Each runner shows its current availability 
 - **New Runner** opens the setup assistant. Choose a GitHub repository or organization, set the runner name and labels, and review the configuration. You can create a separate registration for each selected personal repository. Labels route jobs and organization runner groups govern repository access.
 - **Import Folder…** asks you to select an existing runner installation. OctoRunner requests access when you choose a folder. The runner stays under its existing process manager until you explicitly migrate it. Review the migration confirmation before proceeding.
 - **Sync Runners** checks for local runners and refreshes the displayed state. GitHub-backed reconciliation uses the selected account and shows conflicts that need attention.
+- **Remove Runner** removes the entry from OctoRunner's local list. The local service, GitHub registration and files are managed independently.
 - **Runner details** shows the registration and service configuration. Start, stop, and restart are available when OctoRunner manages the runner and can perform the action.
 - **Runner console** shows local live output and available diagnostic logs. Choose a source, filter or pause the display, and copy or export the entries you need. The available sources depend on the runner and its log files.
 
+### Workflow configuration and work folders
+
+For runners created through **New Runner** since OctoRunner 0.10.4, GitHub receives a private absolute work folder under `~/Library/OctoRunnerWorkspaces` as its `--work` setting. Checkouts, temporary step scripts and runner-local caches are stored there. The program, registration files and diagnostics are stored under `~/Library/Application Support/io.octorunner.macos/runners`. An app update preserves the work folder already configured in each runner. **New Runner → Workspace variables & build paths** shows how to configure build paths, including a Fastlane example.
+
 Use `GITHUB_WORKSPACE` in a workflow to get the checkout directory. On GitHub's self-hosted runner, `RUNNER_WORKSPACE` points to the per-repository parent directory under the runner's work folder. Use an explicit cache or build directory there when a job needs files outside the checkout. With several runners, `RUNNER_NAME` identifies the assigned runner. Use unique paths or locking for any files deliberately shared between concurrent jobs.
+
+Use `RUNNER_TEMP` for files needed only during a job, and quote each path you pass to a shell command. Let GitHub set its own path variables. For an existing runner whose temporary scripts live under a path with spaces, keep the quoted script placeholder in any workflow that still targets it. New runners with work folders free of spaces can use GitHub's default shell. Select tool versions and configure the toolchain PATH separately in each job as required. [GitHub runner issue #4404](https://github.com/actions/runner/issues/4404)
 
 ### Runner resources
 
 In **Runners**, CPU and RAM update every five seconds while the dashboard is active. CPU can exceed 100% because 100% represents one fully used logical core. RAM totals the resident memory reported for detected runner processes. Shared memory can be counted by more than one process. CPU appears once a second sample is available.
 
-Select **Measure Work Folder** to add up the logical sizes of regular files in that runner’s configured work folder. The scan skips symbolic links and runs only when requested. macOS may ask for access if the folder is protected. Select the refresh button next to the result to measure it again.
+Select **Measure Runner Storage** to show the paths and logical file sizes for the runner’s work folder and its installation. When the work folder sits inside the installation, its files count only toward the work folder. The scan skips symbolic links and runs only when requested. macOS may ask for access if the folder is protected. Select the refresh button next to the result to measure it again.
 
 ## Menu bar
 

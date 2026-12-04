@@ -55,17 +55,20 @@ public actor RunnerProvisionerActor {
     private let provisioningClient: GitHubRunnerProvisioningClient
     private let binaryCache: RunnerBinaryCacheActor
     private let baseRunnersDirectory: URL
+    private let baseWorkspacesDirectory: URL
     private let runnerSync: GitHubRunnerSyncActor
 
     public init(
         provisioningClient: GitHubRunnerProvisioningClient = GitHubRunnerProvisioningClient(),
         binaryCache: RunnerBinaryCacheActor = RunnerBinaryCacheActor(),
         baseRunnersDirectory: URL? = nil,
-        runnerSync: GitHubRunnerSyncActor = GitHubRunnerSyncActor()
+        runnerSync: GitHubRunnerSyncActor = GitHubRunnerSyncActor(),
+        baseWorkspacesDirectory: URL? = nil
     ) {
         self.provisioningClient = provisioningClient
         self.binaryCache = binaryCache
         self.runnerSync = runnerSync
+        self.baseWorkspacesDirectory = baseWorkspacesDirectory ?? RunnerWorkspaceDirectory.base
         if let baseRunnersDirectory {
             self.baseRunnersDirectory = baseRunnersDirectory
         } else {
@@ -211,6 +214,7 @@ public actor RunnerProvisionerActor {
             verifyAccountSelection: verifyAccountSelection, onStatusUpdate: onStatusUpdate)
 
         let baseDir = self.baseRunnersDirectory
+        let workspaceBase = self.baseWorkspacesDirectory
         try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
 
         await onStatusUpdate(.registeringInstances(count: instanceNames.count))
@@ -225,30 +229,46 @@ public actor RunnerProvisionerActor {
                         token: accessToken
                     )
                     let instanceRoot = try Self.createInstanceDirectory(name: instanceName, in: baseDir)
-                    let workDir = instanceRoot.appending(path: "_work", directoryHint: .isDirectory)
-                    let diagDir = instanceRoot.appending(path: "_diag", directoryHint: .isDirectory)
+                    let instanceParent = RunnerDirectoryFiles.openDirectory(baseDir)
+                    guard instanceParent >= 0 else { throw CocoaError(.fileReadNoPermission) }
+                    defer { close(instanceParent) }
+                    guard let instanceIdentity = RunnerDirectoryFiles.info(instanceName, in: instanceParent) else {
+                        throw CocoaError(.fileReadNoPermission)
+                    }
+                    var reservedWorkspace: RunnerWorkspaceDirectory.Reservation?
+                    let reservation: RunnerWorkspaceDirectory.Reservation
                     do {
-                        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+                        reservation = try RunnerWorkspaceDirectory.reserve(for: instanceRoot, in: workspaceBase)
+                        reservedWorkspace = reservation
+                        let diagDir = instanceRoot.appending(path: "_diag", directoryHint: .isDirectory)
                         try FileManager.default.createDirectory(at: diagDir, withIntermediateDirectories: true)
                         try await Self.extractArchive(archiveURL: archiveURL, into: instanceRoot)
                         try await verifyAccountSelection()
+                        guard reservation.isCurrent else { throw RunnerEngineError.invalidWorkspacePath }
                     } catch {
-                        // The registration command has not run, so this newly
-                        // reserved directory has no registered listener to preserve.
-                        try? FileManager.default.removeItem(at: instanceRoot)
+                        // Before config.sh starts, we own both reservations and can discard them.
+                        reservedWorkspace?.discardIfEmpty()
+                        _ = try? RunnerDirectoryFiles.remove(instanceName, in: instanceParent, expected: instanceIdentity)
                         throw error
                     }
+                    let workDir = reservation.url
+                    let workFolder = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: workDir)
                     try await Self.runConfigScript(
                         in: instanceRoot,
                         scopeURL: scopeURL,
                         registrationToken: tokenDTO.token,
                         runnerName: instanceName,
                         labels: labels,
-                        configuration: configuration, runnerGroup: runnerGroup?.name
+                        configuration: configuration, runnerGroup: runnerGroup?.name,
+                        workFolder: workFolder,
+                        onFailureBeforeLaunch: {
+                            reservation.discardIfEmpty()
+                            _ = try? RunnerDirectoryFiles.remove(instanceName, in: instanceParent, expected: instanceIdentity)
+                        }
                     )
 
                     let registered = try RunnerMigrationSource.inspect(instanceRoot).configuration
-                    guard registered.agentName == instanceName,
+                    guard registered.agentName == instanceName, registered.workFolder == workFolder,
                           RunnerMigrationPreflight.matchesScope(scopeURL, actual: registered.gitHubUrl),
                           runnerGroup.map({ Int64(registered.poolId ?? 0) == $0.id }) ?? true else {
                         throw RunnerMigrationError.runnerIdentityMismatch
@@ -397,7 +417,9 @@ public actor RunnerProvisionerActor {
         labels: [String],
         configuration: RunnerLaunchConfiguration,
         runnerGroup: String? = nil,
-        replaceExisting: Bool = false
+        replaceExisting: Bool = false,
+        workFolder: String = "_work",
+        onFailureBeforeLaunch: @Sendable () -> Void = {}
     ) async throws {
         let configScript = instanceRoot.appending(path: "config.sh")
         let process = Process()
@@ -409,7 +431,7 @@ public actor RunnerProvisionerActor {
             "--url", scopeURL.absoluteString,
             "--name", runnerName,
             "--labels", labels.joined(separator: ","),
-            "--work", "_work"
+            "--work", workFolder
         ]
         if replaceExisting { process.arguments?.append("--replace") }
         var environment = ProcessInfo.processInfo.environment.merging(configuration.environment) { _, configured in configured }
@@ -423,7 +445,7 @@ public actor RunnerProvisionerActor {
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
-        let status = try await ConfigurationProcessRunner.run(process)
+        let status = try await ConfigurationProcessRunner.run(process, onFailureBeforeLaunch: onFailureBeforeLaunch)
 
         guard status == 0 else {
             throw RunnerEngineError.configurationFailed(

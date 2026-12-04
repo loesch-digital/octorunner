@@ -95,7 +95,8 @@ public actor LocalRunnerDiscoveryActor {
             return nil
         }
 
-        let workDir = standardizedDir.appending(path: config.workFolder, directoryHint: .isDirectory)
+        let workDir = URL(filePath: config.workFolder, directoryHint: .isDirectory, relativeTo: standardizedDir)
+            .standardizedFileURL
         let version = Self.detectRunnerVersion(in: standardizedDir)
         let rootPath = Self.normalizedDirectoryPath(for: standardizedDir)
         let procState = activeProcesses[rootPath]

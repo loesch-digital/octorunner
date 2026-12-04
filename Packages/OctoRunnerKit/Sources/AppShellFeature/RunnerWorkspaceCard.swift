@@ -18,8 +18,8 @@ struct RunnerWorkspaceCard: View {
                 actionTitle: AppLocalization.string("Open in Finder", locale: locale), icon: "folder"
             )
             directoryRow(
-                title: AppLocalization.string("Job Working Directory (_work)", locale: locale), path: workPath,
-                actionTitle: AppLocalization.string("Open _work", locale: locale), icon: "folder.badge.gearshape"
+                title: AppLocalization.string("Job working directory", locale: locale), path: workPath,
+                actionTitle: AppLocalization.string("Open in Finder", locale: locale), icon: "folder.badge.gearshape"
             )
         }
         .padding(14)

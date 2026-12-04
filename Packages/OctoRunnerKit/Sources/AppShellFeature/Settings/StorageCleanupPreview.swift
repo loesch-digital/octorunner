@@ -14,7 +14,7 @@ struct StorageCleanupPreview: View {
                 .foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)
             List(snapshot.candidates) { item in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.relativePath).font(.body.monospaced()).textSelection(.enabled)
+                    Text(item.absolutePath).font(.body.monospaced()).textSelection(.enabled)
                     Text(item.runnerID.uuidString).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                     Text(item.logicalBytes, format: .byteCount(style: .file)).font(.caption)
                 }

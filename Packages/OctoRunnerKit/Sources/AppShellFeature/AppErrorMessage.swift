@@ -48,6 +48,7 @@ public enum AppErrorMessage {
                 case .launchAgentRegistrationFailed(let code, let log): key = "launchctl exited with code \(Int(code)): \(log)"
                 case .invalidRunnerName: key = "Runner names must be a single non-empty directory name without path separators or control characters."
                 case .runnerDirectoryAlreadyExists: key = "A managed runner directory already exists. Choose another name to preserve the existing runner."
+                case .invalidWorkspacePath: key = "The runner workspace requires a private folder without spaces at ~/Library/OctoRunnerWorkspaces."
                 }
             default:
                 return error.localizedDescription

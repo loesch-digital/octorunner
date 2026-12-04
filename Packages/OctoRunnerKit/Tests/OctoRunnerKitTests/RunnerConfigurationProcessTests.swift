@@ -14,6 +14,43 @@ struct RunnerConfigurationProcessTests {
         }
     }
 
+    @Test("New registration passes the explicit absolute work folder to the runner")
+    func absoluteWorkFolder() async throws {
+        try await withScript("""
+        while (( $# > 0 )); do
+            if [[ "$1" == "--work" ]]; then
+                [[ "$2" == "/Users/fixture/Library/OctoRunnerWorkspaces/runner-one" ]]
+                exit $?
+            fi
+            shift
+        done
+        exit 33
+        """) { root in
+            try await RunnerProvisionerActor.runConfigScript(
+                in: root, scopeURL: URL(string: "https://github.com/example/repository")!,
+                registrationToken: "synthetic-registration-secret", runnerName: "fixture-runner",
+                labels: ["fixture"], configuration: RunnerLaunchConfiguration(),
+                workFolder: "/Users/fixture/Library/OctoRunnerWorkspaces/runner-one"
+            )
+        }
+    }
+
+    @Test("Existing migration registration keeps its relative work folder")
+    func defaultWorkFolder() async throws {
+        try await withScript("""
+        while (( $# > 0 )); do
+            if [[ "$1" == "--work" ]]; then
+                [[ "$2" == "_work" ]]
+                exit $?
+            fi
+            shift
+        done
+        exit 34
+        """) { root in
+            try await configure(root)
+        }
+    }
+
     @Test("Verbose configuration completes instead of blocking on undrained output pipes")
     func verboseConfiguration() async throws {
         // The watchdog bounds the old deadlock, targeting only this fixture shell.
