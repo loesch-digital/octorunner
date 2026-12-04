@@ -38,9 +38,10 @@ struct AppUpdateRecoveryTests {
         #expect(AppUpdateHandoff.hasProcessExited(pid))
     }
 
-    @Test("The installer recognizes that AppKit has no PID for a failed startup")
+    @Test("A missing PID requires AppKit confirmation that the application exited")
     func installerHandlesMissingProcessIdentifier() {
-        #expect(AppUpdateHandoff.hasProcessExited(-1))
+        #expect(!AppUpdateHandoff.hasProcessExited(-1))
+        #expect(AppUpdateHandoff.hasProcessExited(-1, appKitReportsExit: true))
     }
 
     @Test("A corrupt archive leaves the installed app and staging directory intact")
