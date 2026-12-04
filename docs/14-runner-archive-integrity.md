@@ -4,6 +4,8 @@ This guide records the v0.5.0 feature branch before release.
 
 OctoRunner requires a valid SHA-256 checksum before using an archive. Empty or malformed checksums fail verification. The app verifies the bytes of cached files and new downloads. It hashes blocks of up to 64 KiB and checks for task cancellation between blocks.
 
+If GitHub returns an empty download list for the runner target, OctoRunner looks up the latest stable release from `actions/runner` without account credentials. It requires the official macOS ARM64 asset and its release digest. Registration still uses the selected repository or organization.
+
 The app determines the expected checksum as follows.
 
 1. Download metadata must identify an official macOS ARM64 archive at `github.com/actions/runner/releases/download/<Tag>/<Filename>`. The app rejects unexpected path components, external destinations, URL credentials, and query parameters.
