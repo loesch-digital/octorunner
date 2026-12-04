@@ -4,18 +4,23 @@ import Synchronization
 /// Owns an already configured, single-use setup process until it has exited.
 /// Callers must not launch or mutate the process while this operation is running.
 enum ConfigurationProcessRunner {
-    static func run(_ process: Process) async throws -> Int32 {
+    static func run(_ process: Process, onFailureBeforeLaunch: @Sendable () -> Void = {}) async throws -> Int32 {
         let operation = ConfigurationProcessOperation(process: process)
-        let status = try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-            return try await withCheckedThrowingContinuation { continuation in
-                operation.start(continuation)
+        do {
+            let status = try await withTaskCancellationHandler {
+                try Task.checkCancellation()
+                return try await withCheckedThrowingContinuation { continuation in
+                    operation.start(continuation)
+                }
+            } onCancel: {
+                operation.cancel()
             }
-        } onCancel: {
-            operation.cancel()
+            try Task.checkCancellation()
+            return status
+        } catch {
+            if !operation.didStart { onFailureBeforeLaunch() }
+            throw error
         }
-        try Task.checkCancellation()
-        return status
     }
 }
 
@@ -33,6 +38,8 @@ private final class ConfigurationProcessOperation: Sendable {
     init(process: Process) {
         self.process = process
     }
+
+    var didStart: Bool { state.withLock { $0.started } }
 
     func start(_ continuation: CheckedContinuation<Int32, any Error>) {
         let immediateFailure: (any Error)? = state.withLock { state in

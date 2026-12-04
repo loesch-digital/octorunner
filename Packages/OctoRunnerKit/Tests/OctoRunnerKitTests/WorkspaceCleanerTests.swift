@@ -2,6 +2,7 @@ import Foundation
 import Darwin
 @testable import RunnerEngine
 import Testing
+import SyncKit
 
 struct WorkspaceCleanerTests {
     private let now = Date(timeIntervalSince1970: 2_000_000_000)
@@ -20,6 +21,56 @@ struct WorkspaceCleanerTests {
         #expect(FileManager.default.fileExists(atPath: fixture.root.appending(path: "_work/_tool/cache").path()))
         #expect(FileManager.default.fileExists(atPath: fixture.root.appending(path: "_diag/Runner_newest.log").path()))
         #expect(FileManager.default.fileExists(atPath: fixture.root.appending(path: ".credentials").path()))
+    }
+
+    @Test("A workspace outside the installation is measured and pruned while the runner is stopped")
+    func separateWorkspace() async throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        let workspaceBase = fixture.base.appending(path: "workspaces")
+        let workspace = try RunnerWorkspaceDirectory.reserve(for: fixture.root, in: workspaceBase).url
+        let legacy = fixture.root.appending(path: "_work")
+        for entry in try FileManager.default.contentsOfDirectory(at: legacy, includingPropertiesForKeys: nil) {
+            try FileManager.default.moveItem(at: entry, to: workspace.appending(path: entry.lastPathComponent))
+        }
+        let config = LocalDotRunnerConfig(agentId: 1, agentName: "runner",
+            gitHubUrl: URL(string: "https://github.com/example/repo")!, workFolder: LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: workspace))
+        try JSONEncoder().encode(config).write(to: fixture.root.appending(path: ".runner"))
+
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base, baseWorkspacesDirectory: workspaceBase)
+        let snapshot = try await cleaner.inspect(runners: [fixture.runner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(snapshot.logicalBytesByCategory["workspaces"] == 8)
+        #expect(snapshot.candidates.contains { $0.relativePath == "_work/repo" })
+        let report = try await cleaner.clean(snapshot.candidates, runners: [fixture.runner], checker: StorageStoppedChecker(stopped: true), workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(report.removedCount == 2)
+        #expect(!FileManager.default.fileExists(atPath: workspace.appending(path: "repo").path()))
+        #expect(FileManager.default.fileExists(atPath: workspace.appending(path: "_tool/cache").path()))
+    }
+
+    @Test("Workspace allocation isolates runner names with spaces and rejects an existing workspace")
+    func dedicatedWorkspacePaths() throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        let base = fixture.base.appending(path: "workspaces")
+        let first = fixture.base.appending(path: "My Runner")
+        let second = fixture.base.appending(path: "My-Runner")
+        let firstWorkspace = try RunnerWorkspaceDirectory.reserve(for: first, in: base).url
+        let secondWorkspace = try RunnerWorkspaceDirectory.reserve(for: second, in: base).url
+        #expect(firstWorkspace != secondWorkspace)
+        #expect(firstWorkspace.path().hasPrefix("/"))
+        let containsWhitespace = firstWorkspace.path().contains(where: \.isWhitespace)
+        #expect(!containsWhitespace)
+        #expect(throws: RunnerEngineError.self) {
+            try RunnerWorkspaceDirectory.reserve(for: first, in: base)
+        }
+        #expect(throws: RunnerEngineError.self) {
+            try RunnerWorkspaceDirectory.reserve(for: first, in: fixture.base.appending(path: "work spaces"))
+        }
+        let link = fixture.base.appending(path: "linked-workspaces")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: base)
+        #expect(throws: RunnerEngineError.self) {
+            try RunnerWorkspaceDirectory.reserve(for: first, in: link)
+        }
     }
 
     @Test("Loaded or unknown runner state never authorizes deletion")

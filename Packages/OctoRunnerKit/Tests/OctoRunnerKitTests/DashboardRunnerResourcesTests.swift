@@ -11,8 +11,8 @@ struct DashboardRunnerResourcesTests {
         let usage = RunnerResourceUsage(cpuPercent: 164, residentBytes: 3_800_000_000)
         for language in ["de", "en"] {
             let locale = Locale(identifier: language)
-            #expect(AppLocalization.string("Measure Work Folder", locale: locale) ==
-                (language == "de" ? "Ordnergröße ermitteln" : "Measure Work Folder"))
+            #expect(AppLocalization.string("Measure Runner Storage", locale: locale) ==
+                (language == "de" ? "Runner-Speicher ermitteln" : "Measure Runner Storage"))
             for scheme in [ColorScheme.light, .dark] {
                 let narrow = hostedSize(width: 240, usage: usage, locale: locale, scheme: scheme)
                 let wide = hostedSize(width: 760, usage: usage, locale: locale, scheme: scheme)

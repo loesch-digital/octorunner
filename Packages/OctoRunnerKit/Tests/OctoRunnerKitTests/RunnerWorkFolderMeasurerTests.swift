@@ -23,6 +23,23 @@ struct RunnerWorkFolderMeasurerTests {
         #expect(try await measurer.measure(path: external.path(percentEncoded: false)) == 8_192)
     }
 
+    @Test("Storage measurement counts a legacy nested work folder only once")
+    func separateStorageSizes() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appending(path: UUID().uuidString)
+        let work = root.appending(path: "_work")
+        try files.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        try Data(count: 12).write(to: root.appending(path: ".runner"))
+        try Data(count: 28).write(to: work.appending(path: "artifact"))
+        let measurer = RunnerWorkFolderMeasurer()
+        let rootPath = root.path(percentEncoded: false)
+        let workPath = work.path(percentEncoded: false)
+        #expect(try await measurer.measure(path: rootPath, excluding: workPath) == 12)
+        #expect(try await measurer.measure(path: workPath) == 28)
+        #expect(try await measurer.measure(path: rootPath) == 40)
+    }
+
     @Test("Unsafe, missing, and symlink paths are not treated as empty work folders")
     func refusesInvalidRoots() async throws {
         let files = FileManager.default

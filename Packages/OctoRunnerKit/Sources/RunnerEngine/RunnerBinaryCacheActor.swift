@@ -11,6 +11,7 @@ public enum RunnerEngineError: LocalizedError, Sendable {
     case launchAgentRegistrationFailed(Int32, String)
     case invalidRunnerName
     case runnerDirectoryAlreadyExists
+    case invalidWorkspacePath
 
     public var errorDescription: String? {
         switch self {
@@ -28,6 +29,8 @@ public enum RunnerEngineError: LocalizedError, Sendable {
             return "Runner names must be a single non-empty directory name without path separators or control characters."
         case .runnerDirectoryAlreadyExists:
             return "A managed runner directory already exists. Choose another name to preserve the existing runner."
+        case .invalidWorkspacePath:
+            return "The runner workspace requires a private folder without spaces at ~/Library/OctoRunnerWorkspaces."
         }
     }
 }

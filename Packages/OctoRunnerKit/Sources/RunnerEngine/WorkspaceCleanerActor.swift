@@ -1,8 +1,10 @@
 import Foundation
 import Darwin
+import SyncKit
 
 public actor WorkspaceCleanerActor {
     private let base: URL
+    private let workspaceBase: URL
     public nonisolated let baseRunnersDirectory: URL
     private var isCleaning = false
 
@@ -11,8 +13,9 @@ public actor WorkspaceCleanerActor {
             .appending(path: "io.octorunner.macos/runners", directoryHint: .isDirectory)
     }
 
-    public init(baseRunnersDirectory: URL? = nil) {
+    public init(baseRunnersDirectory: URL? = nil, baseWorkspacesDirectory: URL? = nil) {
         base = baseRunnersDirectory ?? Self.managedBaseDirectory
+        workspaceBase = baseWorkspacesDirectory ?? RunnerWorkspaceDirectory.base
         self.baseRunnersDirectory = base
     }
 
@@ -23,28 +26,30 @@ public actor WorkspaceCleanerActor {
         for runner in runners {
             try Task.checkCancellation()
             let root = try validatedRoot(runner)
-            for folder in ["_work", "_diag"] {
-                let parent = root.appending(path: folder)
-                guard let parentInfo = metadata(parent), parentInfo.directory else { continue }
-                let children = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)
-                let newestLog = folder == "_diag" ? children.filter { isDiagnosticLog($0.lastPathComponent) }
-                    .compactMap { url -> (URL, Date)? in
-                        guard let info = metadata(url), !info.directory else { return nil }
-                        return (url, info.modified)
+            let directories = [("_work", workspaceDirectory(for: root)), ("_diag", root.appending(path: "_diag"))]
+            for (folder, parent) in directories {
+                let directory = RunnerDirectoryFiles.openDirectory(parent)
+                guard directory >= 0 else { continue }
+                defer { close(directory) }
+                let children = try RunnerDirectoryFiles.names(in: directory)
+                let newestLog = folder == "_diag" ? children.filter(isDiagnosticLog)
+                    .compactMap { name -> (String, Date)? in
+                        guard let info = metadata(RunnerDirectoryFiles.info(name, in: directory)), !info.directory else { return nil }
+                        return (name, info.modified)
                     }.max(by: { $0.1 < $1.1 })?.0 : nil
-                for child in children {
-                    guard let info = try measure(child, budget: &budget, depth: 0) else { continue }
-                    let name = child.lastPathComponent
+                for name in children {
+                    guard let info = try measure(name, in: directory, budget: &budget, depth: 0) else { continue }
                     let category = folder == "_diag" ? "logs" : name == "_actions" ? "actions" : name == "_temp" ? "temporary" : "workspaces"
                     let sum = (totals[category] ?? 0).addingReportingOverflow(info.bytes)
                     guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
                     totals[category] = sum.partialValue
                     let age = folder == "_diag" ? logRetentionDays : workspaceAgeDays
                     let allowed = folder == "_diag"
-                        ? !info.directory && isDiagnosticLog(name) && child != newestLog
+                        ? !info.directory && isDiagnosticLog(name) && name != newestLog
                         : info.directory && isWorkspace(name)
                     guard allowed, info.modified < cutoff(days: age, now: now) else { continue }
-                    candidates.append(StorageCleanupCandidate(runnerID: runner.id, relativePath: "\(folder)/\(name)", category: category,
+                    candidates.append(StorageCleanupCandidate(runnerID: runner.id, relativePath: "\(folder)/\(name)",
+                        absolutePath: parent.appending(path: name).path(percentEncoded: false), category: category,
                         logicalBytes: info.bytes, modifiedAt: info.modified, inode: info.inode, device: info.device))
                 }
             }
@@ -86,10 +91,16 @@ public actor WorkspaceCleanerActor {
             guard let unchanged = finalSnapshot.candidates.first(where: { $0.id == current.id }),
                   unchanged.modifiedAt == current.modifiedAt, unchanged.logicalBytes == current.logicalBytes else { skipped += 1; continue }
             let root = try validatedRoot(runner)
-            let target = root.appending(path: current.relativePath)
+            let parent = current.relativePath.hasPrefix("_work/")
+                ? workspaceDirectory(for: root) : root.appending(path: "_diag")
+            let name = String(current.relativePath.dropFirst("_work/".count))
+            let directory = RunnerDirectoryFiles.openDirectory(parent)
+            guard directory >= 0 else { skipped += 1; continue }
+            defer { close(directory) }
             try Task.checkCancellation()
-            guard let final = metadata(target), final.inode == current.inode, final.device == current.device else { skipped += 1; continue }
-            try FileManager.default.removeItem(at: target)
+            guard let final = RunnerDirectoryFiles.info(name, in: directory),
+                  final.st_ino == current.inode, final.st_dev == current.device,
+                  try RunnerDirectoryFiles.remove(name, in: directory, expected: final) else { skipped += 1; continue }
             removed += 1
             bytes += current.logicalBytes
         }
@@ -111,6 +122,21 @@ public actor WorkspaceCleanerActor {
         return runner.root
     }
 
+    private func workspaceDirectory(for root: URL) -> URL {
+        let external = RunnerWorkspaceDirectory.location(for: root, in: workspaceBase)
+        let base = RunnerDirectoryFiles.openDirectory(workspaceBase)
+        if base >= 0 {
+            defer { close(base) }
+            if RunnerWorkspaceDirectory.isPrivate(RunnerDirectoryFiles.info(of: base)),
+               RunnerWorkspaceDirectory.isPrivate(RunnerDirectoryFiles.info(external.lastPathComponent, in: base)),
+               let config = try? RunnerMigrationSource.inspect(root).configuration,
+               config.workFolder == LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: external) {
+                return external
+            }
+        }
+        return root.appending(path: "_work")
+    }
+
     private func isDiagnosticLog(_ name: String) -> Bool {
         name.hasSuffix(".log") && (name.hasPrefix("Runner_") || name.hasPrefix("Worker_"))
     }
@@ -130,6 +156,11 @@ public actor WorkspaceCleanerActor {
         var path = url.path(percentEncoded: false)
         while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
         guard path.withCString({ lstat($0, &value) }) == 0 else { return nil }
+        return metadata(value)
+    }
+
+    private func metadata(_ value: stat?) -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
+        guard let value else { return nil }
         let kind = value.st_mode & S_IFMT
         guard kind == S_IFDIR || kind == S_IFREG else { return nil }
         return (kind == S_IFDIR, kind == S_IFREG ? max(0, value.st_size) : 0,
@@ -137,18 +168,24 @@ public actor WorkspaceCleanerActor {
             value.st_ino, value.st_dev)
     }
 
-    private func measure(_ url: URL, budget: inout Int, depth: Int) throws -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
+    private func measure(_ name: String, in directory: Int32, budget: inout Int, depth: Int) throws -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
         try Task.checkCancellation()
         budget -= 1
         guard budget >= 0, depth <= 64 else { throw CocoaError(.fileReadTooLarge) }
-        guard var info = metadata(url) else { return nil } // Never follow symlinks or special files.
+        guard let attributes = RunnerDirectoryFiles.info(name, in: directory),
+              var info = metadata(attributes) else { return nil }
         if info.directory {
-            for child in try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil) {
-                guard let nested = try measure(child, budget: &budget, depth: depth + 1) else { continue }
-                let sum = info.bytes.addingReportingOverflow(nested.bytes)
-                guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
-                info.bytes = sum.partialValue
-                info.modified = max(info.modified, nested.modified)
+            let childDirectory = RunnerDirectoryFiles.openChild(name, in: directory)
+            guard childDirectory >= 0 else { return nil }
+            defer { close(childDirectory) }
+            guard RunnerDirectoryFiles.sameFile(RunnerDirectoryFiles.info(of: childDirectory), as: attributes) else { return nil }
+            for child in try RunnerDirectoryFiles.names(in: childDirectory) {
+                if let nested = try measure(child, in: childDirectory, budget: &budget, depth: depth + 1) {
+                    let sum = info.bytes.addingReportingOverflow(nested.bytes)
+                    guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
+                    info.bytes = sum.partialValue
+                    info.modified = max(info.modified, nested.modified)
+                }
             }
         }
         return info

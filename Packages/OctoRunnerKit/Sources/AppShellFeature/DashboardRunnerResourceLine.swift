@@ -6,11 +6,13 @@ struct DashboardRunnerResourceLine<Status: View>: View {
     @Environment(\.locale) private var locale
     @State private var request: UUID?
     @State private var folderSize: Int64?
+    @State private var installationSize: Int64?
     @State private var measurementFailed = false
 
     let runnerName: String
     let usage: RunnerResourceUsage?
     let workFolderPath: String
+    var installationPath: String? = nil
     @ViewBuilder let status: () -> Status
 
     var body: some View {
@@ -36,12 +38,21 @@ struct DashboardRunnerResourceLine<Status: View>: View {
         }
         .font(.caption.monospaced())
         .foregroundStyle(OctoTheme.secondaryText)
-        .task(id: request) { await measure(request, path: workFolderPath) }
+        .task(id: request) { await measure(request, path: workFolderPath, installation: installationPath) }
         .onDisappear { request = nil }
-        .onChange(of: workFolderPath) {
+        .onChange(of: [workFolderPath, installationPath ?? ""]) {
             request = nil
             folderSize = nil
+            installationSize = nil
             measurementFailed = false
+        }
+        if let folderSize {
+            VStack(alignment: .leading, spacing: 5) {
+                storagePath("Job working directory", path: workFolderPath, size: folderSize)
+                if let installationPath {
+                    storagePath("Runner installation", path: installationPath, size: installationSize)
+                }
+            }
         }
     }
 
@@ -68,15 +79,9 @@ struct DashboardRunnerResourceLine<Status: View>: View {
             if request != nil {
                 ProgressView()
                     .controlSize(.small)
-                    .accessibilityLabel(AppLocalization.string("Measuring Work Folder", locale: locale))
-            } else if let folderSize {
-                HStack(spacing: 6) {
-                    Text(verbatim: URL(fileURLWithPath: workFolderPath).lastPathComponent)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(folderSize.formatted(.byteCount(style: .file).locale(locale))).fixedSize()
-                    measureButton(iconOnly: true)
-                }
+                    .accessibilityLabel(AppLocalization.string("Measuring Runner Storage", locale: locale))
+            } else if folderSize != nil {
+                measureButton(iconOnly: true)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     if measurementFailed {
@@ -88,8 +93,24 @@ struct DashboardRunnerResourceLine<Status: View>: View {
         }
     }
 
+    private func storagePath(_ title: String.LocalizationValue, path: String, size: Int64?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(AppLocalization.string(title, locale: locale))
+            Text(verbatim: path)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .help(path)
+            if let size {
+                Text(size.formatted(.byteCount(style: .file).locale(locale)))
+            }
+        }
+        .font(.caption)
+    }
+
     private func measureButton(iconOnly: Bool) -> some View {
-        let title = AppLocalization.string("Measure Work Folder", locale: locale)
+        let title = AppLocalization.string("Measure Runner Storage", locale: locale)
         return Button {
             measurementFailed = false
             request = UUID()
@@ -104,15 +125,22 @@ struct DashboardRunnerResourceLine<Status: View>: View {
         .controlSize(.small)
         .fixedSize()
         .help(title)
-        .accessibilityLabel(AppLocalization.string("Measure Work Folder for \(runnerName)", locale: locale))
-        .accessibilityHint(AppLocalization.string("Reads the size of files in this runner’s work folder.", locale: locale))
+        .accessibilityLabel(AppLocalization.string("Measure Runner Storage for \(runnerName)", locale: locale))
+        .accessibilityHint(AppLocalization.string("Shows paths and file sizes for this runner’s work folder and installation.", locale: locale))
     }
 
-    private func measure(_ token: UUID?, path: String) async {
+    private func measure(_ token: UUID?, path: String, installation: String?) async {
         guard let token, !Task.isCancelled else { return }
         do {
-            let bytes = try await RunnerWorkFolderMeasurer().measure(path: path)
+            let measurer = RunnerWorkFolderMeasurer()
+            let bytes = try await measurer.measure(path: path)
             guard !Task.isCancelled, request == token else { return }
+            if let installation,
+               URL(filePath: installation).standardizedFileURL.pathComponents != URL(filePath: path).standardizedFileURL.pathComponents {
+                let installationBytes = try? await measurer.measure(path: installation, excluding: path)
+                guard !Task.isCancelled, request == token else { return }
+                installationSize = installationBytes
+            }
             folderSize = bytes
         } catch {
             guard !Task.isCancelled, request == token else { return }

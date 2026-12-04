@@ -4,7 +4,7 @@ import Foundation
 public actor RunnerWorkFolderMeasurer {
     public init() {}
 
-    public func measure(path: String) throws -> Int64 {
+    public func measure(path: String, excluding excludedPath: String? = nil) throws -> Int64 {
         try Task.checkCancellation()
         guard path.hasPrefix("/") else { throw CocoaError(.fileReadInvalidFileName) }
         let root = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
@@ -15,6 +15,7 @@ public actor RunnerWorkFolderMeasurer {
             throw CocoaError(.fileReadInvalidFileName)
         }
 
+        let excludedComponents = excludedPath.map { URL(filePath: $0, directoryHint: .isDirectory).standardizedFileURL.pathComponents }
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
         var traversalError: (any Error)?
         guard let files = FileManager.default.enumerator(
@@ -28,6 +29,10 @@ public actor RunnerWorkFolderMeasurer {
         var bytes: Int64 = 0
         for case let file as URL in files {
             try Task.checkCancellation()
+            if file.standardizedFileURL.pathComponents == excludedComponents {
+                files.skipDescendants()
+                continue
+            }
             let values = try file.resourceValues(forKeys: keys)
             if values.isSymbolicLink == true {
                 files.skipDescendants()

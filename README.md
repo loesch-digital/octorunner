@@ -63,6 +63,12 @@ spctl --assess --type execute -vv /Applications/OctoRunner.app
 
 4. **Watch a run.** The dashboard shows runner availability separately from the last job result. Open **Jobs & Workflow Runs** to view runs, related pull requests, jobs, steps, and available GitHub logs. For organization runners, add the repositories you want to follow under **History sources**.
 
+### Where runner files live
+
+Runners created through **New Runner** in OctoRunner 0.10.4 or later have a private work folder under `~/Library/OctoRunnerWorkspaces`. GitHub uses it for checkouts, temporary step scripts, and runner-local caches. The runner program, registration files and logs live under `~/Library/Application Support/io.octorunner.macos/runners`. Upgrading OctoRunner preserves the work folders of existing runners.
+
+Use `GITHUB_WORKSPACE` for the checkout and `RUNNER_TEMP` for temporary files. Quote path variables in shell scripts and set up tools such as Ruby in the workflow. [Workflow configuration and work folders](docs/user-guide.md#workflow-configuration-and-work-folders)
+
 ### GitHub permissions
 
 If you sign in with a fine-grained personal access token, grant access to the repositories or organization you plan to use. Select the permissions for the features you need.

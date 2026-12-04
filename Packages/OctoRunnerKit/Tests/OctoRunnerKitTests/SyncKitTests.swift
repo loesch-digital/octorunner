@@ -102,6 +102,23 @@ struct SyncKitTests {
         #expect(orgConfig.ownerAndRepo?.repo == nil)
     }
 
+    @Test("Runner discovery preserves absolute work folders and resolves relative folders from the installation")
+    func workFolderResolution() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "runner installation \(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let discovery = LocalRunnerDiscoveryActor()
+        let absolute = "/Users/fixture/Library/OctoRunnerWorkspaces/runner-one"
+        let relative = root.appending(path: "_work").path(percentEncoded: false)
+        for (setting, expected) in [(absolute, absolute), ("_work", relative)] {
+            let config = LocalDotRunnerConfig(agentId: 1, agentName: "fixture",
+                gitHubUrl: URL(string: "https://github.com/example/repo")!, workFolder: setting)
+            try JSONEncoder().encode(config).write(to: root.appending(path: ".runner"))
+            let result = await discovery.inspectRunnerDirectory(at: root, activeProcesses: [:])
+            #expect(result.map { LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: $0.workDirectory) } == expected)
+        }
+    }
+
     @Test("LocalRunnerDiscoveryActor parses ps -axo output to detect Runner.Listener and Runner.Worker PIDs")
     func processTableOutputParsing() {
         let samplePSOutput = """

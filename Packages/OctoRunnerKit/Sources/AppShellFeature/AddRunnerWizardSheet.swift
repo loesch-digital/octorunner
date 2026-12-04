@@ -142,7 +142,7 @@ public struct AddRunnerWizardSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AppLocalization.string("Instances: \(vm.instanceCount)", locale: locale))
                             .font(.system(size: 13, weight: .bold, design: .monospaced))
-                        Text(AppLocalization.string("Parallel _work folders", locale: locale))
+                        Text(AppLocalization.string("Separate work folders", locale: locale))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
