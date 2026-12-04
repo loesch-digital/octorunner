@@ -1,6 +1,246 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The folders could not be moved to Trash. A folder is still at %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ordner konnten nicht in den Papierkorb verschoben werden. Ein Ordner befindet sich weiterhin unter %@."
+          }
+        }
+      }
+    },
+    "This runner is still starting or running. Stop it and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Runner startet noch oder läuft gerade. Stoppe ihn und versuche es erneut."
+          }
+        }
+      }
+    },
+    "OctoRunner could not verify ownership of this runner’s service or folders.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OctoRunner konnte die Zuordnung des Dienstes oder der Ordner nicht bestätigen."
+          }
+        }
+      }
+    },
+    "Stop and remove the local service before moving its folders to Trash.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppe und entferne den lokalen Dienst, bevor du seine Ordner in den Papierkorb verschiebst."
+          }
+        }
+      }
+    },
+    "GitHub could not verify this runner. Check the account and runner permissions and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub konnte diesen Runner nicht bestätigen. Prüfe das Konto und seine Berechtigungen und versuche es erneut."
+          }
+        }
+      }
+    },
+    "The active GitHub account has changed. Review the runner with that account before removing it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das aktive GitHub-Konto hat sich geändert. Prüfe den Runner mit diesem Konto erneut."
+          }
+        }
+      }
+    },
+    "This runner has changed. Close the dialog and review it again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Runner hat sich geändert. Schließe den Dialog und prüfe den Runner erneut."
+          }
+        }
+      }
+    },
+    "Shows options for removing this runner": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Optionen zum Entfernen dieses Runners"
+          }
+        }
+      }
+    },
+    "Move local folders to Trash": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Ordner in den Papierkorb verschieben"
+          }
+        }
+      }
+    },
+    "Local folders moved to Trash": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Ordner im Papierkorb"
+          }
+        }
+      }
+    },
+    "Remove the registration on GitHub": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrierung auf GitHub entfernen"
+          }
+        }
+      }
+    },
+    "GitHub registration removed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub-Registrierung entfernt"
+          }
+        }
+      }
+    },
+    "Stop and remove the local service": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokalen Dienst stoppen und entfernen"
+          }
+        }
+      }
+    },
+    "Local service removed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokaler Dienst entfernt"
+          }
+        }
+      }
+    },
+    "Interrupt Jobs and Remove Runner": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jobs abbrechen und Runner entfernen"
+          }
+        }
+      }
+    },
+    "Remove Anyway": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem entfernen"
+          }
+        }
+      }
+    },
+    "Removing runner…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner wird entfernt …"
+          }
+        }
+      }
+    },
+    "Checking runner activity…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Aktivität wird geprüft …"
+          }
+        }
+      }
+    },
+    "Continuing may interrupt the jobs assigned to this runner.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Jobs auf diesem Runner können beim Fortfahren abgebrochen werden."
+          }
+        }
+      }
+    },
+    "If a job is running, continuing could interrupt it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falls gerade ein Job läuft, kann er beim Fortfahren abgebrochen werden."
+          }
+        }
+      }
+    },
+    "Jobs are still running on this runner": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Runner laufen noch Jobs"
+          }
+        }
+      }
+    },
+    "Runner activity could not be verified": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Aktivität konnte nicht geprüft werden"
+          }
+        }
+      }
+    },
+    "Only the OctoRunner list entry will be removed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur der Eintrag in OctoRunner wird entfernt."
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück"
+          }
+        }
+      }
+    },
     "100% means one fully used logical CPU core.": {
       "localizations": {
         "de": {

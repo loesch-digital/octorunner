@@ -3,6 +3,34 @@ import GitHubAPI
 import Testing
 
 struct RunnerProvisioningAPITests {
+    @Test(arguments: ["repos/example/build", "orgs/example"])
+    func runnerRemoval(_ scope: String) async throws {
+        let inputPath = scope.split(separator: "/", maxSplits: 1)[1]
+        let url = try #require(URL(string: "https://github.com/" + inputPath))
+        let client = GitHubRunnerProvisioningClient(transport: ProvisioningTestTransport { request in
+            #expect(request.url?.absoluteString == "https://api.github.com/" + scope + "/actions/runners/42")
+            #expect(request.httpMethod == "DELETE")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-account-token")
+            return .init(statusCode: 204, headers: [:], data: Data())
+        })
+        try await client.removeRunnerRegistration(scopeURL: url, runnerID: 42, token: "fixture-account-token")
+    }
+
+    @Test func runnerRemovalRejectsInvalidScopeOrID() async throws {
+        let client = GitHubRunnerProvisioningClient(transport: ProvisioningTestTransport { _ in
+            Issue.record("An invalid removal must never reach the network")
+            return .init(statusCode: 204, headers: [:], data: Data())
+        })
+        await #expect(throws: GitHubProvisioningError.self) {
+            try await client.removeRunnerRegistration(scopeURL: URL(string: "https://other.example/org/repo")!,
+                runnerID: 42, token: "fixture-account-token")
+        }
+        await #expect(throws: GitHubProvisioningError.self) {
+            try await client.removeRunnerRegistration(scopeURL: URL(string: "https://github.com/org/repo")!,
+                runnerID: 0, token: "fixture-account-token")
+        }
+    }
+
     @Test("An empty scoped download list uses the official stable Apple Silicon asset without account credentials",
           arguments: ["repos/example/build", "orgs/example"])
     func emptyDownloadList(_ scopePath: String) async throws {

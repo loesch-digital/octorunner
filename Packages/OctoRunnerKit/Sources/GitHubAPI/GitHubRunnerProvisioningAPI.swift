@@ -146,6 +146,23 @@ public actor GitHubRunnerProvisioningClient {
         return try JSONDecoder().decode(GitHubRegistrationTokenDTO.self, from: data)
     }
 
+    public func removeRunnerRegistration(
+        scopeURL: URL,
+        runnerID: Int64,
+        token: String,
+        verifySelection: @Sendable () async throws -> Void = {}
+    ) async throws {
+        guard runnerID > 0 else { throw GitHubProvisioningError.invalidScopeURL }
+        let (owner, repo) = try Self.parseOwnerAndRepo(from: scopeURL)
+        let scope = repo.map { "repos/\(owner)/\($0)" } ?? "orgs/\(owner)"
+        let url = URL(string: "https://api.github.com/\(scope)/actions/runners/\(runnerID)")!
+        try await verifySelection()
+        let response = try await sendRequest(url: url, token: token, method: "DELETE")
+        guard response.statusCode == 204 else {
+            throw GitHubProvisioningError.httpError(response.statusCode, "GitHub did not confirm the removal.")
+        }
+    }
+
     public func replaceRunnerLabels(
         scopeURL: URL,
         runnerId: Int64,

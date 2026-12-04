@@ -4,6 +4,34 @@ import Foundation
 import Testing
 
 struct LaunchAgentDiagnosticsTests {
+    @Test("Uninstall removes only the verified LaunchAgent definition")
+    func uninstallInactiveAgent() async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        let inspector = fixture.inspector(command)
+        try await inspector.uninstallDefinition(fixture.target)
+        #expect(!FileManager.default.fileExists(atPath: fixture.plist.path))
+        #expect(await command.commands.allSatisfy { $0.first == "print" })
+        try await inspector.uninstallDefinition(fixture.target)
+    }
+
+    @Test("Uninstall rejects an unrelated LaunchAgent without issuing bootout")
+    func uninstallUnrelatedAgent() async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        await command.set(status: 0, output: fixture.launchctlOutput(path: "/tmp/unrelated.plist", pid: 123))
+        let inspector = fixture.inspector(command)
+        await #expect(throws: RunnerSupervisionError.notManaged) {
+            try await inspector.uninstallDefinition(fixture.target)
+        }
+        #expect(FileManager.default.fileExists(atPath: fixture.plist.path))
+        #expect(await command.commands.allSatisfy { $0.first == "print" })
+    }
+
     @Test("Loading a LaunchAgent respects reservations held by process and storage operations")
     func directoryReservation() async throws {
         let fixture = try LaunchAgentDiagnosticFixture()
@@ -211,10 +239,14 @@ private struct LaunchAgentDiagnosticFixture {
     let target: RunnerLaunchAgentTarget
 
     init() throws {
-        base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "OctoRunner-launchd-\(UUID())")
+        let folder = "OctoRunner-launchd-\(UUID())"
+        let temporary = FileManager.default.temporaryDirectory
+        let realTemp = try #require(realpath(temporary.path(), nil))
+        defer { free(realTemp) }
+        base = temporary.resolvingSymlinksInPath().appending(path: folder)
         let managed = base.appending(path: "managed")
         root = managed.appending(path: "Build Runner")
-        agents = base.appending(path: "agents")
+        agents = URL(filePath: String(cString: realTemp)).appending(path: folder).appending(path: "agents")
         target = .init(name: "Build Runner", rootDirectory: root, label: RunnerServiceLabel.forRunner(named: "Build Runner"))
         plist = agents.appending(path: target.label + ".plist")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
