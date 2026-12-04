@@ -207,9 +207,11 @@ public enum AppUpdateHandoff {
     }
 
     nonisolated static func hasProcessExited(_ pid: pid_t) -> Bool {
+        // AppKit can return -1 for a candidate that exited before open() returned.
+        guard pid > 0 else { return true }
         // AppKit can keep an exited app marked as running while its helper is
         // still in the same process coalition. Check the kernel's PID state.
-        kill(pid, 0) == -1 && errno == ESRCH
+        return kill(pid, 0) == -1 && errno == ESRCH
     }
 
     private static func otherInstances(_ identifier: String) -> [NSRunningApplication] {

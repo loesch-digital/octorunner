@@ -38,6 +38,11 @@ struct AppUpdateRecoveryTests {
         #expect(AppUpdateHandoff.hasProcessExited(pid))
     }
 
+    @Test("The installer recognizes that AppKit has no PID for a failed startup")
+    func installerHandlesMissingProcessIdentifier() {
+        #expect(AppUpdateHandoff.hasProcessExited(-1))
+    }
+
     @Test("A corrupt archive leaves the installed app and staging directory intact")
     func corruptArchive() async throws {
         try await withUpdateDirectory { directory in
