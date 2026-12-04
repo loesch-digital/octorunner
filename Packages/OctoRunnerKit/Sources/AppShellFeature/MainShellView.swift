@@ -520,7 +520,7 @@ public struct MainShellView: View {
                 staged.discard()
                 throw error
             }
-            NSApplication.shared.terminate(nil)
+            await AppUpdateHandoff.requestTermination()
         } catch is CancellationError { return }
         catch {
             guard !Task.isCancelled else { return }

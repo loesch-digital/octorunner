@@ -65,6 +65,21 @@ public enum AppUpdateHandoff {
 
     public static var isUpdatePending: Bool { pending != nil }
 
+    public static func requestTermination() async {
+        await requestTermination { NSApplication.shared.terminate(nil) }
+    }
+
+    static func requestTermination(_ terminate: @escaping @MainActor () -> Void) async {
+        // AppKit runs a nested event loop for .terminateLater. Release the main actor
+        // before entering it so the delegate's asynchronous quit decision can run.
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform {
+                MainActor.assumeIsolated { terminate() }
+                continuation.resume()
+            }
+        }
+    }
+
     public static func schedule(_ update: StagedAppUpdate) throws {
         guard pending == nil else {
             throw AppUpdateError.couldNotReplace

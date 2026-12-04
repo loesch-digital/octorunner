@@ -3,6 +3,25 @@ import Foundation
 import Testing
 
 struct AppUpdateRecoveryTests {
+    @Test("The asynchronous quit decision can run while the update waits for it")
+    @MainActor
+    func updateTerminationAllowsAsynchronousQuitDecision() async {
+        var terminationReturned = false
+        await AppUpdateHandoff.requestTermination {
+            var replied = false
+            Task { @MainActor in replied = true }
+
+            // AppKit runs a nested event loop while waiting for a deferred quit decision.
+            let deadline = Date().addingTimeInterval(1)
+            while !replied, Date() < deadline {
+                if !RunLoop.current.run(mode: .default, before: deadline) { break }
+            }
+            #expect(replied)
+            terminationReturned = true
+        }
+        #expect(terminationReturned)
+    }
+
     @Test("A corrupt archive leaves the installed app and staging directory intact")
     func corruptArchive() async throws {
         try await withUpdateDirectory { directory in
