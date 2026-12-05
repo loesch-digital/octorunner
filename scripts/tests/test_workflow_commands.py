@@ -74,7 +74,8 @@ class WorkflowCommandTests(unittest.TestCase):
                     output.write_text("")
                     result = subprocess.run(
                         ["bash", "-euo", "pipefail", "-c", workflow_run("ci.yml", "Detect website-only changes")],
-                        cwd=root, env={**os.environ, "BASE_SHA": base, "GITHUB_SHA": git("rev-parse", "HEAD"),
+                        cwd=root, env={**os.environ, "GITHUB_EVENT_NAME": "pull_request",
+                                       "BASE_SHA": base, "GITHUB_SHA": git("rev-parse", "HEAD"),
                                        "GITHUB_OUTPUT": str(output)}, capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
