@@ -5,18 +5,55 @@ import SyncKit
 
 @MainActor
 enum LocalRunnerImportStore {
+    private static let removalKey = "removedLocalRunnerRegistrations"
+
+    private struct Registration: Codable, Hashable {
+        let path: String
+        let scope: String
+        let id: Int64
+
+        init(path: String, configuration: LocalDotRunnerConfig) {
+            self.path = path
+            scope = configuration.gitHubUrl.absoluteString.lowercased()
+            id = configuration.agentId
+        }
+    }
+
+    private static func removed(in preferences: UserDefaults) -> Set<Registration> {
+        guard let data = preferences.data(forKey: removalKey) else { return [] }
+        return (try? JSONDecoder().decode(Set<Registration>.self, from: data)) ?? []
+    }
+
+    private static func remember(_ registrations: Set<Registration>, in preferences: UserDefaults) {
+        if let data = try? JSONEncoder().encode(registrations) { preferences.set(data, forKey: removalKey) }
+    }
+
+    static func rememberRemoval(root: URL, configuration: LocalDotRunnerConfig, preferences: UserDefaults = .standard) {
+        let path = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: root)
+        var registrations = removed(in: preferences)
+        registrations.insert(.init(path: path, configuration: configuration))
+        remember(registrations, in: preferences)
+    }
+
     @discardableResult
     static func upsert(
         _ discoveredList: [DiscoveredLocalRunner],
         into modelContext: ModelContext,
-        excludingPaths: Set<String> = []
+        excludingPaths: Set<String> = [],
+        explicitPaths: Set<String> = [],
+        preferences: UserDefaults = .standard
     ) -> Int {
         guard var existingRunners = try? modelContext.fetch(FetchDescriptor<RunnerEntity>()) else { return 0 }
         var importedOrUpdated = 0
+        let removed = removed(in: preferences)
+        var reimported: Set<Registration> = []
 
         for item in discoveredList {
             let path = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: item.rootDirectory)
             guard !excludingPaths.contains(path) else { continue }
+            let registration = Registration(path: path, configuration: item.config)
+            let wasRemoved = removed.contains(registration)
+            guard !wasRemoved || explicitPaths.contains(path) else { continue }
             let isPreviousInstallation = existingRunners.contains { runner in
                 guard let original = runner.migratedSourcePath, runner.migratedSourceRemoteID == item.config.agentId else {
                     return false
@@ -91,10 +128,14 @@ enum LocalRunnerImportStore {
                     newValue: item.labels.joined(separator: ",")
                 )
             }
+            if wasRemoved { reimported.insert(registration) }
             importedOrUpdated += 1
         }
 
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+            if !reimported.isEmpty { remember(removed.subtracting(reimported), in: preferences) }
+        } catch { return 0 }
         return importedOrUpdated
     }
 }

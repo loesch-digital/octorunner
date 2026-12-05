@@ -50,6 +50,7 @@ public struct MainShellView: View {
     @State private var activeConfigRunner: RunnerEntity?
     @State private var showMigrationOnOpen = false
     @State private var activeConsoleRunner: RunnerEntity?
+    @State private var runnerForRemoval: RunnerEntity?
 
     private let telemetryActor = HostTelemetryActor()
     private let updaterActor = AppUpdaterActor()
@@ -114,6 +115,11 @@ public struct MainShellView: View {
         }
         .sheet(item: $activeConsoleRunner) { runner in
             RunnerConsoleLogSheet(runner: runner, supervisor: supervisor)
+        }
+        .sheet(item: $runnerForRemoval) { runner in
+            RunnerRemovalSheet(operations: RunnerRemovalOperations(runner: runner,
+                account: accounts.first(where: { $0.isActive }), context: modelContext,
+                supervisor: supervisor, launchAgents: launchAgents))
         }
         .alert(AppLocalization.string(AppUpdatePresentation.title(.installationFailed), locale: locale),
                isPresented: $isShowingUpdateFailure, presenting: updateInfo) { update in
@@ -323,11 +329,7 @@ public struct MainShellView: View {
                 showMigrationOnOpen = true
                 activeConfigRunner = runner
             },
-            remove: {
-                let id = runner.id
-                let isDirect = runner.executionMode == .direct
-                Task { await deleteRunner(id: id, isDirect: isDirect) }
-            })
+            remove: { runnerForRemoval = runner })
         row.resourceUsage = usage
         row.currentJobControl = DashboardRunnerJobControl(results: jobResults, runnerID: runner.id, isRunning: runner.status == .busy,
             observationMaxAge: historyObservationMaxAge) { job in
@@ -364,7 +366,9 @@ public struct MainShellView: View {
             return
         }
         guard !Task.isCancelled else { return }
-        let count = LocalRunnerImportStore.upsert(discovered, into: modelContext, excludingPaths: protectedPaths)
+        let explicitPaths = Set(extraDirs.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:)))
+        let count = LocalRunnerImportStore.upsert(discovered, into: modelContext,
+            excludingPaths: protectedPaths, explicitPaths: explicitPaths)
         if manual {
             updateStatusMessage = count > 0
                 ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)
@@ -437,39 +441,6 @@ public struct MainShellView: View {
             return runner.name.localizedStandardContains(searchText)
                 || runner.labels.contains { $0.localizedStandardContains(searchText) }
         }
-    }
-
-    private func deleteRunner(id: UUID, isDirect: Bool) async {
-        if isDirect {
-            guard await supervisor.reserveRemoval(runnerID: id) else {
-                updateStatusMessage = AppLocalization.string("Stop this runner before removing it.", locale: locale)
-                return
-            }
-        }
-        var removed = false
-        do {
-            try Task.checkCancellation()
-            let descriptor = FetchDescriptor<RunnerEntity>(predicate: #Predicate { $0.id == id })
-            if let runner = try modelContext.fetch(descriptor).first,
-               (runner.executionMode == .direct) == isDirect {
-                try modelContext.transaction {
-                    let name = runner.name
-                    let oldLabels = runner.labels.joined(separator: ",")
-                    modelContext.delete(runner)
-                    modelContext.insert(AuditLogEntity(category: .runnerLifecycle, severity: .warning,
-                        title: "Runner Removed from Pool", summary: "Removed runner \(name) (\(id.uuidString)) from local pool",
-                        actorAccountLogin: accounts.first?.login, targetRunnerName: name, previousValue: oldLabels))
-                }
-                removed = true
-            }
-        } catch is CancellationError {
-            // A cancelled view must release its reservation without touching SwiftData.
-        } catch {
-            if !Task.isCancelled {
-                updateStatusMessage = AppLocalization.string("The runner could not be removed.", locale: locale)
-            }
-        }
-        if isDirect { await supervisor.finishRemoval(runnerID: id, removed: removed) }
     }
 
     private func signOut(_ account: GitHubAccountEntity) {

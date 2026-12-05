@@ -32,6 +32,31 @@ struct FilesystemModelPathTests {
         #expect(first.labels == ["custom-label"])
     }
 
+    @Test("Retained runner folders stay out of automatic discovery until explicitly imported")
+    func detachedRegistrationStaysOutOfDiscovery() throws {
+        let suite = "OctoRunner.RemovalTests." + UUID().uuidString
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+        let scope = try #require(URL(string: "https://github.com/example/repo"))
+        let root = URL(filePath: "/tmp/runner-removal-test")
+        func runner(_ id: Int64) -> DiscoveredLocalRunner {
+            .init(rootDirectory: root, config: .init(agentId: id, agentName: "Runner", gitHubUrl: scope),
+                  workDirectory: root.appending(path: "_work"), runnerVersion: nil, listenerPID: nil,
+                  isWorkerActive: false)
+        }
+        let removed = runner(42)
+        LocalRunnerImportStore.rememberRemoval(root: root, configuration: removed.config, preferences: preferences)
+        #expect(LocalRunnerImportStore.upsert([removed], into: context, preferences: preferences) == 0)
+        #expect(LocalRunnerImportStore.upsert([runner(43)], into: context, preferences: preferences) == 1)
+        let empty = try OctoRunnerPersistence.makeInMemoryContainer()
+        let explicit = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: root)
+        #expect(LocalRunnerImportStore.upsert([removed], into: empty.mainContext,
+            explicitPaths: [explicit], preferences: preferences) == 1)
+        #expect(LocalRunnerImportStore.upsert([removed], into: empty.mainContext, preferences: preferences) == 1)
+    }
+
     private static var retainedContainers: [ModelContainer] = []
 
     @Test("Discovery never reassigns an owned runner to another folder", arguments: [RunnerExecutionMode.direct, .launchAgent])

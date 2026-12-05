@@ -65,7 +65,7 @@ public struct DashboardRunnerRow: View {
                     Button(role: .destructive, action: remove) {
                         Label { Text("Remove Runner", bundle: .module) } icon: { Image(systemName: "trash") }
                     }
-                    .accessibilityHint(Text("Removes this runner from the local list", bundle: .module))
+                    .accessibilityHint(Text("Shows options for removing this runner", bundle: .module))
                 } label: {
                     Label { Text("Runner Actions", bundle: .module) } icon: { Image(systemName: "ellipsis.circle") }
                 }

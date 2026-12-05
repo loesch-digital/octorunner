@@ -75,6 +75,54 @@ public actor RunnerLaunchAgentInspector {
         await supervisor.releaseDirectories(paths: reservation)
     }
 
+    /// Unloads the exact verified registration and removes its owned definition.
+    public func uninstallDefinition(
+        _ target: RunnerLaunchAgentTarget,
+        verifyBeforeStop: @Sendable () async throws -> Void = {}
+    ) async throws {
+        guard loadingLabels.insert(target.label).inserted else { throw RunnerSupervisionError.operationInProgress }
+        defer { loadingLabels.remove(target.label) }
+        let definition = try inspect(target)
+        let identifier = "gui/\(getuid())/\(target.label)"
+        if definition.definition == .missing {
+            let response = try await launchctl(["print", identifier])
+            guard response.status == 113, try inspect(target).definition == .missing else {
+                throw RunnerSupervisionError.notManaged
+            }
+            return
+        }
+        guard definition.definition == .verified else { throw RunnerSupervisionError.notManaged }
+        let parent = RunnerDirectoryFiles.openDirectory(launchAgentsDirectory)
+        guard parent >= 0 else { throw RunnerSupervisionError.notManaged }
+        defer { close(parent) }
+        let name = target.label + ".plist"
+        guard let identity = RunnerDirectoryFiles.info(name, in: parent),
+              identity.st_mode & S_IFMT == S_IFREG, identity.st_uid == getuid(),
+              try inspect(target) == definition else { throw RunnerSupervisionError.notManaged }
+
+        let originalRuntime = try await runtime(target)
+        switch originalRuntime {
+        case .unverified: throw RunnerSupervisionError.notManaged
+        case .unloaded: break
+        case .loaded, .running:
+            try await verifyBeforeStop()
+            let currentRuntime = try await runtime(target)
+            guard currentRuntime == .unloaded || currentRuntime == originalRuntime,
+                  try inspect(target) == definition else { throw RunnerSupervisionError.notManaged }
+            if currentRuntime != .unloaded {
+                let response = try await launchctl(["bootout", identifier])
+                guard response.status == 0 || response.status == 113 else {
+                    throw RunnerEngineError.launchAgentRegistrationFailed(response.status, "The service could not be unloaded.")
+                }
+            }
+        }
+        let response = try await launchctl(["print", identifier])
+        guard response.status == 113, try inspect(target) == definition,
+              try RunnerDirectoryFiles.remove(name, in: parent, expected: identity) else {
+            throw RunnerSupervisionError.notManaged
+        }
+    }
+
     private func bootstrap(_ target: RunnerLaunchAgentTarget, definition: RunnerLaunchAgentDiagnostic) async throws {
         guard try await runtime(target) == .unloaded else { throw RunnerSupervisionError.operationInProgress }
         guard try await !hasAnotherListener(target.rootDirectory) else { throw RunnerSupervisionError.operationInProgress }
@@ -119,7 +167,7 @@ public actor RunnerLaunchAgentInspector {
             return .unverified
         }
         if let pid = registration.pid {
-            return .running(pid: pid, startedAt: Self.startedAt(pid: pid))
+            return .running(pid: pid, startedAt: Self.processStartTime(pid: pid))
         }
         return registration.state == "not running" ? .loaded : .unverified
     }
@@ -258,7 +306,7 @@ public actor RunnerLaunchAgentInspector {
         return Registration(path: path, root: root, state: state, arguments: arguments, pid: nil)
     }
 
-    private static func startedAt(pid: Int32) -> Date? {
+    package nonisolated static func processStartTime(pid: Int32) -> Date? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,

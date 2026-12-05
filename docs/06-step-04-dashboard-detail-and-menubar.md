@@ -25,7 +25,7 @@ Step 4 (`v0.4.0`) implements the views for day-to-day runner management.
    - **Host Memory** shows a live unified memory bar such as `22.8 / 64 GB — Pressure: Nominal`.
 3. **Runner table**
    - Each row shows the runner name, status (**IDLE** in green, **BUSY** in orange, **OFFLINE** in gray, **FAULTED** in red), local path, `launchd` PID or current job name, target scope (`@user` or `owner/repo`), and label chips such as `macos`, `m4-chip`, `ios-build`, `xcode-16`, and `fastlane`.
-   - **Stop** or **Start** toggles the runner. The gear opens **Dialog 4 — Runner Settings**. The trash button removes the local runner using `./config.sh remove` and `launchctl bootout`, and removes the registration through the GitHub API.
+   - **Stop** or **Start** toggles the runner. The gear opens **Dialog 4 — Runner Settings**. The trash button opens the removal dialog. The user can choose whether to stop and remove the local service, unregister the runner through the GitHub API, and move its managed folders to Trash. The dialog keeps files by default and asks for confirmation if the selected actions could interrupt active jobs.
 4. **Embedded live worker output**
    - The bottom panel shows recent log lines for the selected runner from `~/Library/Application Support/OctoRunner/runners/<name>/_diag/` or `stdout.log`, with **Auto-scroll**, **Clear**, and **Export Log** controls.
 
