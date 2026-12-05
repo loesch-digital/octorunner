@@ -20,6 +20,19 @@ extension EnvironmentValues {
         self.directory = directory
     }
 
+    public var isStartupReleased: Bool {
+        FileManager.default.fileExists(atPath: directory.appending(path: "startup-released").path)
+    }
+
+    func checkForAppUpdate() throws -> AppUpdateInfo {
+        if FileManager.default.fileExists(atPath: directory.appending(path: "update-check-failure").path) {
+            throw AppUpdateError.invalidReleaseResponse
+        }
+        return .init(currentVersion: "0.11.0", latestVersion: "99.0.0", releaseTitle: "Fixture update",
+              releaseNotes: "", releasePageURL: URL(string: "https://example.test/releases")!,
+              zipDownloadURL: nil, isUpdateAvailable: true)
+    }
+
     @MainActor public func container() throws -> ModelContainer {
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         let context = container.mainContext

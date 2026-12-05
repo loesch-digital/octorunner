@@ -6,17 +6,33 @@ import AppShellFeature
 #endif
 import CoreModels
 import GitHubAPI
+import Observation
 import SwiftData
 import SwiftUI
 import UserNotifications
 
 @MainActor
-public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
+@Observable
+public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
+    #if DEBUG
+    static var startupUITestFixture: WorkflowUITestFixture?
+    #endif
     static var updateStartup: (StagedAppUpdate, ModelContainer)?
     let isPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
     let services = AppServices()
-    @Published private(set) var isReadyForActions = OctoRunnerAppDelegate.updateStartup == nil
-    lazy var modelContainer: ModelContainer = {
+    private(set) var isReadyForActions: Bool = {
+        #if DEBUG
+        if OctoRunnerAppDelegate.startupUITestFixture != nil { return false }
+        #endif
+        return OctoRunnerAppDelegate.updateStartup == nil
+    }()
+    @ObservationIgnored lazy var modelContainer: ModelContainer = {
+        #if DEBUG
+        if let fixture = Self.startupUITestFixture {
+            do { return try fixture.container() }
+            catch { preconditionFailure("Could not initialize the update startup fixture: \(error)") }
+        }
+        #endif
         if let updateStartup = Self.updateStartup { return updateStartup.1 }
         guard !isPreview else {
             do { return try OctoRunnerPersistence.makeInMemoryContainer() }
@@ -25,10 +41,23 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate, Obser
         return OctoRunnerPersistence.makeSharedContainer()
     }()
     private let notificationPresenter = NotificationPresentationDelegate()
-    private var isQuitRequestPending = false
+    @ObservationIgnored private var isQuitRequestPending = false
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isPreview else { return }
+        #if DEBUG
+        if let fixture = Self.startupUITestFixture {
+            Task {
+                let deadline = ContinuousClock.now + .seconds(20)
+                while !fixture.isStartupReleased {
+                    guard ContinuousClock.now < deadline, !Task.isCancelled else { return }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                isReadyForActions = true
+            }
+            return
+        }
+        #endif
         if let (update, _) = Self.updateStartup {
             do {
                 let context = modelContainer.mainContext
@@ -73,6 +102,9 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate, Obser
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
+        #if DEBUG
+        if Self.startupUITestFixture != nil { return }
+        #endif
         guard !isPreview, isReadyForActions else { return }
         services.stopRecoveryMonitoring()
         services.healthMonitor.stop()
@@ -84,6 +116,9 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate, Obser
     }
 
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if DEBUG
+        if Self.startupUITestFixture != nil { return .terminateNow }
+        #endif
         guard !isPreview, isReadyForActions else { return .terminateNow }
         guard !isQuitRequestPending else { return .terminateLater }
         let locale = services.preferences.language.locale
@@ -134,6 +169,9 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate, Obser
     }
 
     public func applicationDidUpdate(_ notification: Notification) {
+        #if DEBUG
+        if Self.startupUITestFixture != nil { return }
+        #endif
         guard !isPreview, !isQuitRequestPending else { return }
         // Re-evaluate after AppKit processes window and preference changes, including
         // when the dashboard is closed. A visible Settings window also keeps its Dock icon.
@@ -156,8 +194,14 @@ enum OctoRunnerEntry {
     @MainActor
     static func main() async {
         #if DEBUG
-        if ProcessInfo.processInfo.environment[WorkflowUITestFixture.directoryKey] != nil {
-            OctoRunnerWorkflowUITestApp.main()
+        let environment = ProcessInfo.processInfo.environment
+        if let path = environment[WorkflowUITestFixture.directoryKey] {
+            if environment["OCTORUNNER_UPDATE_STARTUP_UI_TEST"] == "1" {
+                OctoRunnerAppDelegate.startupUITestFixture = WorkflowUITestFixture(directory: URL(filePath: path))
+                OctoRunnerApp.main()
+            } else {
+                OctoRunnerWorkflowUITestApp.main()
+            }
             return
         }
         #endif
@@ -197,23 +241,7 @@ struct OctoRunnerApp: App {
         @Bindable var preferences = services.preferences
         Window("OctoRunner", id: "main-dashboard") {
             if !appDelegate.isPreview && appDelegate.isReadyForActions {
-                LocalJobResultsSource { results in
-                    MainShellView(
-                        historyRateBudget: services.historyRateBudget,
-                        accountSession: services.accounts,
-                        jobResults: results,
-                        supervisor: services.supervisor,
-                        launchAgents: services.launchAgents
-                    )
-                }
-                .environment(services.preferences)
-                .environment(services.remoteSyncMonitor)
-                .environment(services.integration)
-                .environment(services.backgroundMonitoring)
-                .environment(services.notifications)
-                .environment(services.storageMaintenance)
-                .environment(\.locale, preferences.language.locale)
-                .frame(minWidth: 960, minHeight: 620)
+                dashboard(services: services, preferences: preferences)
             } else if !appDelegate.isPreview {
                 ProgressView().padding(40)
             }
@@ -249,5 +277,38 @@ struct OctoRunnerApp: App {
                 .modelContainer(modelContainer)
         }
         .menuBarExtraStyle(.window)
+    }
+
+    @ViewBuilder
+    private func dashboard(services: AppServices, preferences: AppPreferencesStore) -> some View {
+        #if DEBUG
+        if let fixture = OctoRunnerAppDelegate.startupUITestFixture {
+            fixture.dashboard(preferences: preferences)
+        } else {
+            liveDashboard(services: services, preferences: preferences)
+        }
+        #else
+        liveDashboard(services: services, preferences: preferences)
+        #endif
+    }
+
+    private func liveDashboard(services: AppServices, preferences: AppPreferencesStore) -> some View {
+        LocalJobResultsSource { results in
+            MainShellView(
+                historyRateBudget: services.historyRateBudget,
+                accountSession: services.accounts,
+                jobResults: results,
+                supervisor: services.supervisor,
+                launchAgents: services.launchAgents
+            )
+        }
+        .environment(services.preferences)
+        .environment(services.remoteSyncMonitor)
+        .environment(services.integration)
+        .environment(services.backgroundMonitoring)
+        .environment(services.notifications)
+        .environment(services.storageMaintenance)
+        .environment(\.locale, preferences.language.locale)
+        .frame(minWidth: 960, minHeight: 620)
     }
 }
