@@ -1,0 +1,71 @@
+name: Dependabot automerge
+
+on:
+  workflow_run:
+    workflows: ["CI — Swift 6 Tests & macOS App Build"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  automerge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.actor.login == 'dependabot[bot]'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      # This privileged job only reads GitHub metadata. It never checks out or runs PR code.
+      - name: Merge when eligible
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          jobs=$(gh api --paginate --slurp "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs")
+          if ! jq -e '[.[].jobs[]] |
+              any(.name == "Build and test the macOS app") and all(.conclusion == "success")' <<<"$jobs" >/dev/null; then
+            echo "Not merging: CI did not pass all jobs, including the macOS build."
+            exit 0
+          fi
+
+          pulls=$(gh api --paginate --slurp "repos/$REPO/commits/$HEAD_SHA/pulls")
+          matches=$(jq --arg repo "$REPO" --arg head "$HEAD_SHA" '
+            [ .[][] | select(
+              .state == "open" and .draft == false and .user.login == "dependabot[bot]"
+              and .base.repo.full_name == $repo and .base.ref == "main"
+              and .head.repo.full_name == $repo and .head.sha == $head
+            ) | .number ]' <<<"$pulls")
+          if [[ $(jq 'length' <<<"$matches") != 1 ]]; then
+            echo "Not merging: expected exactly one matching open Dependabot PR for $HEAD_SHA."
+            exit 0
+          fi
+
+          message=$(gh api "repos/$REPO/commits/$HEAD_SHA" --jq '.commit.message')
+          eligible=false
+          while IFS= read -r line; do
+            if [[ "$line" =~ ^[[:space:]]*update-type: ]]; then
+              if [[ ! "$line" =~ ^[[:space:]]*update-type:[[:space:]]*version-update:semver-(minor|patch)[[:space:]]*$ ]]; then
+                echo "Not merging: at least one update is outside the minor and patch policy."
+                exit 0
+              fi
+              eligible=true
+            fi
+          done <<<"$message"
+          if [[ "$eligible" != true ]]; then
+            echo "Not merging: no Dependabot update type found."
+            exit 0
+          fi
+
+          gh pr merge "$(jq -r '.[0]' <<<"$matches")" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"

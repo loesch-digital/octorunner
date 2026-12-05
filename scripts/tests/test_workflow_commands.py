@@ -1,4 +1,5 @@
 """Execute workflow shell blocks with local boundary stubs; no GitHub writes."""
+import json
 import os
 import re
 from pathlib import Path
@@ -121,6 +122,63 @@ class WorkflowCommandTests(unittest.TestCase):
             values = dict(line.split("=", 1) for line in output.read_text().splitlines())
             self.assertEqual(values.get("bundle_version"), "0.5.0")
             self.assertEqual(values.get("update_homebrew"), "false")
+
+    def test_dependabot_merges_only_the_exact_successfully_tested_minor_or_patch_head(self):
+        repo = "loesch-digital/octorunner"
+        head = "a" * 40
+        jobs = [
+            {"name": "Detect app changes", "conclusion": "success"},
+            {"name": "Build and test the macOS app", "conclusion": "success"},
+            {"name": "Swift 6 Strict Concurrency & macOS App Build", "conclusion": "success"},
+        ]
+        pull = {
+            "number": 123,
+            "state": "open",
+            "draft": False,
+            "user": {"login": "dependabot[bot]"},
+            "base": {"ref": "main", "repo": {"full_name": repo}},
+            "head": {"sha": head, "repo": {"full_name": repo}},
+        }
+        patch = "  update-type: version-update:semver-patch"
+        minor = "  update-type: version-update:semver-minor"
+        stub = r"""
+case "$1 $2" in
+  'api --paginate')
+    case "$4" in
+      "repos/$REPO/actions/runs/12/attempts/2/jobs") printf '%s\n' "$JOBS" ;;
+      "repos/$REPO/commits/$HEAD_SHA/pulls") printf '%s\n' "$PULLS" ;;
+      *) exit 20 ;;
+    esac ;;
+  "api repos/$REPO/commits/$HEAD_SHA") printf '%s\n' "$MESSAGE" ;;
+  'pr merge') printf '%s\n' "$*" ;;
+  *) exit 21 ;;
+esac
+"""
+        for label, run_jobs, pulls, message, eligible in [
+            ("patch", jobs, [pull], patch, True),
+            ("minor and patch", jobs, [pull], f"{minor}\n{patch}", True),
+            ("major inside group", jobs, [pull], f"{minor}\n  update-type: version-update:semver-major", False),
+            ("missing metadata", jobs, [pull], "Bump a dependency", False),
+            ("unrelated prose", jobs, [pull], f"release note {patch}", False),
+            ("skipped macOS", [jobs[0], {**jobs[1], "conclusion": "skipped"}, jobs[2]], [pull], patch, False),
+            ("missing macOS", [jobs[0], jobs[2]], [pull], patch, False),
+            ("failed job", [jobs[0], {**jobs[1], "conclusion": "failure"}, jobs[2]], [pull], patch, False),
+            ("ambiguous", jobs, [pull, {**pull, "number": 124}], patch, False),
+            ("different author", jobs, [{**pull, "user": {"login": "someone"}}], patch, False),
+            ("different head", jobs, [{**pull, "head": {**pull["head"], "sha": "b" * 40}}], patch, False),
+            ("different base", jobs, [{**pull, "base": {**pull["base"], "ref": "release"}}], patch, False),
+            ("fork", jobs, [{**pull, "head": {**pull["head"], "repo": {"full_name": "fork/octorunner"}}}], patch, False),
+            ("draft", jobs, [{**pull, "draft": True}], patch, False),
+        ]:
+            with self.subTest(label=label):
+                result = self.run_step("dependabot-automerge.yml", "Merge when eligible", "gh", stub, {
+                    "REPO": repo, "RUN_ID": "12", "RUN_ATTEMPT": "2", "HEAD_SHA": head,
+                    "JOBS": json.dumps([{"jobs": run_jobs}]), "PULLS": json.dumps([pulls]), "MESSAGE": message,
+                })
+                self.assertEqual(result.returncode, 0, result.stderr)
+                actual_merges = [line for line in result.stdout.splitlines() if line.startswith("pr merge")]
+                expected = [f"pr merge 123 --repo {repo} --merge --match-head-commit {head}"] if eligible else []
+                self.assertEqual(actual_merges, expected)
 
     def test_published_release_cannot_be_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
