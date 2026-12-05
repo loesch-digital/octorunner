@@ -45,6 +45,7 @@ public struct MainShellView: View {
     @State private var isCheckingForUpdates: Bool = false
     @State private var isInstallingUpdate: Bool = false
     @State private var updateStatusMessage: String?
+    @State private var dashboardStatusMessage: String?
     @State private var isShowingUpdateFailure = false
 
     @State private var activeConfigRunner: RunnerEntity?
@@ -89,7 +90,10 @@ public struct MainShellView: View {
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: 245, max: 285)
         } detail: {
-            detailContent
+            VStack(spacing: 0) {
+                updatePresentation
+                detailContent
+            }
         }
         .navigationTitle("OctoRunner")
         .onChange(of: selectedSection) {
@@ -264,29 +268,46 @@ public struct MainShellView: View {
         }
     }
 
+    @ViewBuilder private var updatePresentation: some View {
+        if let update = updateInfo, update.isUpdateAvailable {
+            DashboardUpdateBanner(update: update, isInstallingUpdate: isInstallingUpdate) {
+                Task { await installAvailableUpdate(update) }
+            }
+            .padding([.top, .horizontal], 20)
+        } else if isCheckingForUpdates {
+            ProgressView {
+                Text("Checking for updates…", bundle: .module)
+            }
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding([.top, .horizontal], 20)
+        } else if let updateStatusMessage {
+            statusBanner(updateStatusMessage) { self.updateStatusMessage = nil }
+                .padding([.top, .horizontal], 20)
+        }
+    }
+
+    private func statusBanner(_ message: String, dismiss: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.seal.fill")
+                .foregroundStyle(OctoTheme.onlineGreen)
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+            Spacer()
+            Button(AppLocalization.string("Dismiss", locale: locale), systemImage: "xmark", action: dismiss)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+        }
+        .padding(10)
+        .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
+    }
+
     private var runnerDashboardContent: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let update = updateInfo, update.isUpdateAvailable {
-                        DashboardUpdateBanner(update: update, isInstallingUpdate: isInstallingUpdate) {
-                            Task { await installAvailableUpdate(update) }
-                        }
-                    } else if let updateStatusMessage {
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .foregroundStyle(OctoTheme.onlineGreen)
-                            Text(updateStatusMessage)
-                                .font(.system(size: 12, weight: .medium))
-                            Spacer()
-                            Button(AppLocalization.string("Dismiss", locale: locale), systemImage: "xmark") {
-                                self.updateStatusMessage = nil
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                        }
-                        .padding(10)
-                        .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
+                    if let dashboardStatusMessage {
+                        statusBanner(dashboardStatusMessage) { self.dashboardStatusMessage = nil }
                     }
 
                     DashboardHostMetrics(runnerCount: runners.count, activeRunnerCount: activeRunnerCount, hostDisplay: hostDisplay)
@@ -361,7 +382,7 @@ public struct MainShellView: View {
         } catch {
             guard !Task.isCancelled else { return }
             if manual {
-                updateStatusMessage = AppLocalization.string("Runner sync paused because OctoRunner could not read the migration journal.", locale: locale)
+                dashboardStatusMessage = AppLocalization.string("Runner sync paused because OctoRunner could not read the migration journal.", locale: locale)
             }
             return
         }
@@ -370,7 +391,7 @@ public struct MainShellView: View {
         let count = LocalRunnerImportStore.upsert(discovered, into: modelContext,
             excludingPaths: protectedPaths, explicitPaths: explicitPaths)
         if manual {
-            updateStatusMessage = count > 0
+            dashboardStatusMessage = count > 0
                 ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)
                 : AppLocalization.string("No local runner records were updated.", locale: locale)
         }
@@ -452,13 +473,21 @@ public struct MainShellView: View {
             if success {
                 isShowingAuthSheet = true
             } else if let error = accountSession.error {
-                updateStatusMessage = error.localizedMessage(locale: locale)
+                dashboardStatusMessage = error.localizedMessage(locale: locale)
             }
         }
     }
 
     private func checkForAppUpdates(manual: Bool) async {
+        #if DEBUG
+        if let fixture = workflowUITestFixture {
+            updateInfo = fixture.appUpdate
+            return
+        }
+        #endif
+        guard !isCheckingForUpdates else { return }
         isCheckingForUpdates = true
+        updateStatusMessage = nil
         defer { isCheckingForUpdates = false }
         do {
             let info = try await updaterActor.checkForUpdates()
