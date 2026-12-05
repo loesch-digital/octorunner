@@ -24,8 +24,11 @@ extension EnvironmentValues {
         FileManager.default.fileExists(atPath: directory.appending(path: "startup-released").path)
     }
 
-    var appUpdate: AppUpdateInfo {
-        .init(currentVersion: "0.11.0", latestVersion: "99.0.0", releaseTitle: "Fixture update",
+    func checkForAppUpdate() throws -> AppUpdateInfo {
+        if FileManager.default.fileExists(atPath: directory.appending(path: "update-check-failure").path) {
+            throw AppUpdateError.invalidReleaseResponse
+        }
+        return .init(currentVersion: "0.11.0", latestVersion: "99.0.0", releaseTitle: "Fixture update",
               releaseNotes: "", releasePageURL: URL(string: "https://example.test/releases")!,
               zipDownloadURL: nil, isUpdateAvailable: true)
     }

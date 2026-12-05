@@ -4,19 +4,30 @@ import XCTest
 final class AppUpdateUITests: XCTestCase {
     func testUpdateResultStaysVisibleAcrossDashboardSections() throws {
         continueAfterFailure = false
-        let (app, _) = try launchFixture()
+        let (app, directory) = try launchFixture()
         let telemetry = app.outlines.staticTexts["Host Telemetry"].firstMatch
         XCTAssertTrue(telemetry.waitForExistence(timeout: 10), app.debugDescription)
         telemetry.click()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@fixture")).firstMatch.click()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check for Updates")).firstMatch.click()
+        checkForUpdates(in: app)
 
-        let install = app.buttons["Install & Relaunch"].firstMatch
+        let installButtons = app.buttons.matching(identifier: "Install & Relaunch")
+        let install = installButtons.firstMatch
         XCTAssertTrue(install.waitForExistence(timeout: 5), "The update result must be visible from Host Telemetry.")
         for section in ["Jobs & Workflow Runs", "App Settings", "All Runners"] {
             app.outlines.staticTexts[section].firstMatch.click()
+            XCTAssertEqual(installButtons.count, 1, section)
             XCTAssertTrue(install.isHittable, "The same update banner should remain visible in \(section).")
         }
+
+        try Data().write(to: directory.appendingPathComponent("update-check-failure"))
+        telemetry.click()
+        checkForUpdates(in: app)
+        let failurePrefix = "Update check failed:"
+        let failure = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@ OR value BEGINSWITH %@", failurePrefix, failurePrefix)).firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 5), "A failed recheck should be visible over the prior update.")
+        app.buttons["Dismiss"].firstMatch.click()
+        XCTAssertTrue(install.isHittable, "Dismissing the error should reveal the previous release.")
     }
 
     func testDashboardAppearsAfterUpdateStartupFinishes() throws {
@@ -27,6 +38,11 @@ final class AppUpdateUITests: XCTestCase {
         XCTAssertFalse(dashboard.exists, "The dashboard must wait for update startup.")
         try Data().write(to: directory.appendingPathComponent("startup-released"))
         XCTAssertTrue(dashboard.waitForExistence(timeout: 10), "The dashboard must appear after startup is released.")
+    }
+
+    private func checkForUpdates(in app: XCUIApplication) {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@fixture")).firstMatch.click()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check for Updates")).firstMatch.click()
     }
 
     private func launchFixture(simulateUpdateStartup: Bool = false) throws -> (XCUIApplication, URL) {

@@ -28,7 +28,10 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
     }()
     @ObservationIgnored lazy var modelContainer: ModelContainer = {
         #if DEBUG
-        if let fixture = Self.startupUITestFixture { return try! fixture.container() }
+        if let fixture = Self.startupUITestFixture {
+            do { return try fixture.container() }
+            catch { preconditionFailure("Could not initialize the update startup fixture: \(error)") }
+        }
         #endif
         if let updateStartup = Self.updateStartup { return updateStartup.1 }
         guard !isPreview else {
