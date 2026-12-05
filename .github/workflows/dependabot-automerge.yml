@@ -20,9 +20,12 @@ jobs:
       actions: read
       contents: write
       pull-requests: write
+    outputs:
+      merge_sha: ${{ steps.merge.outputs.sha }}
     steps:
       # This privileged job only reads GitHub metadata. It never checks out or runs PR code.
       - name: Merge when eligible
+        id: merge
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,4 +71,30 @@ jobs:
             exit 0
           fi
 
-          gh pr merge "$(jq -r '.[0]' <<<"$matches")" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
+          number=$(jq -r '.[0]' <<<"$matches")
+          gh pr merge "$number" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
+
+          merge_sha=$(gh pr view "$number" --repo "$REPO" --json mergeCommit --jq '.mergeCommit.oid // empty')
+          if [[ ! "$merge_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve the merged commit for PR #$number." >&2
+            exit 1
+          fi
+          echo "sha=$merge_sha" >> "$GITHUB_OUTPUT"
+
+  verify-main:
+    needs: automerge
+    if: needs.automerge.outputs.merge_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # Merges with GITHUB_TOKEN do not trigger the usual push workflow.
+      - name: Dispatch main CI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ needs.automerge.outputs.merge_sha }}
+        run: |
+          gh workflow run ci.yml --repo "$REPO" --ref main --raw-field "commit=$MERGE_SHA"
