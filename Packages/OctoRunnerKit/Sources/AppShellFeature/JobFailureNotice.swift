@@ -3,24 +3,37 @@ import DesignSystem
 import SwiftUI
 
 struct JobFailureNotice: View {
-    @Environment(AppPreferencesStore.self) private var preferences
+    @Environment(AppPreferencesStore.self) private var preferences: AppPreferencesStore?
     @Environment(\.locale) private var locale
+    @State private var isShowingReview = false
     let results: LocalJobResults
 
     var body: some View {
+        Group {
+            if isShowingReview || !results.unreviewedFailures.isEmpty {
+                notice
+            }
+        }
+        .sheet(isPresented: $isShowingReview) {
+            JobFailureReviewSheet(failures: results.unreviewedFailures) { entry in
+                preferences?.reviewedJobFailures.insert(LocalJobResults.reviewKey(entry))
+            }
+        }
+    }
+
+    private var notice: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Job results", bundle: .module).font(.caption.bold())
-            Label(JobFailureNotice.title(results.unreviewedFailures.count, locale: locale), systemImage: "xmark.circle.fill")
+            Label(Self.title(results.unreviewedFailures.count, locale: locale), systemImage: "xmark.circle.fill")
                 .foregroundStyle(OctoTheme.errorRed).font(.caption)
             Text("From loaded GitHub history; runner availability is separate.", bundle: .module)
                 .font(.caption).foregroundStyle(OctoTheme.secondaryText)
             Button {
-                preferences.reviewedJobFailures.formUnion(results.unreviewedFailures.map(LocalJobResults.reviewKey))
+                isShowingReview = true
             } label: {
-                Text("Mark these failures as reviewed", bundle: .module)
+                Text("Review failed jobs", bundle: .module)
             }
             .font(.caption)
-            .accessibilityHint(Text("Clears this alert without changing job results or runner status", bundle: .module))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)

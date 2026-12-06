@@ -7214,36 +7214,104 @@
         }
       }
     },
-    "Mark these failures as reviewed": {
+    "Review failed jobs": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark these failures as reviewed"
+            "value": "Review failed jobs"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Fehler quittieren"
+            "value": "Fehlgeschlagene Jobs prüfen"
           }
         }
       }
     },
-    "Clears this alert without changing job results or runner status": {
+    "Failed jobs": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clears this alert without changing job results or runner status"
+            "value": "Failed jobs"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt den Hinweis, ohne Job-Ergebnisse oder Runner-Status zu verändern"
+            "value": "Fehlgeschlagene Jobs"
+          }
+        }
+      }
+    },
+    "All job failures reviewed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All job failures reviewed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Job-Fehler sind quittiert"
+          }
+        }
+      }
+    },
+    "Failed step: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed step: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlgeschlagener Schritt: %@"
+          }
+        }
+      }
+    },
+    "Mark as reviewed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as reviewed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätigen"
+          }
+        }
+      }
+    },
+    "Mark %@ as reviewed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %@ as reviewed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ als geprüft markieren"
           }
         }
       }
