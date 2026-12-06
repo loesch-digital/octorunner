@@ -22,7 +22,7 @@ public struct MenuBarStatusView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if !results.unreviewedFailures.isEmpty { JobFailureNotice(results: results) }
+                    JobFailureNotice(results: results)
                     workpoolRunnersSection(results: results)
                     Divider()
                     systemPoliciesSection

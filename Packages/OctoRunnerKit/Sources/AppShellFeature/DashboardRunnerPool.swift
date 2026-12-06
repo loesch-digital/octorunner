@@ -23,7 +23,7 @@ struct DashboardRunnerPool<Row: View>: View {
     var body: some View {
         let targets = processTargets
         VStack(alignment: .leading, spacing: 12) {
-            if !jobResults.unreviewedFailures.isEmpty { JobFailureNotice(results: jobResults) }
+            JobFailureNotice(results: jobResults)
             HStack {
                 Text(AppLocalization.string("Registered Runner Pool", locale: locale))
                     .font(.system(size: 15, weight: .semibold))
