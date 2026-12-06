@@ -33,14 +33,13 @@ struct SyncKitTests {
             """.utf8).write(to: directory.appending(path: ".runner"))
         }
         let external = home.appending(path: "Desktop/external-runner", directoryHint: .isDirectory)
-        let discovery = LocalRunnerDiscoveryActor(homeDirectory: home, processTableProvider: {
-            [LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: external):
-                LocalRunnerProcessState(listenerPID: 123, isWorkerActive: false)]
-        })
-        let automatic = await discovery.discoverAllLocalRunners()
+        let executable = external.appending(path: "bin/Runner.Listener").path(percentEncoded: false)
+        let discovery = LocalRunnerDiscoveryActor(homeDirectory: home,
+            sampler: DiscoveryProcessSample(output: "123 \(executable)"))
+        let automatic = try await discovery.discoverAllLocalRunners()
         #expect(Set(automatic.map(\.config.agentName)) == ["runner-0", "runner-1", "runner-5"])
 
-        let selected = await discovery.discoverAllLocalRunners(additionalDirectories: [external, external])
+        let selected = try await discovery.discoverAllLocalRunners(additionalDirectories: [external, external])
         #expect(Set(selected.map(\.config.agentName)) == ["runner-0", "runner-1", "runner-4", "runner-5"])
         #expect(selected.count == 4)
         #expect(selected.first(where: { $0.config.agentName == "runner-4" })?.listenerPID == 123)
@@ -58,9 +57,9 @@ struct SyncKitTests {
         {"agentId": 1, "agentName": "external", "gitHubUrl": "https://github.com/example/repo", "workFolder": "_work"}
         """.utf8).write(to: external.appending(path: ".runner"))
         try FileManager.default.createSymbolicLink(at: home.appending(path: "actions-runner"), withDestinationURL: external)
-        let discovery = LocalRunnerDiscoveryActor(homeDirectory: home, processTableProvider: { [:] })
-        #expect(await discovery.discoverAllLocalRunners().isEmpty)
-        #expect(await discovery.discoverAllLocalRunners(additionalDirectories: [external]).count == 1)
+        let discovery = LocalRunnerDiscoveryActor(homeDirectory: home, sampler: DiscoveryProcessSample(output: "1 /sbin/launchd"))
+        #expect(try await discovery.discoverAllLocalRunners().isEmpty)
+        #expect(try await discovery.discoverAllLocalRunners(additionalDirectories: [external]).count == 1)
     }
 
     @Test("LocalDotRunnerConfig strips .NET UTF-8 BOM (0xEF 0xBB 0xBF) and infers repository vs org scope")
@@ -119,25 +118,23 @@ struct SyncKitTests {
         }
     }
 
-    @Test("LocalRunnerDiscoveryActor parses ps -axo output to detect Runner.Listener and Runner.Worker PIDs")
-    func processTableOutputParsing() {
-        let samplePSOutput = """
-          102 /sbin/launchd
-        87558 /Users/frank/Documents/apps/actions-runner/bin/Runner.Listener run
-        91204 /Users/frank/Documents/apps/busy-runner/bin.2.338.2/Runner.Listener run
-        91210 /Users/frank/Documents/apps/busy-runner/bin.2.338.2/Runner.Worker spawnclient 10 11
-        """
-
-        let parsed = LocalRunnerDiscoveryActor.parseProcessTable(samplePSOutput)
-        #expect(parsed.count == 2)
-
-        let idleRunner = parsed["/Users/frank/Documents/apps/actions-runner"]
-        #expect(idleRunner?.listenerPID == 87558)
-        #expect(idleRunner?.isWorkerActive == false)
-
-        let busyRunner = parsed["/Users/frank/Documents/apps/busy-runner"]
-        #expect(busyRunner?.listenerPID == 91204)
-        #expect(busyRunner?.isWorkerActive == true)
+    @Test("Runner refresh recognizes a busy runner under Application Support")
+    func discoversRunningProcessWithSpaces() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "runner-discovery-\(UUID())")
+        let root = home.appending(path: "Library/Application Support/io.octorunner.macos/runners/fixture")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let config = LocalDotRunnerConfig(agentId: 1, agentName: "fixture",
+            gitHubUrl: URL(string: "https://github.com/example/repo")!)
+        try JSONEncoder().encode(config).write(to: root.appending(path: ".runner"))
+        let path = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: root)
+        let discovery = LocalRunnerDiscoveryActor(homeDirectory: home, sampler: DiscoveryProcessSample(output: """
+        87558 \(path)/bin/Runner.Listener
+        91210 \(path)/bin.2.338.2/Runner.Worker
+        """))
+        let runners = try await discovery.discoverAllLocalRunners()
+        #expect(runners.first?.localStatus == .busy)
+        #expect(runners.first?.listenerPID == 87558)
     }
 
     @Test("LocalRunnerDiscoveryActor inspects runner folder with BOM .runner file and bin version symlink")
@@ -167,8 +164,8 @@ struct SyncKitTests {
         try bomData.write(to: tempDir.appending(path: ".runner"))
 
         let actor = LocalRunnerDiscoveryActor()
-        let activeMap: [String: LocalRunnerProcessState] = [
-            LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: tempDir): LocalRunnerProcessState(listenerPID: 87558, isWorkerActive: false)
+        let activeMap: [String: RunnerProcessPresence] = [
+            LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: tempDir): RunnerProcessPresence(listenerPID: 87558)
         ]
 
         let discovered = await actor.inspectRunnerDirectory(at: tempDir, activeProcesses: activeMap)
@@ -204,5 +201,14 @@ struct SyncKitTests {
         #expect(dto.status == "online")
         #expect(dto.busy == false)
         #expect(dto.labelNames == ["self-hosted", "macOS", "ARM64", "ios-build"])
+    }
+}
+
+
+private struct DiscoveryProcessSample: RunnerProcessSampling {
+    let output: String
+
+    func sample() throws -> [String: RunnerProcessPresence] {
+        try RunnerProcessSampler.parseExecutableTable(output)
     }
 }

@@ -66,6 +66,41 @@ struct RunnerWizardProvisioningTests {
         #expect(vm.errorMessage != nil)
     }
 
+    @Test("The pool wizard requires an explicit GitHub target")
+    func poolWizardRequiresTarget() async {
+        let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(listsRepository: true))
+        await vm.loadGitHubTargets(forAccountKey: "github-user:7", selectDefaults: false)
+        #expect(vm.repositories.count == 1)
+        #expect(vm.resolvedTargetSummaries.isEmpty)
+        #expect(vm.selectedRepositoryFullNames.isEmpty)
+        #expect(vm.plannedRunnerCount == 0)
+        vm.selectedRepositoryFullName = "example/build"
+        #expect(vm.plannedRunnerCount > 0)
+    }
+
+    @Test("New runners join the chosen local pool across separate GitHub repositories")
+    func addsRunnersToPool() async throws {
+        let engine = WizardProvisioner()
+        let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: engine)
+        vm.selectedScope = .personalMultiRepo
+        vm.selectedRepositoryFullNames = ["example/mobile", "example/desktop"]
+        vm.instanceCount = 1
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+        let pool = RunnerPoolEntity(name: "Builds")
+        context.insert(pool)
+        try context.save()
+
+        #expect(await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7",
+            modelContext: context, poolID: pool.id))
+        #expect(Set(pool.runners.map(\.scopeUrlString)) == ["https://github.com/example/mobile", "https://github.com/example/desktop"])
+        #expect(pool.runners.allSatisfy { $0.githubRunnerGroupID == nil })
+        context.delete(pool)
+        try context.save()
+        let runners = try context.fetch(FetchDescriptor<RunnerEntity>())
+        #expect(runners.count == 2 && runners.allSatisfy { $0.pool == nil })
+    }
+
     @Test("A partial registration within one repository keeps the successful runner and reports the missing instance")
     func partialInstances() async throws {
         let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())

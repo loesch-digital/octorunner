@@ -32,6 +32,9 @@ struct RunnerTargetSelection: View {
             case .repository:
                 if !vm.repositories.isEmpty {
                     Picker(AppLocalization.string("Repository", locale: locale), selection: $vm.selectedRepositoryFullName) {
+                        if vm.selectedRepositoryFullName.isEmpty {
+                            Text("Choose a Repository", bundle: .module).tag("")
+                        }
                         ForEach(vm.repositories) { repo in
                             Text(repo.fullName + (repo.isPrivate ? AppLocalization.string("Private repository suffix", locale: locale) : ""))
                                 .tag(repo.fullName)
@@ -108,6 +111,9 @@ struct RunnerTargetSelection: View {
         @Bindable var vm = viewModel
         if !vm.organizations.isEmpty {
             Picker(AppLocalization.string("Organization", locale: locale), selection: $vm.selectedOrganizationLogin) {
+                if vm.selectedOrganizationLogin.isEmpty {
+                    Text("Choose an Organization", bundle: .module).tag("")
+                }
                 ForEach(vm.organizations) { org in
                     Text(org.login).tag(org.login)
                 }

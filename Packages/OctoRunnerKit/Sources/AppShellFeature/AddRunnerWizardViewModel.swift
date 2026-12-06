@@ -181,7 +181,7 @@ public final class AddRunnerWizardViewModel {
         return TargetAccount(key: key, revision: GitHubAccountStore.selectionRevision)
     }
 
-    public func loadGitHubTargets(forAccountKey key: String?) async {
+    public func loadGitHubTargets(forAccountKey key: String?, selectDefaults: Bool = true) async {
         guard !Task.isCancelled else { return }
         let requestID = UUID()
         targetLoadID = requestID
@@ -214,6 +214,7 @@ public final class AddRunnerWizardViewModel {
             guard isCurrentTargetLoad(requestID, account: account) else { return }
             self.repositories = fetchedRepos
             self.organizations = fetchedOrgs
+            guard selectDefaults else { return }
 
             if selectedRepositoryFullName.isEmpty, let firstRepo = fetchedRepos.first {
                 selectedRepositoryFullName = firstRepo.fullName
@@ -326,7 +327,8 @@ public final class AddRunnerWizardViewModel {
         accountLogin: String?,
         keychainAccountKey: String?,
         modelContext: ModelContext,
-        configuration: RunnerLaunchConfiguration = RunnerLaunchConfiguration()
+        configuration: RunnerLaunchConfiguration = RunnerLaunchConfiguration(),
+        poolID: UUID? = nil
     ) async -> Bool {
         guard !isProvisioning, !provisioningCompleted, !Task.isCancelled else { return false }
         errorMessage = nil
@@ -352,6 +354,7 @@ public final class AddRunnerWizardViewModel {
             var startFailures: [String] = []
             var serviceInstallFailures: [String] = []
             var savedCount = 0
+            var poolWasRemoved = false
             let verifyAccountSelection: @MainActor @Sendable () throws -> Void = {
                 try Task.checkCancellation()
                 guard GitHubAccountStore.selectionRevision == accountRevision else { throw CancellationError() }
@@ -360,6 +363,10 @@ public final class AddRunnerWizardViewModel {
             for target in targets {
                 try Task.checkCancellation()
                 guard GitHubAccountStore.selectionRevision == accountRevision else { break }
+                if let poolID, try RunnerWizardProvisioning.pool(withID: poolID, in: modelContext) == nil {
+                    poolWasRemoved = true
+                    break
+                }
                 let namesForTarget = targets.count > 1
                     ? Self.instanceNames(names, owner: target.owner, repository: target.repo) : names
 
@@ -389,12 +396,15 @@ public final class AddRunnerWizardViewModel {
                 if provisionedList.count < namesForTarget.count {
                     failedTargets.append(target.scopeURL.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
                 }
+                let pool = try poolID.flatMap { try RunnerWizardProvisioning.pool(withID: $0, in: modelContext) }
+                poolWasRemoved = poolID != nil && pool == nil
                 let persisted = try RunnerWizardProvisioning.persistProvisionedRunners(provisionedList, in: modelContext, accountLogin: login,
-                    launchAgent: launchAgent, configuration: configuration)
+                    launchAgent: launchAgent, configuration: configuration, pool: pool)
                 directRunners.append(contentsOf: persisted.directRunners)
                 startFailures.append(contentsOf: persisted.startFailures)
                 serviceInstallFailures.append(contentsOf: persisted.serviceInstallFailures)
                 savedCount += provisionedList.count
+                if poolWasRemoved { break }
             }
             provisioningCompleted = savedCount > 0
             guard GitHubAccountStore.selectionRevision == accountRevision else {
@@ -403,7 +413,9 @@ public final class AddRunnerWizardViewModel {
             }
             startFailures += try await RunnerWizardProvisioning.startDirectRunners(directRunners, in: modelContext,
                 accountLogin: login, supervisor: supervisor)
-            if !failedTargets.isEmpty {
+            if poolWasRemoved {
+                errorMessage = .key("The local pool was removed during setup. Saved registrations: \(savedCount).")
+            } else if !failedTargets.isEmpty {
                 errorMessage = .key("Runner setup incomplete for \(failedTargets.joined(separator: ", ")). Saved registrations: \(savedCount).")
             } else if !serviceInstallFailures.isEmpty {
                 errorMessage = .key("The background service could not be installed for \(serviceInstallFailures.joined(separator: ", ")). Start these runners manually from Runner Settings.")

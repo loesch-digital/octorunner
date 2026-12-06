@@ -1,6 +1,326 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Choose a Repository": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository auswählen"
+          }
+        }
+      }
+    },
+    "Choose an Organization": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisation auswählen"
+          }
+        }
+      }
+    },
+    "GitHub confirmed the label. The local update could not be saved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub hat das Label bestätigt. OctoRunner konnte es lokal nicht speichern."
+          }
+        }
+      }
+    },
+    "Add GitHub Label to Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub-Label zum Pool hinzufügen"
+          }
+        }
+      }
+    },
+    "Select the runners that should receive this label on GitHub.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die Runner aus, die das Label auf GitHub erhalten sollen."
+          }
+        }
+      }
+    },
+    "Label": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
+          }
+        }
+      }
+    },
+    "Add Label on GitHub": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label auf GitHub hinzufügen"
+          }
+        }
+      }
+    },
+    "GitHub confirmed the new label.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub hat das neue Label bestätigt."
+          }
+        }
+      }
+    },
+    "This label is already on GitHub.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Label ist auf GitHub bereits vorhanden."
+          }
+        }
+      }
+    },
+    "GitHub did not confirm the label. Refresh and retry.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub hat das Label nicht bestätigt. Aktualisiere die Ansicht und versuche es erneut."
+          }
+        }
+      }
+    },
+    "Add GitHub Label…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub-Label hinzufügen …"
+          }
+        }
+      }
+    },
+    "Edit Runner Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Pool bearbeiten"
+          }
+        }
+      }
+    },
+    "Local runner processes could not be checked.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Runner-Prozesse konnten nicht geprüft werden."
+          }
+        }
+      }
+    },
+    "Edit Runner Pools": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Pools bearbeiten"
+          }
+        }
+      }
+    },
+    "Organize runners from different repositories into local pools.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwalte Runner aus verschiedenen Repositories in lokalen Pools."
+          }
+        }
+      }
+    },
+    "Select a Runner Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Pool auswählen"
+          }
+        }
+      }
+    },
+    "Create a pool or select one to manage its runners.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle einen Pool oder wähle einen aus, um seine Runner zu verwalten."
+          }
+        }
+      }
+    },
+    "The pool change could not be saved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung am Pool konnte nicht gespeichert werden."
+          }
+        }
+      }
+    },
+    "Delete Local Pool?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokalen Pool löschen?"
+          }
+        }
+      }
+    },
+    "Its runners will move to No Pool and keep their GitHub registrations.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Runner erscheinen unter „Ohne Pool“ und behalten ihre GitHub-Registrierung."
+          }
+        }
+      }
+    },
+    "Delete Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool löschen"
+          }
+        }
+      }
+    },
+    "New Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Pool"
+          }
+        }
+      }
+    },
+    "Pool Name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poolname"
+          }
+        }
+      }
+    },
+    "Save Name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen speichern"
+          }
+        }
+      }
+    },
+    "Add Existing Runner": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestehenden Runner hinzufügen"
+          }
+        }
+      }
+    },
+    "Remove from Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Pool entfernen"
+          }
+        }
+      }
+    },
+    "List": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste"
+          }
+        }
+      }
+    },
+    "By Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Pool"
+          }
+        }
+      }
+    },
+    "No Pool": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Pool"
+          }
+        }
+      }
+    },
+    "Runner View": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht"
+          }
+        }
+      }
+    },
+    "Local pool: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokaler Pool: %@"
+          }
+        }
+      }
+    },
+    "The local pool was removed during setup. Saved registrations: %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der lokale Pool wurde während der Einrichtung gelöscht. Gespeicherte Registrierungen: %@."
+          }
+        }
+      }
+    },
     "The running job could not be verified. Wait for it to finish and try again.": {
       "localizations": {
         "de": {
