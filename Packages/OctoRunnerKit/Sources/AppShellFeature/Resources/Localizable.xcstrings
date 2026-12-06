@@ -1,8 +1,30 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Deselect All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect All"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl aufheben"
+          }
+        }
+      }
+    },
     "Choose a Repository": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Repository"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -13,6 +35,12 @@
     },
     "Choose an Organization": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an Organization"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -23,6 +51,12 @@
     },
     "GitHub confirmed the label. The local update could not be saved.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub confirmed the label. The local update could not be saved."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -33,6 +67,12 @@
     },
     "Add GitHub Label to Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add GitHub Label to Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -43,6 +83,12 @@
     },
     "Select the runners that should receive this label on GitHub.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the runners that should receive this label on GitHub."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -53,6 +99,12 @@
     },
     "Label": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -63,6 +115,12 @@
     },
     "Add Label on GitHub": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Label on GitHub"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -73,6 +131,12 @@
     },
     "GitHub confirmed the new label.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub confirmed the new label."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -83,6 +147,12 @@
     },
     "This label is already on GitHub.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This label is already on GitHub."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -93,6 +163,12 @@
     },
     "GitHub did not confirm the label. Refresh and retry.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not confirm the label. Refresh and retry."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -103,6 +179,12 @@
     },
     "Add GitHub Label…": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add GitHub Label…"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -113,6 +195,12 @@
     },
     "Edit Runner Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Runner Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -123,6 +211,12 @@
     },
     "Local runner processes could not be checked.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local runner processes could not be checked."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -133,6 +227,12 @@
     },
     "Edit Runner Pools": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Runner Pools"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -143,6 +243,12 @@
     },
     "Organize runners from different repositories into local pools.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organize runners from different repositories into local pools."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -153,6 +259,12 @@
     },
     "Select a Runner Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a Runner Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -163,6 +275,12 @@
     },
     "Create a pool or select one to manage its runners.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a pool or select one to manage its runners."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -173,6 +291,12 @@
     },
     "The pool change could not be saved.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pool change could not be saved."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -183,6 +307,12 @@
     },
     "Delete Local Pool?": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Local Pool?"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -193,6 +323,12 @@
     },
     "Its runners will move to No Pool and keep their GitHub registrations.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its runners will move to No Pool and keep their GitHub registrations."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -203,6 +339,12 @@
     },
     "Delete Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -213,6 +355,12 @@
     },
     "New Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -223,6 +371,12 @@
     },
     "Pool Name": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool Name"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -233,6 +387,12 @@
     },
     "Save Name": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Name"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -243,6 +403,12 @@
     },
     "Add Existing Runner": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Existing Runner"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -253,6 +419,12 @@
     },
     "Remove from Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -263,6 +435,12 @@
     },
     "List": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -273,6 +451,12 @@
     },
     "By Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -283,6 +467,12 @@
     },
     "No Pool": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Pool"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -293,6 +483,12 @@
     },
     "Runner View": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner View"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -303,6 +499,12 @@
     },
     "Local pool: %@": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local pool: %@"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -311,12 +513,18 @@
         }
       }
     },
-    "The local pool was removed during setup. Saved registrations: %@.": {
+    "The local pool was removed during setup. Saved registrations: %lld.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local pool was removed during setup. Saved registrations: %lld."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der lokale Pool wurde während der Einrichtung gelöscht. Gespeicherte Registrierungen: %@."
+            "value": "Der lokale Pool wurde während der Einrichtung gelöscht. Gespeicherte Registrierungen: %lld."
           }
         }
       }
