@@ -6,6 +6,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/assets/app-screens/dashboard.png'
+      - 'docs/assets/app-screens/runner-pools.png'
       - 'scripts/stage-website.py'
       - 'README.md'
       - 'scripts/tests/test_website.py'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/assets/app-screens/dashboard.png'
+      - 'docs/assets/app-screens/runner-pools.png'
       - 'scripts/stage-website.py'
       - 'README.md'
       - 'scripts/tests/test_website.py'

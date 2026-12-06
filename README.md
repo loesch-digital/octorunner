@@ -10,7 +10,7 @@ Run GitHub Actions CI/CD on your own Apple Silicon Mac. OctoRunner gives develop
 [![Latest release](https://img.shields.io/github/v/release/loesch-digital/octorunner?label=release&sort=semver)](https://github.com/loesch-digital/octorunner/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-![OctoRunner dashboard showing three example runners, CPU and RAM readings, and work folder controls](docs/assets/app-screens/dashboard.png)
+![OctoRunner dashboard showing runners from two repositories grouped in the App Builds pool and a separate runner without a pool](docs/assets/app-screens/dashboard.png)
 
 ## Install
 
@@ -50,7 +50,7 @@ spctl --assess --type execute -vv /Applications/OctoRunner.app
 ## Get started
 
 1. **Connect GitHub.** Sign in with a GitHub device code or a personal access token. To switch accounts, open **Settings → Auth & Tokens** and select a connected account. Tokens are stored in the macOS Keychain.
-2. **Add a runner.** Open **New Runner** and choose a repository, an organization, or multiple repositories. The base name prefix names your local runners. Add a shared label such as `mac-build` to route jobs to that pool. Use **Import Folder…** to add a runner from an existing installation.
+2. **Add a runner.** Open **New Runner** and choose a repository, an organization, or multiple repositories. The base name prefix names your local runners. Add a shared label such as `mac-build` to route jobs to matching runners. Use **Import Folder…** to add a runner from an existing installation.
 3. **Route your workflow.** In GitHub Actions, use a label or runner group that matches the intended runners. GitHub assigns the job to an available matching runner. [Using self-hosted runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow)
 
    ```yaml
@@ -62,6 +62,12 @@ spctl --assess --type execute -vv /Applications/OctoRunner.app
    ```
 
 4. **Watch a run.** The dashboard shows runner availability separately from the last job result. Open **Jobs & Workflow Runs** to view runs, related pull requests, jobs, steps, and available GitHub logs. For organization runners, add the repositories you want to follow under **History sources**.
+
+### Organize runners into pools
+
+In **All Runners** or **Active Runners**, choose **By Pool** to show local pools and their visible instance counts. Open **Edit Runner Pools** to create a pool or assign existing runners, including runners from different repositories. Use the menu on a pool heading to edit it directly.
+
+From the pool editor, add a new instance and choose its GitHub target, or add a GitHub label to selected members. The pool is stored locally. GitHub continues to route jobs using the labels and organization groups on each registration. After an upgrade, existing runners appear under **No Pool** until you assign them.
 
 ### Where runner files live
 
@@ -78,9 +84,9 @@ If you sign in with a fine-grained personal access token, grant access to the re
 | View workflow runs, jobs, and job logs | Repository | **Actions** · Read |
 | Look up pull requests related to workflow runs | Repository | **Pull requests** · Read |
 | View repository runner inventory and status | Repository | **Administration** · Read |
-| Register or remove repository runners | Repository | **Administration** · Write |
+| Register, label or remove repository runners | Repository | **Administration** · Write |
 | View organization runner inventory and status | Organization | **Self-hosted runners** · Read |
-| Register or remove organization runners | Organization | **Self-hosted runners** · Write |
+| Register, label or remove organization runners | Organization | **Self-hosted runners** · Write |
 
 Your GitHub account needs the corresponding access. Organization policies and runner group access still apply. [GitHub runner permissions](https://docs.github.com/en/rest/actions/self-hosted-runners?apiVersion=2026-03-10) · [GitHub workflow run permissions](https://docs.github.com/en/rest/actions/workflow-runs?apiVersion=2026-03-10)
 
@@ -97,6 +103,8 @@ Your GitHub account needs the corresponding access. Organization policies and ru
 ## Screenshots
 
 These screens use example data. OctoRunner follows the macOS appearance setting and supports Light and Dark Mode.
+
+[![Runner Pools editor showing two instances from different repositories](docs/assets/app-screens/runner-pools.png)](docs/assets/app-screens/runner-pools.png)
 
 | Runner setup | Host telemetry |
 | --- | --- |
