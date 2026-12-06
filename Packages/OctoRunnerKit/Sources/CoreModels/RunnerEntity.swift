@@ -7,6 +7,7 @@ public final class RunnerEntity {
 
     public var id: UUID = UUID()
     public var name: String = ""
+    public var pool: RunnerPoolEntity?
     public var githubRunnerId: Int64?
     public var githubRunnerGroupID: Int64? = nil
     public var githubRunnerGroupName: String? = nil

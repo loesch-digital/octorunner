@@ -24,3 +24,8 @@ Migration tests copy this fixture to an isolated directory and open it directly
 with `ModelContainer`; they must never use the store deletion/self-healing helper.
 This tests migration from the v0.4 schema, not from every historical release or
 across every supported macOS runtime.
+
+`v0_11_2.store` was produced with `OctoRunnerPersistence` from tag `v0.11.2`
+and contains synthetic registrations for `example/mobile` and `example/desktop`,
+a local import, related job history, a placeholder account and an audit entry.
+The WAL was checkpointed and SQLite integrity checked before copying the fixture.

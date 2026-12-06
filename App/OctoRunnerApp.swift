@@ -17,6 +17,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
     #if DEBUG
     static var startupUITestFixture: WorkflowUITestFixture?
     #endif
+    static var regularStartupContainer: ModelContainer?
     static var updateStartup: (StagedAppUpdate, ModelContainer)?
     let isPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
     let services = AppServices()
@@ -34,11 +35,9 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         if let updateStartup = Self.updateStartup { return updateStartup.1 }
-        guard !isPreview else {
-            do { return try OctoRunnerPersistence.makeInMemoryContainer() }
-            catch { preconditionFailure("Could not initialize the preview store: \(error)") }
-        }
-        return OctoRunnerPersistence.makeSharedContainer()
+        if let container = Self.regularStartupContainer { return container }
+        do { return try OctoRunnerPersistence.makeInMemoryContainer() }
+        catch { preconditionFailure("Could not initialize the preview store: \(error)") }
     }()
     private let notificationPresenter = NotificationPresentationDelegate()
     @ObservationIgnored private var isQuitRequestPending = false
@@ -227,8 +226,28 @@ enum OctoRunnerEntry {
                 AppUpdatePresentation.makeAlert(notice, locale: AppPreferencesStore().language.locale).runModal()
                 return
             }
+            let storeURL = OctoRunnerPersistence.defaultStoreURL
+            do {
+                OctoRunnerAppDelegate.regularStartupContainer = try OctoRunnerPersistence.makeSharedContainer(storeURL: storeURL)
+            } catch {
+                showStoreStartupError(at: storeURL)
+                return
+            }
         }
         OctoRunnerApp.main()
+    }
+
+    @MainActor
+    private static func showStoreStartupError(at url: URL) {
+        let locale = AppPreferencesStore().language.locale
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(localized: LocalizedStringResource("OctoRunner could not open its database", locale: locale))
+        alert.informativeText = String(localized: LocalizedStringResource(
+            "The database was kept at \(url.path(percentEncoded: false))", locale: locale
+        ))
+        NSApplication.shared.activate()
+        alert.runModal()
     }
 }
 

@@ -5,6 +5,7 @@ public enum OctoRunnerPersistence {
     public static var schema: Schema {
         Schema([
             RunnerEntity.self,
+            RunnerPoolEntity.self,
             JobRunEntity.self,
             GitHubAccountEntity.self,
             AuditLogEntity.self
@@ -44,30 +45,8 @@ public enum OctoRunnerPersistence {
         return try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
     }
 
-    public static func makeSharedContainer(storeURL: URL? = nil) -> ModelContainer {
-        let targetURL = storeURL ?? defaultStoreURL
-        let currentSchema = schema
-
-        let diskConfig = ModelConfiguration(schema: currentSchema, url: targetURL)
-        if isCorruptedSQLiteFile(at: targetURL) {
-            removeStoreFiles(at: targetURL)
-        }
-
-        if let container = try? ModelContainer(for: currentSchema, configurations: [diskConfig]) {
-            return container
-        }
-
-        // Self-heal: remove incompatible or corrupted SQLite store files (.store, .store-shm, .store-wal) and recreate cleanly
-        removeStoreFiles(at: targetURL)
-
-        if let healedContainer = try? ModelContainer(for: currentSchema, configurations: [diskConfig]) {
-            return healedContainer
-        }
-
-        // Last resort fallback: in-memory container (never fatalError)
-        let memoryConfig = ModelConfiguration(schema: currentSchema, isStoredInMemoryOnly: true)
-        // swiftlint:disable:next force_try
-        return try! ModelContainer(for: currentSchema, configurations: [memoryConfig])
+    public static func makeSharedContainer(storeURL: URL? = nil) throws -> ModelContainer {
+        try openStoreForUpdate(at: storeURL ?? defaultStoreURL)
     }
 
     private static func isCorruptedSQLiteFile(at storeURL: URL) -> Bool {
@@ -81,13 +60,4 @@ public enum OctoRunnerPersistence {
         return headerData != sqliteMagic
     }
 
-    private static func removeStoreFiles(at storeURL: URL) {
-        let basePath = storeURL.path
-        for suffix in ["", "-shm", "-wal"] {
-            let fileURL = URL(fileURLWithPath: basePath + suffix)
-            if FileManager.default.fileExists(atPath: fileURL.path) {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-        }
-    }
 }
