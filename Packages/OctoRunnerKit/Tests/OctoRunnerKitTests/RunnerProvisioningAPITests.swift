@@ -159,6 +159,23 @@ struct RunnerProvisioningAPITests {
                 == ["self-hosted", "xcode"])
     }
 
+    @Test("Pool label changes add to existing labels via the exact GitHub scope",
+          arguments: ["repos/example/build", "orgs/example"])
+    func addsRunnerLabels(scope: String) async throws {
+        let inputPath = scope.split(separator: "/", maxSplits: 1)[1]
+        let url = try #require(URL(string: "https://github.com/" + inputPath))
+        let client = GitHubRunnerProvisioningClient(transport: ProvisioningTestTransport { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.absoluteString == "https://api.github.com/" + scope + "/actions/runners/42/labels")
+            let body = request.httpBody.flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) }
+            #expect(body == ["labels": ["shared"]])
+            let data = Data(#"{"total_count":3,"labels":[{"name":"self-hosted"},{"name":"original"},{"name":"shared"}]}"#.utf8)
+            return .init(statusCode: 200, headers: [:], data: data)
+        })
+        let labels = try await client.addRunnerLabels(scopeURL: url, runnerID: 42, labels: ["shared"], token: "fixture-token")
+        #expect(labels == ["self-hosted", "original", "shared"])
+    }
+
     @Test("Invalid provisioning scopes fail before sending credentials")
     func rejectsInvalidScope() async throws {
         let client = GitHubRunnerProvisioningClient(transport: ProvisioningTestTransport { _ in

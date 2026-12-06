@@ -17,7 +17,9 @@ struct DashboardRunnerPool<Row: View>: View {
     let jobResults: LocalJobResults
     let isSyncingRunners: Bool
     let syncRunners: () -> Void
+    @Binding var groupsRunners: Bool
     let importRunner: () -> Void
+    let editPools: (UUID?) -> Void
     @ViewBuilder let runnerRow: (RunnerEntity, RunnerResourceUsage?) -> Row
 
     var body: some View {
@@ -28,6 +30,21 @@ struct DashboardRunnerPool<Row: View>: View {
                 Text(AppLocalization.string("Registered Runner Pool", locale: locale))
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
+                if supportsGrouping {
+                    Picker(selection: $groupsRunners) {
+                        Text("List", bundle: .module).tag(false)
+                        Text("By Pool", bundle: .module).tag(true)
+                    } label: {
+                        Text("Runner View", bundle: .module)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    Button { editPools(nil) } label: {
+                        Label { Text("Edit Runner Pools", bundle: .module) } icon: { Image(systemName: "square.stack") }
+                    }
+                    .fixedSize()
+                }
                 Text(AppLocalization.string("Instances: \(runners.count)", locale: locale))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
@@ -35,6 +52,15 @@ struct DashboardRunnerPool<Row: View>: View {
 
             if runners.isEmpty {
                 emptyContent
+            } else if groupsRunners && supportsGrouping {
+                ForEach(RunnerDashboardGroup.make(from: runners)) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        groupHeader(group)
+                        ForEach(group.runners) { runner in
+                            runnerRow(runner, usage(for: runner))
+                        }
+                    }
+                }
             } else {
                 ForEach(runners) { runner in
                     runnerRow(runner, usage(for: runner))
@@ -48,6 +74,42 @@ struct DashboardRunnerPool<Row: View>: View {
                 .strokeBorder(OctoTheme.outlineVariant.opacity(0.45), lineWidth: 1)
         }
         .task(id: targets) { await sampleResources(for: targets) }
+    }
+
+    private var supportsGrouping: Bool {
+        section == .allRunners || section == .activeDaemons
+    }
+
+    private func groupHeader(_ group: RunnerDashboardGroup) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: group.id == nil ? "tray" : "square.stack")
+                .foregroundStyle(OctoTheme.accentBlue)
+                .accessibilityHidden(true)
+            if let name = group.name {
+                Text(name)
+            } else {
+                Text("No Pool", bundle: .module)
+            }
+            Text(AppLocalization.string("Instances: \(group.runners.count)", locale: locale))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            Spacer()
+            if let id = group.id {
+                Menu {
+                    Button { editPools(id) } label: { Text("Edit Runner Pool", bundle: .module) }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel(Text("Edit Runner Pool", bundle: .module))
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 6))
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func usage(for runner: RunnerEntity) -> RunnerResourceUsage? {
@@ -110,6 +172,31 @@ struct DashboardRunnerPool<Row: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 200)
+        }
+    }
+}
+
+
+struct RunnerDashboardGroup: Identifiable {
+    let id: UUID?
+    let name: String?
+    let runners: [RunnerEntity]
+
+    @MainActor
+    static func make(from runners: [RunnerEntity]) -> [Self] {
+        let byPool = Dictionary(grouping: runners) { $0.pool?.id }
+        return byPool.map { id, members in
+            Self(id: id, name: members.first?.pool?.name, runners: members)
+        }.sorted { first, second in
+            switch (first.name, second.name) {
+            case let (left?, right?):
+                let order = left.localizedStandardCompare(right)
+                return order == .orderedSame
+                    ? (first.id?.uuidString ?? "") < (second.id?.uuidString ?? "")
+                    : order == .orderedAscending
+            case (_?, nil): return true
+            default: return false
+            }
         }
     }
 }

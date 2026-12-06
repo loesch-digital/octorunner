@@ -13,7 +13,7 @@
   <meta property="og:description" content="Set up and monitor self-hosted GitHub Actions runners on your Apple Silicon Mac with OctoRunner.">
   <meta property="og:url" content="https://loesch-digital.github.io/octorunner/">
   <meta property="og:image" content="https://loesch-digital.github.io/octorunner/assets/dashboard.png">
-  <meta property="og:image:alt" content="OctoRunner dashboard showing three example GitHub Actions runners.">
+  <meta property="og:image:alt" content="OctoRunner dashboard with two example runners in a cross-repository pool and one unassigned runner.">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -66,14 +66,14 @@
         </ul>
       </div>
       <div class="hero-visual">
-        <img class="screen" src="assets/dashboard.png" width="2240" height="1544" alt="OctoRunner dashboard with three example runners. The runner cards show availability, current CPU and memory, and a control to measure work folder size.">
+        <img class="screen" src="assets/dashboard.png" width="2240" height="1680" alt="OctoRunner dashboard in By Pool view. The App Builds pool shows runners from two repositories and No Pool shows an unassigned runner.">
       </div>
     </section>
 
     <section class="features" aria-label="What you can do with OctoRunner">
       <article>
         <h2>Manage runners</h2>
-        <p>Set up a fresh runner or import an existing one. See whether each runner is idle, running, or offline at a glance.</p>
+        <p>Set up or import runners, group them across repositories, and add GitHub labels to selected instances.</p>
       </article>
       <article>
         <h2>Follow workflow runs</h2>
@@ -86,6 +86,12 @@
     </section>
 
     <section class="screens" aria-label="Inside OctoRunner">
+      <figure>
+        <a href="assets/runner-pools.png" aria-label="View full-size runner pool editor screenshot">
+          <img class="screen" src="assets/runner-pools.png" width="1520" height="960" loading="lazy" alt="Runner pool editor showing App Builds with members from two repositories.">
+        </a>
+        <figcaption>Edit a pool, add existing or new runners, and apply a shared label.</figcaption>
+      </figure>
       <figure>
         <a href="assets/runner-setup.webp" aria-label="View full-size runner setup screenshot">
           <img class="screen" src="assets/runner-setup.webp" width="1640" height="1440" loading="lazy" alt="New Runner assistant with fields for runner names, GitHub scope, and labels.">

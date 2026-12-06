@@ -5,8 +5,13 @@ import SwiftData
 
 @MainActor
 enum RunnerWizardProvisioning {
+    static func pool(withID id: UUID, in context: ModelContext) throws -> RunnerPoolEntity? {
+        let descriptor = FetchDescriptor<RunnerPoolEntity>(predicate: #Predicate { $0.id == id })
+        return try context.fetch(descriptor).first
+    }
+
     static func persistProvisionedRunners(_ summaries: [ProvisionedRunnerSummary], in context: ModelContext,
-        accountLogin login: String, launchAgent: Bool, configuration: RunnerLaunchConfiguration
+        accountLogin login: String, launchAgent: Bool, configuration: RunnerLaunchConfiguration, pool: RunnerPoolEntity? = nil
     ) throws -> (directRunners: [ManagedRunnerConfiguration], startFailures: [String], serviceInstallFailures: [String]) {
         var directRunners: [ManagedRunnerConfiguration] = []
         var startFailures: [String] = []
@@ -28,6 +33,7 @@ enum RunnerWizardProvisioning {
                     pid: summary.pid,
                     executionMode: mode
                 )
+                entity.pool = pool
                 entity.githubRunnerId = summary.remoteID
                 entity.githubRunnerGroupID = summary.remoteGroupID
                 entity.githubRunnerGroupName = summary.remoteGroupName

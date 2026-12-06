@@ -36,9 +36,12 @@ public struct MainShellView: View {
     @State private var workflowJump: WorkflowHistoryEntry?
     @State private var showsRunningWorkflows = false
     @State private var searchText: String = ""
+    @State private var groupsDashboardRunners: Bool
     @State private var hostSnapshot: HostTelemetrySnapshot?
     @State private var isShowingAuditLog = false
     @State private var isShowingAuthSheet: Bool = false
+    @State private var showsRunnerPools = false
+    @State private var runnerPoolToEdit: UUID?
     @State private var isShowingAddRunnerSheet: Bool = false
     @State private var isSyncingRunners: Bool = false
     @State private var updateInfo: AppUpdateInfo?
@@ -67,7 +70,8 @@ public struct MainShellView: View {
         accountSession: AccountSessionController = AccountSessionController(),
         jobResults: LocalJobResults = LocalJobResults(),
         supervisor: RunnerSupervisorActor = RunnerSupervisorActor(),
-        launchAgents: RunnerLaunchAgentInspector? = nil
+        launchAgents: RunnerLaunchAgentInspector? = nil,
+        groupRunnersByPool: Bool = false
     ) {
         self.jobResults = jobResults
         self.supervisor = supervisor
@@ -75,6 +79,7 @@ public struct MainShellView: View {
         _historyRateBudget = State(initialValue: historyRateBudget)
         _accountSession = State(initialValue: accountSession)
         _selectedSection = State(initialValue: section)
+        _groupsDashboardRunners = State(initialValue: groupRunnersByPool)
     }
 
     public var body: some View {
@@ -113,6 +118,7 @@ public struct MainShellView: View {
         .sheet(isPresented: $isShowingAddRunnerSheet) {
             AddRunnerWizardSheet(viewModel: AddRunnerWizardViewModel(supervisor: supervisor))
         }
+        .sheet(isPresented: $showsRunnerPools) { RunnerPoolsSheet(supervisor: supervisor, poolID: runnerPoolToEdit) }
         .sheet(item: $activeConfigRunner) { runner in
             RunnerConfigDetailSheet(runner: runner, supervisor: supervisor, launchConfiguration: runnerLaunchConfiguration,
                 launchAgents: launchAgents, showMigrationOnOpen: showMigrationOnOpen)
@@ -317,7 +323,11 @@ public struct MainShellView: View {
                         runners: filteredRunners, registeredCount: runners.count, section: selectedSection ?? .allRunners,
                         searchText: searchText, jobResults: jobResults, isSyncingRunners: isSyncingRunners,
                         syncRunners: { Task { await syncLocalRunners(manual: true) } },
-                        importRunner: importRunnerFolderViaOpenPanel, runnerRow: runnerRow
+                        groupsRunners: $groupsDashboardRunners, importRunner: importRunnerFolderViaOpenPanel,
+                        editPools: { id in
+                            runnerPoolToEdit = id
+                            showsRunnerPools = true
+                        }, runnerRow: runnerRow
                     )
                 }
                 .padding(20)
@@ -376,7 +386,15 @@ public struct MainShellView: View {
     private func scanReservedLocalFolders(manual: Bool, extraDirs: [URL]) async {
         defer { isSyncingRunners = false }
         guard !Task.isCancelled else { return }
-        let discovered = await discoveryActor.discoverAllLocalRunners(additionalDirectories: extraDirs)
+        let discovered: [DiscoveredLocalRunner]
+        do {
+            discovered = try await discoveryActor.discoverAllLocalRunners(additionalDirectories: extraDirs)
+        } catch {
+            if manual, !Task.isCancelled {
+                dashboardStatusMessage = AppLocalization.string("Local runner processes could not be checked.", locale: locale)
+            }
+            return
+        }
         guard !Task.isCancelled else { return }
         let protectedPaths: Set<String>
         do {

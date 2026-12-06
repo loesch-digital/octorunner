@@ -94,7 +94,7 @@ enum LocalRunnerImportStore {
                 existing.workDirectoryPath = item.workDirectory.path(percentEncoded: false)
                 existing.rootDirectoryPath = item.rootDirectory.path(percentEncoded: false)
                 existing.runnerVersion = item.runnerVersion
-                existing.pid = item.listenerPID
+                existing.pid = item.listenerPID ?? item.workerPID
                 existing.status = item.localStatus
                 existing.lastHeartbeat = .now
             } else {
@@ -108,7 +108,7 @@ enum LocalRunnerImportStore {
                     rootDirectoryPath: item.rootDirectory.path(percentEncoded: false),
                     runnerVersion: item.runnerVersion,
                     isImportedLocal: true,
-                    pid: item.listenerPID
+                    pid: item.listenerPID ?? item.workerPID
                 )
                 entity.githubRunnerId = item.config.agentId
                 if entity.scopeType == .organization {

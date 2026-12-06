@@ -169,16 +169,20 @@ public actor GitHubRunnerProvisioningClient {
         labels: [String],
         token: String
     ) async throws -> [String] {
-        let (owner, repo) = try Self.parseOwnerAndRepo(from: scopeURL)
-        let endpointURL: URL
-        if let repo {
-            endpointURL = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/actions/runners/\(runnerId)/labels")!
-        } else {
-            endpointURL = URL(string: "https://api.github.com/orgs/\(owner)/actions/runners/\(runnerId)/labels")!
-        }
+        try await updateRunnerLabels(scopeURL: scopeURL, runnerID: runnerId, labels: labels, token: token, method: "PUT")
+    }
 
+    public func addRunnerLabels(scopeURL: URL, runnerID: Int64, labels: [String], token: String) async throws -> [String] {
+        try await updateRunnerLabels(scopeURL: scopeURL, runnerID: runnerID, labels: labels, token: token, method: "POST")
+    }
+
+    private func updateRunnerLabels(scopeURL: URL, runnerID: Int64, labels: [String], token: String, method: String) async throws -> [String] {
+        guard runnerID > 0 else { throw GitHubProvisioningError.invalidScopeURL }
+        let (owner, repo) = try Self.parseOwnerAndRepo(from: scopeURL)
+        let scope = repo.map { "repos/\(owner)/\($0)" } ?? "orgs/\(owner)"
+        let url = URL(string: "https://api.github.com/\(scope)/actions/runners/\(runnerID)/labels")!
         let body = try JSONSerialization.data(withJSONObject: ["labels": labels])
-        let data = try await sendRequest(url: endpointURL, token: token, method: "PUT", body: body).data
+        let data = try await sendRequest(url: url, token: token, method: method, body: body).data
         let response = try JSONDecoder().decode(LabelResponse.self, from: data)
         return response.labels.map(\.name)
     }

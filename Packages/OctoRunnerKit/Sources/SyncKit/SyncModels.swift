@@ -64,16 +64,6 @@ public struct LocalDotRunnerConfig: Codable, Sendable, Equatable {
     }
 }
 
-public struct LocalRunnerProcessState: Sendable, Equatable {
-    public let listenerPID: Int32
-    public var isWorkerActive: Bool
-
-    public init(listenerPID: Int32, isWorkerActive: Bool = false) {
-        self.listenerPID = listenerPID
-        self.isWorkerActive = isWorkerActive
-    }
-}
-
 public struct DiscoveredLocalRunner: Sendable, Equatable, Identifiable {
     public var id: String { rootDirectory.standardizedFileURL.path() }
     public let rootDirectory: URL
@@ -81,6 +71,7 @@ public struct DiscoveredLocalRunner: Sendable, Equatable, Identifiable {
     public let workDirectory: URL
     public let runnerVersion: String?
     public let listenerPID: Int32?
+    public let workerPID: Int32?
     public let isWorkerActive: Bool
     public var labels: [String]
     public var localStatus: RunnerStatus
@@ -92,6 +83,7 @@ public struct DiscoveredLocalRunner: Sendable, Equatable, Identifiable {
         runnerVersion: String?,
         listenerPID: Int32?,
         isWorkerActive: Bool,
+        workerPID: Int32? = nil,
         labels: [String] = ["self-hosted", "macos", "arm64"]
     ) {
         self.rootDirectory = rootDirectory
@@ -99,6 +91,7 @@ public struct DiscoveredLocalRunner: Sendable, Equatable, Identifiable {
         self.workDirectory = workDirectory
         self.runnerVersion = runnerVersion
         self.listenerPID = listenerPID
+        self.workerPID = workerPID
         self.isWorkerActive = isWorkerActive
         self.labels = labels
         if isWorkerActive {

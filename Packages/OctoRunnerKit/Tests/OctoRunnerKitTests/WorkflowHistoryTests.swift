@@ -44,6 +44,34 @@ struct WorkflowHistoryTests {
         #expect(try freshContext.fetch(FetchDescriptor<JobRunEntity>()).filter { $0.sourceRaw == "github" }.allSatisfy { $0.runAttempt == 1 && $0.accountGitHubUserID == 7 })
     }
 
+    @Test("Both startup paths preserve v0.11.2 data and expose empty local pools", arguments: [false, true])
+    func poolMigration(updating: Bool) throws {
+        let fixture = try #require(Bundle.module.url(forResource: "v0_11_2", withExtension: "store", subdirectory: "Fixtures"))
+        let directory = FileManager.default.temporaryDirectory.appending(path: "octorunner-pool-migration-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "octorunner.store")
+        try FileManager.default.copyItem(at: fixture, to: url)
+        let container = updating
+            ? try OctoRunnerPersistence.openStoreForUpdate(at: url)
+            : try OctoRunnerPersistence.makeSharedContainer(storeURL: url)
+        Self.containers.append(container)
+        let context = container.mainContext
+        let runners = try context.fetch(FetchDescriptor<RunnerEntity>(sortBy: [SortDescriptor(\.githubRunnerId)]))
+        #expect(runners.map(\.githubRunnerId) == [110, 111])
+        #expect(runners.map(\.id.uuidString) == ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"])
+        #expect(runners.map(\.scopeType) == [.personalMultiRepo, .personalMultiRepo])
+        #expect(runners.map(\.scopeUrlString) == ["https://github.com/example/mobile", "https://github.com/example/desktop"])
+        #expect(runners.map(\.labels) == [["arm64", "mobile"], ["arm64", "desktop"]])
+        #expect(runners.map(\.workDirectoryPath) == ["/example/runner/mobile/_work", "/example/runner/desktop/_work"])
+        #expect(runners.map(\.isImportedLocal) == [false, true])
+        #expect(runners.map { $0.jobRuns.first?.githubRunId } == [120, 121])
+        #expect(try context.fetch(FetchDescriptor<GitHubAccountEntity>()).map(\.login) == ["example"])
+        #expect(try context.fetch(FetchDescriptor<AuditLogEntity>()).map(\.title) == ["Fixture audit"])
+        #expect(try context.fetchCount(FetchDescriptor<RunnerPoolEntity>()) == 0)
+        #expect(runners.allSatisfy { $0.pool == nil })
+    }
+
     @Test("History upserts preserve identity per account, repository, attempt and job")
     func stableUpserts() throws {
         let context = try makeContext()

@@ -137,32 +137,19 @@ struct CoreModelsTests {
         #expect(parsedLog.message.contains("Listening for Jobs"))
     }
 
-    @Test("OctoRunnerPersistence recreates a store with an invalid SQLite header without fatalError")
+    @Test("An ordinary startup preserves an unreadable store")
     @MainActor
-    func persistenceCorruptHeaderRecovery() throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appending(path: "octorunner-migration-test-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        // 1. Test self-healing when store file contains corrupted/unreadable bytes
-        let corruptedStoreURL = tempDir.appending(path: "corrupted.store")
-        try Data("not-a-valid-sqlite-database".utf8).write(to: corruptedStoreURL)
-
-        let healedContainer = OctoRunnerPersistence.makeSharedContainer(storeURL: corruptedStoreURL)
-        let context = healedContainer.mainContext
-        let runner = RunnerEntity(
-            name: "healed-runner",
-            scopeType: .repository,
-            scopeUrl: URL(string: "https://github.com/loesch-digital/octorunner")!,
-            workDirectory: tempDir
-        )
-        context.insert(runner)
-        try context.save()
-
-        let fetched = try context.fetch(FetchDescriptor<RunnerEntity>())
-        #expect(fetched.count == 1)
-        #expect(fetched.first?.name == "healed-runner")
-        #expect(fetched.first?.isImportedLocal == false)
+    func ordinaryStartupPreservesCorruptStore() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "startup-store-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = directory.appending(path: "octorunner.store")
+        let original = Data("invalid sqlite header".utf8)
+        try original.write(to: store)
+        #expect(throws: CocoaError(.fileReadCorruptFile)) {
+            try OctoRunnerPersistence.makeSharedContainer(storeURL: store)
+        }
+        #expect(try Data(contentsOf: store) == original)
     }
 
     @Test("An update startup rejects an invalid SQLite header without replacing the existing store")

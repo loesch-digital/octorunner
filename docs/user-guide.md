@@ -13,6 +13,14 @@ Open **Runners** in the main window. Each runner shows its current availability 
 - **Runner details** shows the registration and service configuration. Start, stop, and restart are available when OctoRunner manages the runner and can perform the action.
 - **Runner console** shows local live output and available diagnostic logs. Choose a source, filter or pause the display, and copy or export the entries you need. The available sources depend on the runner and its log files.
 
+### Local runner pools
+
+Switch between **List** and **By Pool** in **All Runners** or **Active Runners**. Each pool heading shows the number of runners visible in the selected view. The heading menu opens that pool directly. **Edit Runner Pools** opens all pools and lets you create one.
+
+Select a pool to rename it, add an existing runner, or provision a new instance. Choose its repository or organization in the setup assistant. A pool can contain separate registrations from different repositories. Existing runners start under **No Pool** after the upgrade, with their history, GitHub registration, and filesystem paths preserved. Removing a runner from a pool or deleting the pool only removes its local membership.
+
+Choose **Add GitHub Label…** and select all or individual members. OctoRunner appends the label to each selected runner through GitHub and displays the result per instance. GitHub requires write access for each runner’s registered scope. Jobs are scheduled according to the GitHub labels and organization group access of their registrations.
+
 ### Workflow configuration and work folders
 
 For runners created through **New Runner** since OctoRunner 0.10.4, GitHub receives a private absolute work folder under `~/Library/OctoRunnerWorkspaces` as its `--work` setting. Checkouts, temporary step scripts and runner-local caches are stored there. The program, registration files and diagnostics are stored under `~/Library/Application Support/io.octorunner.macos/runners`. An app update preserves the work folder already configured in each runner. **New Runner → Workspace variables & build paths** shows how to configure build paths, including a Fastlane example.

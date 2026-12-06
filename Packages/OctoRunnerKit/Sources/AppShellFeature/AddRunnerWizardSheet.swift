@@ -14,7 +14,10 @@ public struct AddRunnerWizardSheet: View {
     @State private var viewModel: AddRunnerWizardViewModel
     @State private var provisioningTask: Task<Void, Never>?
 
-    public init(viewModel: AddRunnerWizardViewModel = AddRunnerWizardViewModel()) {
+    private let pool: RunnerPoolEntity?
+
+    public init(viewModel: AddRunnerWizardViewModel = AddRunnerWizardViewModel(), pool: RunnerPoolEntity? = nil) {
+        self.pool = pool
         _viewModel = State(initialValue: viewModel)
     }
 
@@ -48,7 +51,7 @@ public struct AddRunnerWizardSheet: View {
         .frame(minWidth: 560, idealWidth: 680, minHeight: 420, idealHeight: 680)
         .background(OctoTheme.surfaceLowest)
         .task(id: viewModel.targetAccount(forKey: accountKey)) {
-            await viewModel.loadGitHubTargets(forAccountKey: accountKey)
+            await viewModel.loadGitHubTargets(forAccountKey: accountKey, selectDefaults: pool == nil)
         }
         .task(id: viewModel.organizationSelection(forAccountKey: accountKey)) {
             await viewModel.loadRunnerGroups(forAccountKey: accountKey)
@@ -68,7 +71,8 @@ public struct AddRunnerWizardSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(AppLocalization.string("Add Self-Hosted Runner Setup Wizard", locale: locale))
                     .font(.system(size: 17, weight: .bold))
-                Text(AppLocalization.string("Configure target scope, parallel runner instances, labels & automatic background start.", locale: locale))
+                Text(pool.map { AppLocalization.string("Local pool: \($0.name)", locale: locale) }
+                    ?? AppLocalization.string("Configure target scope, parallel runner instances, labels & automatic background start.", locale: locale))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
@@ -256,7 +260,8 @@ public struct AddRunnerWizardSheet: View {
                         accountLogin: login,
                         keychainAccountKey: key,
                         modelContext: modelContext,
-                        configuration: configuration
+                        configuration: configuration,
+                        poolID: pool?.id
                     )
                     if ok && !Task.isCancelled && viewModel.errorMessage == nil {
                         dismiss()

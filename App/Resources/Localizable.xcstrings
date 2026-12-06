@@ -21,6 +21,26 @@
         }
       }
     },
+    "OctoRunner could not open its database" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OctoRunner konnte seine Datenbank nicht öffnen"
+          }
+        }
+      }
+    },
+    "The database was kept at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datenbank wurde unter %@ beibehalten."
+          }
+        }
+      }
+    },
     "New Runner" : {
       "localizations" : {
         "de" : {

@@ -58,10 +58,12 @@ class WebsiteTests(unittest.TestCase):
         cls.website = Path(directory.name).resolve() / "site"
         subprocess.run([sys.executable, str(ROOT / "scripts/stage-website.py"), str(cls.website)], check=True)
 
-    def test_published_dashboard_uses_the_readme_image(self):
-        source = ROOT / "docs/assets/app-screens/dashboard.png"
-        self.assertIn(f"]({source.relative_to(ROOT)})", (ROOT / "README.md").read_text())
-        self.assertEqual((self.website / "assets/dashboard.png").read_bytes(), source.read_bytes())
+    def test_published_pool_screenshots_use_the_readme_images(self):
+        for name in ("dashboard.png", "runner-pools.png"):
+            with self.subTest(name=name):
+                source = ROOT / "docs/assets/app-screens" / name
+                self.assertIn(f"]({source.relative_to(ROOT)})", (ROOT / "README.md").read_text())
+                self.assertEqual((self.website / "assets" / name).read_bytes(), source.read_bytes())
 
     def test_website_references_resolve_inside_the_published_directory(self):
         index = self.website / "index.html"
