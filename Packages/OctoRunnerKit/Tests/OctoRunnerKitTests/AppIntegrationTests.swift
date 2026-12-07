@@ -80,6 +80,21 @@ struct AppIntegrationTests {
         #expect(controller.desiredDockPolicy(hasVisibleDashboard: false) == .regular)
     }
 
+    @Test("A minimized window keeps the Dock icon even when no window is visible")
+    func minimizedWindowKeepsDockIcon() throws {
+        let name = "octorunner-dock-minimized-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = AppPreferencesStore(defaults: defaults)
+        preferences.showInMenuBar = true
+        preferences.hideDockIconWhenClosed = true
+        let controller = AppIntegrationController(preferences: preferences)
+        _ = controller.desiredDockPolicy(hasVisibleDashboard: true)
+        #expect(controller.desiredDockPolicy(hasVisibleDashboard: false, hasMinimizedWindow: true) == .regular)
+        #expect(controller.backgroundDockMenu(hasVisibleWindow: false, hasMinimizedWindow: true, locale: .current) == nil)
+        #expect(controller.desiredDockPolicy(hasVisibleDashboard: false) == .accessory)
+    }
+
     @Test("The Dock menu reports background monitoring only after the window closes")
     func dockBackgroundStatus() throws {
         let name = "octorunner-dock-status-\(UUID().uuidString)"

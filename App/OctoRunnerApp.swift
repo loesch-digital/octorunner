@@ -41,6 +41,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
     }()
     private let notificationPresenter = NotificationPresentationDelegate()
     @ObservationIgnored private var isQuitRequestPending = false
+    @ObservationIgnored private var dashboardQuitStopsRunners: Bool?
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isPreview else { return }
@@ -121,17 +122,22 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         guard !isPreview, isReadyForActions else { return .terminateNow }
         guard !isQuitRequestPending else { return .terminateLater }
         let locale = services.preferences.language.locale
-        let confirmation = AppQuitConfirmation.makeAlert(
-            locale: locale,
-            keepsMonitoring: services.backgroundMonitoring.state == .enabled && !AppUpdateHandoff.isUpdatePending
-        )
-        guard AppQuitConfirmation.shouldTerminate(after: confirmation.runModal()) else {
-            AppUpdateHandoff.cancelPending()
-            return .terminateCancel
+        let stopRunners = dashboardQuitStopsRunners == true
+        if dashboardQuitStopsRunners == nil || AppUpdateHandoff.isUpdatePending {
+            let confirmation = AppQuitConfirmation.makeAlert(
+                locale: locale, keepsMonitoring: keepsMonitoringAfterQuit
+            )
+            guard AppQuitConfirmation.shouldTerminate(after: confirmation.runModal()) else {
+                AppUpdateHandoff.cancelPending()
+                return .terminateCancel
+            }
         }
         isQuitRequestPending = true
         Task {
             do {
+                if stopRunners, !AppUpdateHandoff.isUpdatePending {
+                    try await services.stopRunnersForQuit(in: modelContainer.mainContext, locale: locale)
+                }
                 try await services.supervisor.shutdownForQuit()
                 do {
                     if #available(macOS 27.0, *), services.backgroundMonitoring.state == .enabled,
@@ -157,7 +163,9 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
                 isQuitRequestPending = false
                 AppUpdateHandoff.cancelPending()
                 sender.reply(toApplicationShouldTerminate: false)
-                AppQuitConfirmation.makeBlockedAlert(error: error, locale: locale).runModal()
+                if (error as? CocoaError)?.code != .userCancelled {
+                    AppQuitConfirmation.makeBlockedAlert(error: error, locale: locale).runModal()
+                }
             }
         }
         return .terminateLater
@@ -167,6 +175,32 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    private var keepsMonitoringAfterQuit: Bool {
+        services.backgroundMonitoring.state == .enabled && !AppUpdateHandoff.isUpdatePending
+    }
+
+    func shouldCloseDashboard(_ window: NSWindow) -> Bool {
+        guard !isQuitRequestPending, window.attachedSheet == nil else { return false }
+        let anotherWindowIsOpen = NSApplication.shared.windows.contains {
+            $0 !== window && ($0.isMiniaturized || ($0.canBecomeMain && $0.isVisible))
+        }
+        guard !anotherWindowIsOpen else { return true }
+        let alert = AppQuitConfirmation.makeCloseWindowAlert(
+            locale: services.preferences.language.locale, keepsMonitoring: keepsMonitoringAfterQuit
+        )
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            return true
+        case .alertSecondButtonReturn:
+            dashboardQuitStopsRunners = (alert.accessoryView as? NSButton)?.state == .on
+            defer { dashboardQuitStopsRunners = nil }
+            NSApplication.shared.terminate(nil)
+            return false
+        default:
+            return false
+        }
+    }
+
     public func applicationDidUpdate(_ notification: Notification) {
         #if DEBUG
         if Self.startupUITestFixture != nil { return }
@@ -174,13 +208,18 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         guard !isPreview, !isQuitRequestPending else { return }
         // Re-evaluate after AppKit processes window and preference changes, including
         // when the dashboard is closed. A visible Settings window also keeps its Dock icon.
-        services.integration.applyDockVisibility(hasVisibleDashboard: hasVisibleWindow(in: .shared))
+        services.integration.applyDockVisibility(
+            hasVisibleDashboard: hasVisibleWindow(in: .shared),
+            hasMinimizedWindow: NSApplication.shared.windows.contains(where: \.isMiniaturized)
+        )
     }
 
     public func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         guard !isPreview, isReadyForActions else { return nil }
         return services.integration.backgroundDockMenu(
-            hasVisibleWindow: hasVisibleWindow(in: sender), locale: services.preferences.language.locale)
+            hasVisibleWindow: hasVisibleWindow(in: sender),
+            hasMinimizedWindow: sender.windows.contains(where: \.isMiniaturized),
+            locale: services.preferences.language.locale)
     }
 
     private func hasVisibleWindow(in application: NSApplication) -> Bool {
@@ -329,5 +368,6 @@ struct OctoRunnerApp: App {
         .environment(services.storageMaintenance)
         .environment(\.locale, preferences.language.locale)
         .frame(minWidth: 960, minHeight: 620)
+        .background(DashboardCloseButton(shouldClose: appDelegate.shouldCloseDashboard))
     }
 }

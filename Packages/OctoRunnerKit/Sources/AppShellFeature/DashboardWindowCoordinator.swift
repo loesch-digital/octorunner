@@ -16,11 +16,12 @@ public enum DashboardWindowCoordinator {
     public static func activateOrOpenDashboard(openWindow: OpenWindowAction) {
         NSApplication.shared.setActivationPolicy(.regular)
         let candidateWindows = NSApplication.shared.windows.filter { window in
-            window.canBecomeMain && isDashboardWindow(title: window.title, identifier: window.identifier?.rawValue)
+            (window.canBecomeMain || window.isMiniaturized)
+                && isDashboardWindow(title: window.title, identifier: window.identifier?.rawValue)
         }
         let visibleTitles = candidateWindows.filter(\.isVisible).map { $0.title.isEmpty ? "OctoRunner" : $0.title }
 
-        if let existing = candidateWindows.first(where: \.isVisible) {
+        if let existing = candidateWindows.first(where: { $0.isVisible || $0.isMiniaturized }) {
             existing.deminiaturize(nil)
             existing.makeKeyAndOrderFront(nil)
             NSApplication.shared.activate(ignoringOtherApps: true)

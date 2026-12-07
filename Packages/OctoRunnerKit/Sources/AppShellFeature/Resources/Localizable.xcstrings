@@ -1,6 +1,150 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "If you quit, local runner monitoring continues in the background.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wenn du OctoRunner beendest, läuft die lokale Runner-Überwachung im Hintergrund weiter."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "If you quit, local runner monitoring continues in the background."
+            }
+          }
+        }
+      },
+      "Close OctoRunner window?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "OctoRunner-Fenster schließen?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Close OctoRunner window?"
+            }
+          }
+        }
+      },
+      "Closing the window keeps OctoRunner and its runners active.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wenn du das Fenster schließt, laufen OctoRunner und die Runner weiter."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Closing the window keeps OctoRunner and its runners active."
+            }
+          }
+        }
+      },
+      "Close Window": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Fenster schließen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Close Window"
+            }
+          }
+        }
+      },
+      "Also stop runner services when quitting": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Beim Beenden auch Runner-Dienste stoppen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Also stop runner services when quitting"
+            }
+          }
+        }
+      },
+      "Interrupt running jobs?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Laufende Jobs unterbrechen?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Interrupt running jobs?"
+            }
+          }
+        }
+      },
+      "Stopping these runners will interrupt their current jobs.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wenn du diese Runner stoppst, werden ihre laufenden Jobs unterbrochen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stopping these runners will interrupt their current jobs."
+            }
+          }
+        }
+      },
+      "Stop Runners and Quit": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Runner stoppen und beenden"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stop Runners and Quit"
+            }
+          }
+        }
+      },
+      "Job name unavailable": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Jobname nicht verfügbar"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Job name unavailable"
+            }
+          }
+        }
+      },
     "History retention": {
       "localizations": {
         "en": {

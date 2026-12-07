@@ -66,6 +66,40 @@ final class RunnerRemovalOperations {
         try await activity(using: try? await remoteLookup())
     }
 
+    func reviewServiceStop() async throws -> RunnerRemovalActivity? {
+        guard serviceAvailable else { throw RunnerSupervisionError.notManaged }
+        if mode == .direct {
+            guard await supervisor.snapshot(runnerID: id)?.pid != nil else { return nil }
+        } else {
+            guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
+            switch try await launchAgents.runtime(target) {
+            case .unloaded: return nil
+            case .unverified: throw RunnerSupervisionError.notManaged
+            case .loaded, .running: break
+            }
+        }
+        guard let root, let registration else { throw RunnerSupervisionError.notManaged }
+        installation = try await storage.inspectInstallation(root: root, registration: registration)
+        let reviewed = try await activity()
+        guard reviewed != .unknown else { throw RunnerSupervisionError.activityUnknown }
+        try reviewed.verifyReview(reviewed)
+        return reviewed
+    }
+
+    func stopReviewedService(_ reviewed: RunnerRemovalActivity) async throws {
+        if mode == .direct {
+            try await stopDirectService(reviewed: reviewed)
+        } else {
+            guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
+            try await launchAgents.stopDefinition(target) {
+                try await self.verifyInstallation()
+                guard try await self.requireReviewedActivity(reviewed) != .unknown else {
+                    throw RunnerSupervisionError.activityUnknown
+                }
+            }
+        }
+    }
+
     private func activity(using lookup: RunnerLookupResult?) async throws -> RunnerRemovalActivity {
         let identity = root.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:))
         let presence = try? await sampler.sample()
@@ -154,32 +188,38 @@ final class RunnerRemovalOperations {
     private func stopService(reviewed: RunnerRemovalActivity) async throws {
         guard serviceAvailable else { throw RunnerSupervisionError.notManaged }
         if mode == .direct {
-            let runtime = await supervisor.snapshot(runnerID: id)
-            try await verifyInstallation()
-            let currentActivity = try await requireReviewedActivity(reviewed)
-            do {
-                if case .busy(_, .some) = currentActivity, runtime?.pid != nil {
-                    guard let generation = runtime?.generation else { throw RunnerSupervisionError.operationInProgress }
-                    try await supervisor.forceStop(runnerID: id, expectedGeneration: generation)
-                } else {
-                    try await supervisor.stop(runnerID: id)
-                }
-            } catch RunnerSupervisionError.runnerBusy {
-                let fresh = try await activity()
-                if fresh != reviewed { throw RunnerRemovalNeedsReview(activity: fresh) }
-                throw RunnerRemovalError.jobIdentityUnavailable
-            }
+            try await stopDirectService(reviewed: reviewed)
             try await reserveDirectRemoval()
         } else {
-            guard let root, let launchAgents else { throw RunnerSupervisionError.notManaged }
-            try await launchAgents.uninstallDefinition(
-                .init(name: name, rootDirectory: root, label: RunnerServiceLabel.forRunner(named: name))
-            ) {
+            guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
+            try await launchAgents.uninstallDefinition(target) {
                 guard try await self.requireReviewedActivity(reviewed) != .unknown else {
                     throw RunnerRemovalError.jobIdentityUnavailable
                 }
                 try await self.verifyInstallation()
             }
+        }
+    }
+
+    private var launchAgentTarget: RunnerLaunchAgentTarget? {
+        root.map { .init(name: name, rootDirectory: $0, label: RunnerServiceLabel.forRunner(named: name)) }
+    }
+
+    private func stopDirectService(reviewed: RunnerRemovalActivity) async throws {
+        let runtime = await supervisor.snapshot(runnerID: id)
+        try await verifyInstallation()
+        let currentActivity = try await requireReviewedActivity(reviewed)
+        do {
+            if case .busy(_, .some) = currentActivity, runtime?.pid != nil {
+                guard let generation = runtime?.generation else { throw RunnerSupervisionError.operationInProgress }
+                try await supervisor.forceStop(runnerID: id, expectedGeneration: generation)
+            } else {
+                try await supervisor.stop(runnerID: id)
+            }
+        } catch RunnerSupervisionError.runnerBusy {
+            let fresh = try await activity()
+            if fresh != reviewed { throw RunnerRemovalNeedsReview(activity: fresh) }
+            throw RunnerRemovalError.jobIdentityUnavailable
         }
     }
 

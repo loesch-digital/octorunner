@@ -89,6 +89,22 @@ public actor RunnerLaunchAgentInspector {
         _ target: RunnerLaunchAgentTarget,
         verifyBeforeStop: @Sendable () async throws -> Void = {}
     ) async throws {
+        try await unload(target, removeDefinition: true, verifyBeforeStop: verifyBeforeStop)
+    }
+
+    /// Stops the verified registration for this login session and keeps its installed plist.
+    public func stopDefinition(
+        _ target: RunnerLaunchAgentTarget,
+        verifyBeforeStop: @Sendable () async throws -> Void
+    ) async throws {
+        try await unload(target, removeDefinition: false, verifyBeforeStop: verifyBeforeStop)
+    }
+
+    private func unload(
+        _ target: RunnerLaunchAgentTarget,
+        removeDefinition: Bool,
+        verifyBeforeStop: @Sendable () async throws -> Void
+    ) async throws {
         guard loadingLabels.insert(target.label).inserted else { throw RunnerSupervisionError.operationInProgress }
         defer { loadingLabels.remove(target.label) }
         let definition = try inspect(target)
@@ -126,8 +142,10 @@ public actor RunnerLaunchAgentInspector {
             }
         }
         let response = try await launchctl(["print", identifier])
-        guard response.status == 113, try inspect(target) == definition,
-              try RunnerDirectoryFiles.remove(name, in: parent, expected: identity) else {
+        guard response.status == 113, try inspect(target) == definition else {
+            throw RunnerSupervisionError.notManaged
+        }
+        if removeDefinition, try !RunnerDirectoryFiles.remove(name, in: parent, expected: identity) {
             throw RunnerSupervisionError.notManaged
         }
     }
