@@ -71,7 +71,7 @@ From the pool editor, add a new instance and choose its GitHub target, or add a 
 
 ### Where runner files live
 
-Runners created through **New Runner** in OctoRunner 0.10.4 or later have a private work folder under `~/Library/OctoRunnerWorkspaces`. GitHub uses it for checkouts, temporary step scripts, and runner-local caches. The runner program, registration files and logs live under `~/Library/Application Support/io.octorunner.macos/runners`. Upgrading OctoRunner preserves the work folders of existing runners.
+Runners created through **New Runner** in OctoRunner 0.10.4 or later, and runners migrated from 0.13.1 onward, have a private work folder under `~/Library/OctoRunnerWorkspaces`. GitHub uses it for checkouts, temporary step scripts, and runner-local caches. The runner program, registration files and logs live under `~/Library/Application Support/io.octorunner.macos/runners`. Upgrading OctoRunner preserves the work folders of existing runners.
 
 Use `GITHUB_WORKSPACE` for the checkout and `RUNNER_TEMP` for temporary files. Quote path variables in shell scripts and set up tools such as Ruby in the workflow. [Workflow configuration and work folders](docs/user-guide.md#workflow-configuration-and-work-folders)
 

@@ -39,6 +39,7 @@ public struct RunnerMigrationPlan: Sendable {
     public let destination: URL
     public let group: RunnerMigrationGroup?
     public let customLabels: [String]
+    public internal(set) var workDirectory: URL? = nil
     let request: RunnerMigrationRequest
     let source: RunnerMigrationSource
 }

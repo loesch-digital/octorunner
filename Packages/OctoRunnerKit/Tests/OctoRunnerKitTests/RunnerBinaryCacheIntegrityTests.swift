@@ -61,6 +61,28 @@ struct RunnerBinaryCacheIntegrityTests {
         }
     }
 
+    @Test("Concurrent requests for the same archive use one transfer and subsequent requests use the verified file",
+          .timeLimit(.minutes(1)))
+    func sharesConcurrentDownload() async throws {
+        try await withArchiveServer { base in
+            let root = FileManager.default.temporaryDirectory.appending(path: "shared cache \(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let input = localPackage(base.appending(path: "single-transfer"))
+            let cache = RunnerBinaryCacheActor(cacheDirectory: root, checksumResolver: FixtureArchiveChecksum())
+
+            async let first = cache.ensureBinaryDownloadedAndVerified(package: input)
+            async let second = cache.ensureBinaryDownloadedAndVerified(package: input)
+            let urls = try await [first, second]
+
+            let archive = root.appending(path: input.filename)
+            #expect(urls == [archive, archive])
+            #expect(try await cache.ensureBinaryDownloadedAndVerified(package: input) == archive)
+            #expect(try Data(contentsOf: archive) == Data("abc".utf8))
+            let (count, _) = try await URLSession.shared.data(from: base.appending(path: "transfer-count"))
+            #expect(String(decoding: count, as: UTF8.self) == "1")
+        }
+    }
+
     @Test("A corrupted download cannot replace the existing cache file", .timeLimit(.minutes(1)))
     func corruptedDownloadPreservesCache() async throws {
         try await withArchiveServer { base in
@@ -112,11 +134,18 @@ struct RunnerBinaryCacheIntegrityTests {
 
     private static let serverScript = #"""
     from http.server import BaseHTTPRequestHandler, HTTPServer
+    from time import sleep
     class Handler(BaseHTTPRequestHandler):
+        transfers = 0
         def log_message(self, *args):
             pass
         def do_GET(self):
-            body = b"abc" if self.path == "/good" else b"abd"
+            body = b"abc" if self.path in ("/good", "/single-transfer") else b"abd"
+            if self.path == "/single-transfer":
+                Handler.transfers += 1
+                sleep(0.3)
+            elif self.path == "/transfer-count":
+                body = str(Handler.transfers).encode()
             status = 500 if self.path.startswith("/failure") else 200
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))

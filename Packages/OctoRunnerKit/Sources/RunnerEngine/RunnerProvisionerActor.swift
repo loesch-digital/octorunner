@@ -60,13 +60,13 @@ public actor RunnerProvisionerActor {
 
     public init(
         provisioningClient: GitHubRunnerProvisioningClient = GitHubRunnerProvisioningClient(),
-        binaryCache: RunnerBinaryCacheActor = RunnerBinaryCacheActor(),
+        binaryCache: RunnerBinaryCacheActor? = nil,
         baseRunnersDirectory: URL? = nil,
         runnerSync: GitHubRunnerSyncActor = GitHubRunnerSyncActor(),
         baseWorkspacesDirectory: URL? = nil
     ) {
         self.provisioningClient = provisioningClient
-        self.binaryCache = binaryCache
+        self.binaryCache = binaryCache ?? .shared
         self.runnerSync = runnerSync
         self.baseWorkspacesDirectory = baseWorkspacesDirectory ?? RunnerWorkspaceDirectory.base
         if let baseRunnersDirectory {
@@ -92,7 +92,7 @@ public actor RunnerProvisionerActor {
     }
 
     public func discardInterruptedMigrationPreparation(for runnerID: UUID) async throws {
-        try await RunnerMigrationCoordinator(journal: migrationJournal).discardPreparation(for: runnerID, in: baseRunnersDirectory)
+        try await migrationCoordinator.discardPreparation(for: runnerID, in: baseRunnersDirectory)
     }
 
     public func retryMigrationStartup(
@@ -106,10 +106,21 @@ public actor RunnerProvisionerActor {
             throw RunnerMigrationError.recoveryRequired
         }
         let client = provisioningClient
-        let verify: @Sendable (RunnerMigrationRecovery) async throws -> (GitHubRemoteRunnerDTO, RunnerMigrationGroup?) = { entry in
+        let workspaceBase = baseWorkspacesDirectory
+        let verify: @Sendable (RunnerMigrationRecovery) async throws -> (GitHubRemoteRunnerDTO, RunnerMigrationGroup?, URL?) = { entry in
             let loaded = try RunnerMigrationSource.inspect(entry.destination).configuration
+            let workDirectory: URL?
+            if let artifact = entry.workspaceArtifact {
+                guard let workspace = try RunnerWorkspaceDirectory.recover(for: entry.destination, in: workspaceBase, matching: artifact) else {
+                    throw RunnerMigrationError.recoveryRequired
+                }
+                workDirectory = workspace.url
+            } else {
+                workDirectory = nil
+            }
             guard loaded.agentName == configuration.name, loaded.agentId == remoteID,
-                  loaded.workFolder == "_work", RunnerMigrationPreflight.matchesScope(scope, actual: loaded.gitHubUrl),
+                  loaded.workFolder == (workDirectory.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:)) ?? "_work"),
+                  RunnerMigrationPreflight.matchesScope(scope, actual: loaded.gitHubUrl),
                   entry.launchAgent == (configuration.mode == .launchAgent) else {
                 throw RunnerMigrationError.runnerIdentityMismatch
             }
@@ -128,26 +139,26 @@ public actor RunnerProvisionerActor {
             if loaded.inferredScopeType == .organization {
                 guard let group = try await checks.group(for: loaded, runnerID: remoteID, token: oauth),
                       group.id == loaded.poolId, group.name == loaded.poolName else { throw RunnerMigrationError.groupChanged }
-                return (remote, group)
+                return (remote, group, workDirectory)
             }
-            return (remote, nil)
+            return (remote, nil, workDirectory)
         }
         let finalize: (@Sendable (RunnerMigrationRecovery) async throws -> Void)?
         if let commit {
             finalize = { entry in
-                let (remote, group) = try await verify(entry)
+                let (remote, group, workDirectory) = try await verify(entry)
                 guard let version = entry.version, remote.status == "offline", !remote.busy else {
                     throw RunnerMigrationError.recoveryRequired
                 }
-                try await commit(entry, .init(remoteID: remoteID, version: version, verifiedGroup: group))
+                try await commit(entry, .init(remoteID: remoteID, version: version, verifiedGroup: group, workDirectory: workDirectory))
             }
         } else {
             finalize = nil
         }
-        try await RunnerMigrationCoordinator(journal: migrationJournal).retryStartup(
+        try await migrationCoordinator.retryStartup(
             for: configuration.runnerID, destination: configuration.rootDirectory, remoteID: remoteID, commit: finalize
         ) { entry in
-            let (remote, _) = try await verify(entry)
+            let (remote, _, _) = try await verify(entry)
             try await RunnerMigrationStartup.start(
                 runnerID: entry.runnerID, name: configuration.name, original: entry.source, destination: entry.destination,
                 launchInBackground: configuration.mode == .launchAgent, launch: configuration.launch,
@@ -169,7 +180,11 @@ public actor RunnerProvisionerActor {
             supervisor: supervisor, launchAgents: launchAgents, commit: commit,
             preflight: { try await self.recheckMigration($0) }
         )
-        _ = try await RunnerMigrationCoordinator(journal: migrationJournal).migrate(plan, operations: operations)
+        _ = try await migrationCoordinator.migrate(plan, operations: operations)
+    }
+
+    private var migrationCoordinator: RunnerMigrationCoordinator {
+        RunnerMigrationCoordinator(journal: migrationJournal, workspaceBase: baseWorkspacesDirectory)
     }
 
     private var migrationJournal: RunnerMigrationJournal {
@@ -194,7 +209,9 @@ public actor RunnerProvisionerActor {
             },
             sampleProcesses: { try await sampler.sample() }
         )
-        return try await preflight.prepare(request)
+        var plan = try await preflight.prepare(request)
+        plan.workDirectory = RunnerWorkspaceDirectory.location(for: plan.destination, in: baseWorkspacesDirectory)
+        return plan
     }
 
     public func provisionRunners(
@@ -401,7 +418,8 @@ public actor RunnerProvisionerActor {
     static func extractArchive(archiveURL: URL, into destination: URL) async throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        process.arguments = ["-xzf", archiveURL.path(percentEncoded: false), "-C", destination.path(percentEncoded: false)]
+        // The archive's root entry can overwrite the reserved directory's birth time on macOS.
+        process.arguments = ["-m", "-xzf", archiveURL.path(percentEncoded: false), "-C", destination.path(percentEncoded: false)]
         let status = try await ConfigurationProcessRunner.run(process)
 
         guard status == 0 else {

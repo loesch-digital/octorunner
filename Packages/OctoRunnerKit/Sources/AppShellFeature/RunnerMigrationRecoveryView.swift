@@ -57,7 +57,7 @@ struct RunnerMigrationRecoveryView: View {
                     .accessibilityHint(Text("Closes the recovery instructions.", bundle: .module))
                 if let discard {
                     Button(action: discard) { Text("Discard Preparation", bundle: .module) }
-                        .accessibilityHint(Text("Removes only the verified temporary installation.", bundle: .module))
+                        .accessibilityHint(Text("Clears the temporary preparation so you can retry.", bundle: .module))
                 }
                 if let retry {
                     Button(action: retry) { Text("Resume Verified Migration", bundle: .module) }

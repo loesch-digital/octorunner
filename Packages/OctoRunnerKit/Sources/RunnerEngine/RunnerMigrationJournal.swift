@@ -16,9 +16,12 @@ public struct RunnerMigrationRecovery: Codable, Equatable, Sendable {
     public let launchAgent: Bool?
     public let version: String?
     let artifact: Artifact?
+    let workspaceArtifact: Artifact?
+    let workspaceStagingID: UUID?
 
     init(runnerID: UUID, oldRemoteID: Int64, newRemoteID: Int64?, source: URL, destination: URL,
-         stage: Stage, artifact: Artifact? = nil, launchAgent: Bool? = nil, version: String? = nil) {
+         stage: Stage, artifact: Artifact? = nil, launchAgent: Bool? = nil, version: String? = nil,
+         workspaceArtifact: Artifact? = nil, workspaceStagingID: UUID? = nil) {
         self.runnerID = runnerID
         self.oldRemoteID = oldRemoteID
         self.newRemoteID = newRemoteID
@@ -28,12 +31,16 @@ public struct RunnerMigrationRecovery: Codable, Equatable, Sendable {
         self.artifact = artifact
         self.launchAgent = launchAgent
         self.version = version
+        self.workspaceArtifact = workspaceArtifact
+        self.workspaceStagingID = workspaceStagingID
     }
 
-    func at(_ stage: Stage, newRemoteID: Int64? = nil, artifact: Artifact? = nil, version: String? = nil) -> Self {
+    func at(_ stage: Stage, newRemoteID: Int64? = nil, artifact: Artifact? = nil, version: String? = nil,
+            workspaceArtifact: Artifact? = nil, workspaceStagingID: UUID? = nil) -> Self {
         Self(runnerID: runnerID, oldRemoteID: oldRemoteID, newRemoteID: newRemoteID ?? self.newRemoteID,
              source: source, destination: destination, stage: stage, artifact: artifact ?? self.artifact,
-             launchAgent: launchAgent, version: version ?? self.version)
+             launchAgent: launchAgent, version: version ?? self.version, workspaceArtifact: workspaceArtifact ?? self.workspaceArtifact,
+             workspaceStagingID: workspaceStagingID ?? self.workspaceStagingID)
     }
 
     struct Artifact: Codable, Equatable, Sendable {
@@ -41,6 +48,11 @@ public struct RunnerMigrationRecovery: Codable, Equatable, Sendable {
         let inode: ino_t
         let birthSeconds: Int
         let birthNanoseconds: Int
+
+        static func fingerprint(of info: stat) -> Self {
+            Self(device: info.st_dev, inode: info.st_ino,
+                 birthSeconds: info.st_birthtimespec.tv_sec, birthNanoseconds: info.st_birthtimespec.tv_nsec)
+        }
 
         static func read(at directory: URL) throws -> Self? {
             var info = stat()
@@ -50,8 +62,7 @@ public struct RunnerMigrationRecovery: Codable, Equatable, Sendable {
             }
             guard info.st_mode & S_IFMT == S_IFDIR, info.st_uid == getuid(),
                   info.st_mode & (S_IWGRP | S_IWOTH) == 0 else { throw RunnerMigrationError.recoveryRequired }
-            return Self(device: info.st_dev, inode: info.st_ino,
-                        birthSeconds: info.st_birthtimespec.tv_sec, birthNanoseconds: info.st_birthtimespec.tv_nsec)
+            return fingerprint(of: info)
         }
     }
 }

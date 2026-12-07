@@ -7,6 +7,7 @@ public struct RunnerMigrationRegistration: Sendable {
     public let remoteID: Int64
     public let version: String
     public let verifiedGroup: RunnerMigrationGroup?
+    public let workDirectory: URL?
 }
 
 actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
@@ -21,6 +22,7 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
     private let github = RunnerMigrationGitHubChecks()
     private var registrationToken: String?
     private var version: String?
+    private var workDirectory: URL?
 
     init(
         plan: RunnerMigrationPlan,
@@ -49,9 +51,7 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
         guard let installedVersion = RunnerProvisionerActor.extractVersion(fromFilename: download.filename) else {
             throw RunnerMigrationError.runnerIdentityMismatch
         }
-        for child in ["_work", "_diag"] {
-            try FileManager.default.createDirectory(at: destination.appending(path: child), withIntermediateDirectories: false)
-        }
+        try FileManager.default.createDirectory(at: destination.appending(path: "_diag"), withIntermediateDirectories: false)
         try await RunnerProvisionerActor.extractArchive(archiveURL: archive, into: destination)
         version = installedVersion
         return installedVersion
@@ -74,19 +74,20 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
         registrationToken = token.token
     }
 
-    func register() async throws -> Int64 {
+    func register(workDirectory: URL) async throws -> Int64 {
         guard let token = registrationToken else { throw RunnerMigrationError.runnerNotAccessible }
         registrationToken = nil
+        let workFolder = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: workDirectory)
         try await RunnerProvisionerActor.runConfigScript(
             in: plan.destination, scopeURL: plan.scope, registrationToken: token,
             runnerName: plan.runnerName, labels: plan.customLabels, configuration: launch,
-            runnerGroup: plan.group?.name, replaceExisting: true
+            runnerGroup: plan.group?.name, replaceExisting: true, workFolder: workFolder
         )
         let configured = try RunnerMigrationSource.inspect(plan.destination).configuration
         guard configured.agentName == plan.runnerName,
               configured.ownerAndRepo?.owner.lowercased() == plan.source.configuration.ownerAndRepo?.owner.lowercased(),
               configured.ownerAndRepo?.repo?.lowercased() == plan.source.configuration.ownerAndRepo?.repo?.lowercased(),
-              configured.workFolder == "_work" else { throw RunnerMigrationError.runnerIdentityMismatch }
+              configured.workFolder == workFolder else { throw RunnerMigrationError.runnerIdentityMismatch }
         let oauth = try await provisioning.readToken(for: plan.request.accountKey)
         let expectedLabels = RunnerMigrationPreflight.arm64MacLabels.union(plan.customLabels.map { $0.lowercased() })
         guard let remote = try await github.runner(for: configured, token: oauth),
@@ -104,12 +105,13 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
                 throw RunnerMigrationError.groupChanged
             }
         }
+        self.workDirectory = workDirectory
         return remote.id
     }
 
     func commit(newRemoteID: Int64) async throws {
         guard let version else { throw RunnerMigrationError.recoveryRequired }
-        try await apply(.init(remoteID: newRemoteID, version: version, verifiedGroup: plan.group))
+        try await apply(.init(remoteID: newRemoteID, version: version, verifiedGroup: plan.group, workDirectory: workDirectory))
     }
 
     func start() async throws {

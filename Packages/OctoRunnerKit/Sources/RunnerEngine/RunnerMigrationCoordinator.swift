@@ -4,7 +4,7 @@ import Foundation
 protocol RunnerMigrationOperations: Sendable {
     func stage(at destination: URL) async throws -> String
     func verifyBeforeRegistration() async throws
-    func register() async throws -> Int64
+    func register(workDirectory: URL) async throws -> Int64
     func commit(newRemoteID: Int64) async throws
     func start() async throws
 }
@@ -13,9 +13,11 @@ protocol RunnerMigrationOperations: Sendable {
 /// command returns. Persist that boundary before invoking the command.
 actor RunnerMigrationCoordinator {
     private let journal: RunnerMigrationJournal
+    private let workspaceBase: URL
 
-    init(journal: RunnerMigrationJournal) {
+    init(journal: RunnerMigrationJournal, workspaceBase: URL) {
         self.journal = journal
+        self.workspaceBase = workspaceBase
     }
 
     func migrate(_ plan: RunnerMigrationPlan, operations: any RunnerMigrationOperations) async throws -> Int64 {
@@ -29,6 +31,7 @@ actor RunnerMigrationCoordinator {
         try journal.begin(entry)
 
         var candidate: Candidate?
+        var workspace: RunnerWorkspaceDirectory.Reservation?
         var registrationMayHaveChanged = false
         do {
             candidate = try Candidate.create(beside: plan.destination, runnerID: plan.runnerID)
@@ -39,12 +42,23 @@ actor RunnerMigrationCoordinator {
             try await operations.verifyBeforeRegistration()
             try Task.checkCancellation()
             try plan.source.revalidate()
+            let stagingID = UUID()
+            entry = entry.at(.preparing, workspaceStagingID: stagingID)
+            try journal.update(entry)
+            let stagedWorkspace = try RunnerWorkspaceDirectory.reserve(for: plan.destination, in: workspaceBase, stagingID: stagingID)
+            workspace = stagedWorkspace
+            entry = entry.at(.preparing, workspaceArtifact: .fingerprint(of: stagedWorkspace.identity))
+            try journal.update(entry)
+            let workDirectory = RunnerWorkspaceDirectory.location(for: plan.destination, in: workspaceBase)
+            let reserved = try stagedWorkspace.publish(to: workDirectory)
+            workspace = reserved
             try candidate?.publish(to: plan.destination)
+            guard reserved.isCurrent else { throw RunnerEngineError.invalidWorkspacePath }
 
             entry = entry.at(.registering, version: version)
             try journal.update(entry)
             registrationMayHaveChanged = true
-            let newID = try await operations.register()
+            let newID = try await operations.register(workDirectory: reserved.url)
             guard newID > 0 else { throw RunnerMigrationError.runnerIdentityMismatch }
             entry = entry.at(.registered, newRemoteID: newID)
             try journal.update(entry)
@@ -56,12 +70,14 @@ actor RunnerMigrationCoordinator {
             try await operations.commit(newRemoteID: newID)
             entry = entry.at(.starting)
             try journal.update(entry)
+            guard reserved.isCurrent else { throw RunnerMigrationError.recoveryRequired }
             try await operations.start()
             try journal.complete(entry.runnerID)
             return newID
         } catch {
             if registrationMayHaveChanged { throw RunnerMigrationError.recoveryRequired }
             do {
+                if let workspace, !workspace.discardIfEmpty() { throw RunnerMigrationError.recoveryRequired }
                 try candidate?.remove()
                 try journal.complete(entry.runnerID)
             } catch {
@@ -76,16 +92,47 @@ actor RunnerMigrationCoordinator {
         let lock = try journal.lock()
         defer { close(lock) }
         guard let entry = try journal.pending(runnerID), entry.stage == .preparing,
+              entry.newRemoteID == nil, entry.version == nil,
               entry.destination.deletingLastPathComponent().standardizedFileURL.path == managedDirectory.standardizedFileURL.path,
               entry.source.standardizedFileURL.path != entry.destination.standardizedFileURL.path else {
             throw RunnerMigrationError.recoveryRequired
         }
         let staged = managedDirectory.appending(path: Candidate.name(for: runnerID), directoryHint: .isDirectory)
         let stagedIdentity = try RunnerMigrationRecovery.Artifact.read(at: staged)
+        let destinationIdentity = try RunnerMigrationRecovery.Artifact.read(at: entry.destination)
+        if let destinationIdentity {
+            guard stagedIdentity == nil, destinationIdentity == entry.artifact else {
+                throw RunnerMigrationError.recoveryRequired
+            }
+        }
+        let stagedWorkspace: RunnerWorkspaceDirectory.Reservation?
+        if let stagingID = entry.workspaceStagingID {
+            stagedWorkspace = try RunnerWorkspaceDirectory.recover(for: entry.destination, in: workspaceBase,
+                                                                   matching: entry.workspaceArtifact, stagingID: stagingID)
+        } else {
+            stagedWorkspace = nil
+        }
+        let workspace: RunnerWorkspaceDirectory.Reservation?
+        if stagedWorkspace == nil, let artifact = entry.workspaceArtifact {
+            workspace = try RunnerWorkspaceDirectory.recover(for: entry.destination, in: workspaceBase, matching: artifact)
+        } else {
+            workspace = stagedWorkspace
+        }
         if let stagedIdentity {
             if let recorded = entry.artifact {
-                guard stagedIdentity == recorded else { throw RunnerMigrationError.recoveryRequired }
-                try Candidate(directory: staged, identity: stagedIdentity).remove()
+                var candidate = Candidate(directory: staged, identity: stagedIdentity)
+                if stagedIdentity == recorded {
+                    try candidate.remove()
+                } else {
+                    // Older builds restored the tar root's timestamp. Preserve the staged
+                    // files because their recorded identity no longer matches exactly.
+                    guard stagedIdentity.device == recorded.device, stagedIdentity.inode == recorded.inode,
+                          (stagedIdentity.birthSeconds, stagedIdentity.birthNanoseconds) < (recorded.birthSeconds, recorded.birthNanoseconds) else {
+                        throw RunnerMigrationError.recoveryRequired
+                    }
+                    let backup = managedDirectory.appending(path: ".discarded-migration-\(UUID().uuidString)", directoryHint: .isDirectory)
+                    try candidate.publish(to: backup)
+                }
             } else {
                 // The only unrecorded artifact can be the private, empty
                 // directory reserved before staging began. rmdir never
@@ -95,10 +142,10 @@ actor RunnerMigrationCoordinator {
                       info.st_uid == getuid(), info.st_mode & 0o777 == 0o700,
                       rmdir(staged.path) == 0 else { throw RunnerMigrationError.recoveryRequired }
             }
-        } else if let registeredIdentity = entry.artifact,
-                  try RunnerMigrationRecovery.Artifact.read(at: entry.destination) == registeredIdentity {
-            try Candidate(directory: entry.destination, identity: registeredIdentity).remove()
+        } else if let destinationIdentity {
+            try Candidate(directory: entry.destination, identity: destinationIdentity).remove()
         }
+        if let workspace, !workspace.discardIfEmpty() { throw RunnerMigrationError.recoveryRequired }
         try journal.complete(runnerID)
     }
 

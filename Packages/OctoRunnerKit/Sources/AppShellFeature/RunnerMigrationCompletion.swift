@@ -16,7 +16,8 @@ enum RunnerMigrationCompletion {
     static func apply(runnerID: UUID, expectedSourcePath: String, managedRoot: URL,
                       context: ModelContext, actorLogin: String?, launchAgentInstalled: Bool = true,
                       oldRemoteID: Int64? = nil, newRemoteID: Int64? = nil,
-                      installedVersion: String? = nil, verifiedGroup: RunnerMigrationGroup? = nil) throws -> String? {
+                      installedVersion: String? = nil, verifiedGroup: RunnerMigrationGroup? = nil,
+                      workDirectory: URL? = nil) throws -> String? {
         try Task.checkCancellation()
         let descriptor = FetchDescriptor<RunnerEntity>(predicate: #Predicate { $0.id == runnerID })
         guard let runner = try context.fetch(descriptor).first,
@@ -29,7 +30,9 @@ enum RunnerMigrationCompletion {
             runner.rootDirectoryPath = destination
             runner.migratedSourcePath = expectedSourcePath
             runner.migratedSourceRemoteID = oldRemoteID
-            runner.workDirectoryPath = managedRoot.appending(path: "_work").path(percentEncoded: false)
+            runner.workDirectoryPath = LocalRunnerDiscoveryActor.normalizedDirectoryPath(
+                for: workDirectory ?? managedRoot.appending(path: "_work")
+            )
             runner.isImportedLocal = false
             runner.serviceLabel = RunnerServiceLabel.forRunner(named: runner.name)
             runner.executionMode = launchAgentInstalled ? .launchAgent : .direct

@@ -1,4 +1,5 @@
 import CoreModels
+import Darwin
 import Foundation
 @testable import RunnerEngine
 import SyncKit
@@ -140,7 +141,7 @@ struct RunnerMigrationPreflightTests {
             },
             sampleProcesses: {
                 expected == .listenerStillRunning
-                    ? [fixture.source.path: RunnerProcessPresence(listenerPID: 42)] : [:]
+                    ? [LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: fixture.source): RunnerProcessPresence(listenerPID: 42)] : [:]
             }
         )
         let candidate = expected == .labelsChanged ? try fixture.request(labels: ["macos", "another-label"]) : request
@@ -160,13 +161,17 @@ struct RunnerMigrationPreflightTests {
 }
 
 struct MigrationSourceFixture {
-    let directory = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-        .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let directory: URL
     var source: URL { directory.appending(path: "source", directoryHint: .isDirectory) }
     var metadata: URL { source.appending(path: ".runner") }
     var managed: URL { directory.appending(path: "managed", directoryHint: .isDirectory) }
+    var workspaces: URL { directory.appending(path: "workspaces", directoryHint: .isDirectory) }
 
     init(scope: String = "https://github.com/example/runner-repo", policy: String? = nil) throws {
+        let temporaryPath = try #require(realpath(FileManager.default.temporaryDirectory.path, nil))
+        defer { free(temporaryPath) }
+        directory = URL(filePath: String(cString: temporaryPath), directoryHint: .isDirectory)
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         let flags = policy.map { ",\"\($0)\":true" } ?? ""
         let config = """

@@ -13,16 +13,39 @@ enum RunnerWorkspaceDirectory {
             guard folder >= 0 else { return false }
             defer { close(folder) }
             let info = RunnerDirectoryFiles.info(of: folder)
-            return RunnerDirectoryFiles.sameFile(info, as: identity) && RunnerWorkspaceDirectory.isPrivate(info)
+            return matches(info)
         }
 
-        func discardIfEmpty() {
+        private func matches(_ info: stat?) -> Bool {
+            guard let info, RunnerWorkspaceDirectory.isPrivate(info) else { return false }
+            return RunnerMigrationRecovery.Artifact.fingerprint(of: info) == .fingerprint(of: identity)
+        }
+
+        func publish(to destination: URL) throws -> Self {
+            let parent = url.deletingLastPathComponent()
+            let base = RunnerDirectoryFiles.openDirectory(parent)
+            guard base >= 0 else { throw RunnerEngineError.invalidWorkspacePath }
+            defer { close(base) }
+            guard parent.path == destination.deletingLastPathComponent().path,
+                  RunnerWorkspaceDirectory.isPrivate(RunnerDirectoryFiles.info(of: base)),
+                  matches(RunnerDirectoryFiles.info(url.lastPathComponent, in: base)) else {
+                throw RunnerEngineError.invalidWorkspacePath
+            }
+            guard renameatx_np(base, url.lastPathComponent, base, destination.lastPathComponent, UInt32(RENAME_EXCL)) == 0 else {
+                if errno == EEXIST { throw RunnerEngineError.runnerDirectoryAlreadyExists }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            return Reservation(url: destination, identity: identity)
+        }
+
+        @discardableResult
+        func discardIfEmpty() -> Bool {
             let base = RunnerDirectoryFiles.openDirectory(url.deletingLastPathComponent())
-            guard base >= 0 else { return }
+            guard base >= 0 else { return false }
             defer { close(base) }
             let name = url.lastPathComponent
-            guard RunnerDirectoryFiles.sameFile(RunnerDirectoryFiles.info(name, in: base), as: identity) else { return }
-            _ = unlinkat(base, name, AT_REMOVEDIR)
+            guard matches(RunnerDirectoryFiles.info(name, in: base)) else { return false }
+            return unlinkat(base, name, AT_REMOVEDIR) == 0
         }
     }
 
@@ -40,7 +63,11 @@ enum RunnerWorkspaceDirectory {
         return base.appending(path: key, directoryHint: .isDirectory)
     }
 
-    static func reserve(for instanceRoot: URL, in base: URL) throws -> Reservation {
+    private static func stagingLocation(_ id: UUID, in base: URL) -> URL {
+        base.appending(path: ".migration-\(id.uuidString)", directoryHint: .isDirectory)
+    }
+
+    static func reserve(for instanceRoot: URL, in base: URL, stagingID: UUID? = nil) throws -> Reservation {
         let path = base.path(percentEncoded: false)
         guard base.isFileURL, path.hasPrefix("/"), !path.contains(where: \.isWhitespace) else {
             throw RunnerEngineError.invalidWorkspacePath
@@ -55,7 +82,7 @@ enum RunnerWorkspaceDirectory {
         guard baseFD >= 0 else { throw RunnerEngineError.invalidWorkspacePath }
         defer { close(baseFD) }
         guard isPrivate(RunnerDirectoryFiles.info(of: baseFD)) else { throw RunnerEngineError.invalidWorkspacePath }
-        let workspace = location(for: instanceRoot, in: base)
+        let workspace = stagingID.map { stagingLocation($0, in: base) } ?? location(for: instanceRoot, in: base)
         let name = workspace.lastPathComponent
         guard mkdirat(baseFD, name, 0o700) == 0 else {
             if errno == EEXIST { throw RunnerEngineError.runnerDirectoryAlreadyExists }
@@ -63,6 +90,26 @@ enum RunnerWorkspaceDirectory {
         }
         guard let info = RunnerDirectoryFiles.info(name, in: baseFD), isPrivate(info) else {
             throw RunnerEngineError.invalidWorkspacePath
+        }
+        return Reservation(url: workspace, identity: info)
+    }
+
+    static func recover(for instanceRoot: URL, in base: URL,
+                        matching artifact: RunnerMigrationRecovery.Artifact?, stagingID: UUID? = nil) throws -> Reservation? {
+        let workspace = stagingID.map { stagingLocation($0, in: base) } ?? location(for: instanceRoot, in: base)
+        let baseFD = RunnerDirectoryFiles.openDirectory(base)
+        guard baseFD >= 0 else {
+            if errno == ENOENT { return nil }
+            throw RunnerMigrationError.recoveryRequired
+        }
+        defer { close(baseFD) }
+        guard isPrivate(RunnerDirectoryFiles.info(of: baseFD)) else { throw RunnerMigrationError.recoveryRequired }
+        guard let info = RunnerDirectoryFiles.info(workspace.lastPathComponent, in: baseFD) else {
+            if errno == ENOENT { return nil }
+            throw RunnerMigrationError.recoveryRequired
+        }
+        guard isPrivate(info), artifact.map({ RunnerMigrationRecovery.Artifact.fingerprint(of: info) == $0 }) ?? (stagingID != nil) else {
+            throw RunnerMigrationError.recoveryRequired
         }
         return Reservation(url: workspace, identity: info)
     }
