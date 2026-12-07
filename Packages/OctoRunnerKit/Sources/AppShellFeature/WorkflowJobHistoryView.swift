@@ -238,8 +238,8 @@ public struct WorkflowJobHistoryView: View {
             do { try model.select(request.account, in: modelContext) } catch { cacheLoadFailed = true }
             return
         }
-        if older { await model.load(in: modelContext) }
-        else { await model.refreshRepositories(request.sources, in: modelContext) }
+        if older { await model.load(in: modelContext, preferences: preferences) }
+        else { await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences) }
         guard !Task.isCancelled else { return }
         isRefreshing = false
         while model.error != .authenticationRequired {
@@ -247,7 +247,7 @@ public struct WorkflowJobHistoryView: View {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             guard !Task.isCancelled else { return }
             isRefreshing = true
-            await model.refreshRepositories(request.sources, in: modelContext)
+            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences)
             guard !Task.isCancelled else { return }
             isRefreshing = false
         }

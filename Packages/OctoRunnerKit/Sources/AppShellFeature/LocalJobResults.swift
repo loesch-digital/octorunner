@@ -104,7 +104,11 @@ public struct LocalJobResults: Sendable {
     }
 
     public static func isFailure(_ entry: WorkflowHistoryEntry) -> Bool {
-        entry.status == "completed" && ["failure", "timed_out", "startup_failure", "action_required", "stale"].contains(entry.conclusion ?? "")
+        entry.status == "completed" && isFailure(conclusion: entry.conclusion)
+    }
+
+    static func isFailure(conclusion: String?) -> Bool {
+        ["failure", "timed_out", "startup_failure", "action_required", "stale"].contains(conclusion ?? "")
     }
 
     private static func newerFirst(_ left: WorkflowHistoryEntry, _ right: WorkflowHistoryEntry) -> Bool {

@@ -10,7 +10,29 @@ public final class WorkflowHistoryRateBudget {
     private var rateFailures: [Int64: Int] = [:]
     private var observations: [Int64: GitHubRateLimitSnapshot] = [:]
 
+    // A verified, bounded in-memory cache avoids repeatedly requesting job and
+    // PR details for completed attempts discarded by local retention.
+    @ObservationIgnored private var expiredSnapshots: [WorkflowHistorySelection: [String: Date]] = [:]
+    @ObservationIgnored private var expiredSnapshotPolicy: Int?
+
     public init() {}
+
+    func expiredAttempts(for selection: WorkflowHistorySelection, retentionDays: Int?) -> [String: Date] {
+        if expiredSnapshotPolicy != retentionDays {
+            expiredSnapshots.removeAll()
+            expiredSnapshotPolicy = retentionDays
+        }
+        return expiredSnapshots[selection] ?? [:]
+    }
+
+    func rememberExpiredAttempts(_ attempts: [String: Date], for selection: WorkflowHistorySelection, retentionDays: Int?) {
+        guard !attempts.isEmpty else { return }
+        var snapshots = expiredAttempts(for: selection, retentionDays: retentionDays)
+        if expiredSnapshots.count >= 32 && expiredSnapshots[selection] == nil { expiredSnapshots.removeAll() }
+        if snapshots.count + attempts.count > 256 { snapshots.removeAll() }
+        snapshots.merge(attempts) { _, latest in latest }
+        expiredSnapshots[selection] = snapshots
+    }
     public func deadline(for accountID: Int64) -> Date? { retryDeadlines[accountID] }
     public func snapshot(for accountID: Int64) -> GitHubRateLimitSnapshot? { observations[accountID] }
 

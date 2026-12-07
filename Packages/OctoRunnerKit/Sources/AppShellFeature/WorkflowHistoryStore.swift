@@ -10,6 +10,15 @@ public enum WorkflowHistoryStore {
     public static func upsert(run: GitHubWorkflowRunDTO, jobs: [GitHubWorkflowJobDTO],
         repository: String, accountID: Int64, jobsComplete: Bool = false, observedAt: Date = .now,
         in context: ModelContext) throws -> JobRunEntity {
+        let workflow = try stage(run: run, jobs: jobs, repository: repository, accountID: accountID,
+                                 jobsComplete: jobsComplete, observedAt: observedAt, in: context)
+        try context.save()
+        return workflow
+    }
+
+    @discardableResult
+    static func stage(run: GitHubWorkflowRunDTO, jobs: [GitHubWorkflowJobDTO], repository: String,
+                      accountID: Int64, jobsComplete: Bool, observedAt: Date, in context: ModelContext) throws -> JobRunEntity {
         try Task.checkCancellation()
         guard let slug = GitHubRepositorySlug(slug: repository) else { throw WorkflowHistoryError.invalidRepository }
         let repository = slug.rawValue
@@ -54,7 +63,6 @@ public enum WorkflowHistoryStore {
             // Keep remote history independent of deleting a local runner. The
             // existing cascade relationship still applies to legacy local jobs.
         }
-        try context.save()
         return workflow
     }
 

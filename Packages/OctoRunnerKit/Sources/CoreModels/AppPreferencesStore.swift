@@ -66,6 +66,9 @@ public final class AppPreferencesStore {
             persist(storedStoragePolicy, forKey: "preferences.storagePolicy")
         }
     }
+    public var historyRetention: HistoryRetentionPolicy {
+        didSet { persist(historyRetention, forKey: "preferences.historyRetention") }
+    }
     public var notificationPolicy: NotificationPolicy {
         didSet {
             if oldValue.enabled != notificationPolicy.enabled || oldValue.jobFailure != notificationPolicy.jobFailure {
@@ -97,6 +100,7 @@ public final class AppPreferencesStore {
         storedPruneWorkspacesOlderThanDays = Self.clamp(defaults.object(forKey: "preferences.pruneWorkspacesOlderThanDays") as? Int ?? 7, to: 1...365)
         storedRuntimePolicy = Self.load(RunnerRuntimePolicy.self, from: defaults, key: "preferences.runtimePolicy")?.validated() ?? RunnerRuntimePolicy()
         storedStoragePolicy = Self.load(StoragePolicy.self, from: defaults, key: "preferences.storagePolicy")?.validated() ?? StoragePolicy()
+        historyRetention = Self.load(HistoryRetentionPolicy.self, from: defaults, key: "preferences.historyRetention") ?? HistoryRetentionPolicy()
         notificationPolicy = Self.load(NotificationPolicy.self, from: defaults, key: "preferences.notificationPolicy") ?? NotificationPolicy()
         storedHistoryPreferences = Self.load(WorkflowHistoryPreferences.self, from: defaults, key: "preferences.historyPreferences")?.validated() ?? WorkflowHistoryPreferences()
     }

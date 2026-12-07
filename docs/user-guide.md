@@ -64,9 +64,13 @@ Open **OctoRunner → Settings** or press **⌘,**. Use Settings search to find 
 | **General** | Interface language, menu bar and Dock visibility, and app update checks. The interface supports English and German, plus the macOS Light and Dark appearances. |
 | **Autostart & Background** | Launch at macOS login, local background monitoring, runner shell and PATH, LaunchAgent inspection, and the capacity limit for directly managed runners. |
 | **Failover** | Local restart policy, delay, quarantine threshold, and Low Power Mode behavior. |
-| **Cache & Storage** | Workspace age, log retention, automatic cleanup, and a review of managed storage before pruning. |
+| **Cache & Storage** | Workspace age, diagnostic log retention, automatic file cleanup, and separate job history and audit retention. |
 | **Auth & Tokens** | Connect, switch, reauthenticate, or disconnect GitHub accounts and inspect reported permissions. OctoRunner stores tokens in the macOS Keychain. |
 | **Notifications** | Opt in to macOS notifications for runner availability or errors, local job failures, and low disk space. macOS controls delivery and presentation. |
+
+### History retention
+
+Under **Cache & Storage**, choose how long OctoRunner keeps completed jobs and workflows and how long it keeps audit entries. The defaults are 90 and 365 days respectively. Each setting offers **Unlimited**. OctoRunner applies the limits locally while the app is open, including after updating from a previous version. Active workflows and unreviewed local job failures stay available together with their associated attempt. GitHub's history and retention policies are independent.
 
 ### Local background monitoring
 

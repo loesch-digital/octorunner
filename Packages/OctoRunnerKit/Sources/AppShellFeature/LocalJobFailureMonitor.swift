@@ -70,7 +70,7 @@ public final class LocalJobFailureMonitor {
             let model = WorkflowHistoryViewModel(loader: loader, rateBudget: rateBudget, acceptResponse: { [weak self] in
                 self?.isCurrent(sources, revision: revision, in: context) == true
             })
-            await model.refreshRepositories(sources, in: context)
+            await model.refreshRepositories(sources, in: context, preferences: preferences)
             guard isCurrent(sources, revision: revision, in: context), let armedAt else { return }
             // Delayed responses may arrive out of order. Keep independent job IDs
             // for the last 24 hours rather than a timestamp cursor that drops

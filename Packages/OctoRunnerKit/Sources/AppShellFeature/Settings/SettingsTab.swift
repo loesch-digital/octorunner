@@ -63,7 +63,7 @@ extension SettingsTab {
     case .failover:
       ["Failover", "Restart policy", "Restart delay (seconds)", "Failures before quarantine", "Low Power Mode"]
     case .storage:
-      ["Cache & Storage", "Workspace age (days)", "Log retention (days)", "Cleanup policy"]
+      ["Cache & Storage", "Workspace age (days)", "Log retention (days)", "Cleanup policy", "History retention", "Completed jobs and workflows", "Audit entries"]
     case .auth:
       [
         "Auth & Tokens", "Connected GitHub accounts", "Credential security",

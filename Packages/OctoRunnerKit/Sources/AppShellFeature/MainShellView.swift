@@ -250,7 +250,7 @@ public struct MainShellView: View {
         guard !Task.isCancelled, let request else { return }
         let model = WorkflowHistoryViewModel(loader: sidebarHistoryLoader, rateBudget: historyRateBudget, acceptResponse: { sidebarHistoryRequest == request })
         while !Task.isCancelled, sidebarHistoryRequest == request {
-            await model.refreshRepositories(request.sources, in: modelContext)
+            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences)
             guard !Task.isCancelled, model.error != .authenticationRequired else { return }
             let delay = max(Double(request.refreshInterval), model.retryNotBefore?.timeIntervalSinceNow ?? 0)
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }

@@ -17,6 +17,11 @@ public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
     }
 
     public func page(selection: WorkflowHistorySelection, nextPage: URL?, completedAttempts: Set<String>) async throws -> WorkflowHistoryPage {
+        try await page(selection: selection, nextPage: nextPage, completedAttempts: completedAttempts, expiredAttempts: [:])
+    }
+
+    public func page(selection: WorkflowHistorySelection, nextPage: URL?, completedAttempts: Set<String>,
+                     expiredAttempts: [String: Date]) async throws -> WorkflowHistoryPage {
         try Task.checkCancellation()
         guard selection.accountID > 0, !selection.keychainAccountKey.isEmpty else { throw WorkflowHistoryLoadError.authenticationRequired }
         guard let token = try await secrets.readSecret(account: selection.keychainAccountKey, category: "github-oauth"), !token.isEmpty else {
@@ -34,6 +39,8 @@ public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
             }
             var results: [WorkflowRunDetails] = []
             for var run in runs {
+                if run.status == "completed", let attempt = run.runAttempt, let updated = run.updatedAt,
+                   expiredAttempts["\(run.id)/\(attempt)"] == updated { continue }
                 if run.event?.hasPrefix("pull_request") == true, run.pullRequests?.isEmpty != false,
                    let sha = run.headSHA, responseRate?.remaining != 0 {
                     run.pullRequests = try await pullRequests(for: sha, repository: selection.repository, token: token, rate: &responseRate)
