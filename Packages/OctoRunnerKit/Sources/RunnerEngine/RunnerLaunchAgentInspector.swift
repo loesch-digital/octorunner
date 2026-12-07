@@ -180,8 +180,8 @@ public actor RunnerLaunchAgentInspector {
         let folder = parent.lastPathComponent
         guard file.lastPathComponent == label + ".plist" else { return false }
         if parent.path == launchAgentsDirectory.path { return true }
-        // launchd continues to report the bootstrap source after processing it.
-        return parent.deletingLastPathComponent().path == stagingRoot.path
+        // launchd reports the physical temp root, even after the staging folder is removed.
+        return parent.deletingLastPathComponent().resolvingSymlinksInPath().path == stagingRoot.path
             && folder.hasPrefix(Self.stagingPrefix)
             && UUID(uuidString: String(folder.dropFirst(Self.stagingPrefix.count))) != nil
     }
