@@ -6,6 +6,7 @@ struct RunnerMigrationConfirmation: View {
     let account: String
     let source: URL
     let destination: URL
+    let workDirectory: URL?
     let scope: URL
     let group: String?
     let labels: [String]
@@ -28,6 +29,7 @@ struct RunnerMigrationConfirmation: View {
                         row("Labels", labels.joined(separator: ", "))
                         row("Current Folder", source.path)
                         row("Managed Folder", destination.path)
+                        if let workDirectory { row("Working Directory", workDirectory.path) }
                     }
                     if launchAgent {
                         Text("OctoRunner will start the new runner as a macOS background service.", bundle: .module)
@@ -68,6 +70,7 @@ struct RunnerMigrationConfirmation: View {
         runnerName: "Mac mini Build Runner", account: "example",
         source: URL(filePath: "/Users/example/Build/actions-runner"),
         destination: URL(filePath: "/Users/example/Library/Application Support/io.octorunner.macos/runners/Mac mini Build Runner"),
+        workDirectory: URL(filePath: "/Users/example/Library/OctoRunnerWorkspaces/90da21671f22d710eadb9d23f6d2fb25fb9efe2d37e3c04f74ed6a3ac94fddbc"),
         scope: URL(string: "https://github.com/example")!, group: "Build",
         labels: ["self-hosted", "macOS", "ARM64", "xcode"],
         launchAgent: true, onCancel: {}, onConfirm: {}

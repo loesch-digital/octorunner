@@ -15920,19 +15920,19 @@
         }
       }
     },
-    "Removes only the verified temporary installation.": {
+    "Clears the temporary preparation so you can retry.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Removes only the verified temporary installation."
+            "value": "Clears the temporary preparation so you can retry."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt ausschließlich die überprüfte temporäre Installation."
+            "value": "Setzt die Vorbereitung zurück, damit du es erneut versuchen kannst."
           }
         }
       }

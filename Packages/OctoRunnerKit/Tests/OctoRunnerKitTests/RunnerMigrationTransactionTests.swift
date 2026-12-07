@@ -19,7 +19,7 @@ struct RunnerMigrationTransactionTests {
         let marker = Data("synthetic test marker".utf8)
         try marker.write(to: privateKey)
         let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         let operations = MigrationOperationsStub(failure: failure)
 
         if failure == .none {
@@ -39,6 +39,18 @@ struct RunnerMigrationTransactionTests {
         #expect(localFiles.sorted() == ([.staging, .verification].contains(failure) ? [] : [request.name]))
         let recovery = try journal.pending(request.runnerID)
         let performed = await operations.performed
+        let workDirectory = await operations.registeredWorkDirectory
+        if [.staging, .verification].contains(failure) {
+            #expect(workDirectory == nil)
+            #expect(!FileManager.default.fileExists(atPath: fixture.workspaces.path))
+        } else {
+            let workDirectory = try #require(workDirectory)
+            #expect(workDirectory.deletingLastPathComponent().path == fixture.workspaces.path)
+            let containsWhitespace = workDirectory.path.contains(where: \.isWhitespace)
+            #expect(!containsWhitespace)
+            let artifact = try #require(try RunnerMigrationRecovery.Artifact.read(at: workDirectory))
+            if let recovery { #expect(recovery.workspaceArtifact == artifact) }
+        }
         switch failure {
         case .staging, .verification:
             #expect(recovery == nil)
@@ -72,13 +84,13 @@ struct RunnerMigrationTransactionTests {
             source: try RunnerMigrationSource.inspect(fixture.source)
         )
         let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
-        let initial = RunnerMigrationCoordinator(journal: journal)
+        let initial = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         let failingOperations = MigrationOperationsStub(failure: .registration)
         await #expect(throws: RunnerMigrationError.recoveryRequired) {
             try await initial.migrate(plan, operations: failingOperations)
         }
 
-        let newCoordinator = RunnerMigrationCoordinator(journal: journal)
+        let newCoordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         let unexpectedOperations = MigrationOperationsStub(failure: .none)
         await #expect(throws: RunnerMigrationError.recoveryRequired) {
             try await newCoordinator.migrate(plan, operations: unexpectedOperations)
@@ -102,12 +114,109 @@ struct RunnerMigrationTransactionTests {
             source: fixture.source, destination: destination, stage: .preparing, artifact: fingerprint)
         try journal.begin(entry)
 
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
 
         #expect(try journal.pending(request.runnerID) == nil)
         #expect(!FileManager.default.fileExists(atPath: staged.path))
         #expect(FileManager.default.fileExists(atPath: fixture.metadata.path))
+    }
+
+    @Test("An unknown final runner directory keeps the journal and its discovery protections")
+    func preservesUnknownDestination() async throws {
+        let fixture = try MigrationSourceFixture()
+        defer { fixture.remove() }
+        let request = try fixture.request()
+        let destination = fixture.managed.appending(path: request.name)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
+        let entry = RunnerMigrationRecovery(runnerID: request.runnerID, oldRemoteID: 21, newRemoteID: nil,
+            source: fixture.source, destination: destination, stage: .preparing)
+        try journal.begin(entry)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
+
+        await #expect(throws: RunnerMigrationError.recoveryRequired) {
+            try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+        }
+        #expect(try journal.pending(request.runnerID) == entry)
+        #expect(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    @Test("Discarding preparation only removes an empty workspace, before or after publication",
+          arguments: [false, true], [false, true])
+    func discardsReservedWorkspace(hasWork: Bool, published: Bool) async throws {
+        let fixture = try MigrationSourceFixture()
+        defer { fixture.remove() }
+        let request = try fixture.request()
+        let destination = fixture.managed.appending(path: request.name)
+        let stagingID = UUID()
+        let staged = try RunnerWorkspaceDirectory.reserve(for: destination, in: fixture.workspaces, stagingID: stagingID)
+        let canonical = RunnerWorkspaceDirectory.location(for: destination, in: fixture.workspaces)
+        let work = published ? try staged.publish(to: canonical) : staged
+        if hasWork { try Data("keep".utf8).write(to: work.url.appending(path: "work")) }
+        let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
+        let entry = RunnerMigrationRecovery(runnerID: request.runnerID, oldRemoteID: 21, newRemoteID: nil,
+            source: fixture.source, destination: destination, stage: .preparing,
+            workspaceArtifact: published ? .fingerprint(of: work.identity) : nil, workspaceStagingID: stagingID)
+        try journal.begin(entry)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
+
+        if hasWork {
+            await #expect(throws: RunnerMigrationError.recoveryRequired) {
+                try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+            }
+            #expect(try journal.pending(request.runnerID) == entry)
+            #expect(try Data(contentsOf: work.url.appending(path: "work")) == Data("keep".utf8))
+        } else {
+            try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+            #expect(try journal.pending(request.runnerID) == nil)
+            #expect(!FileManager.default.fileExists(atPath: work.url.path))
+        }
+    }
+
+    @Test("Discarding a legacy preparation preserves the affected directory and allows a new migration",
+          arguments: [false, true])
+    func recoversLegacyPreparation(replacedDirectory: Bool) async throws {
+        let fixture = try MigrationSourceFixture()
+        defer { fixture.remove() }
+        let request = try fixture.request()
+        try FileManager.default.createDirectory(at: fixture.managed, withIntermediateDirectories: true)
+        let destination = fixture.managed.appending(path: request.name)
+        let staged = try RunnerProvisionerActor.createInstanceDirectory(name: ".migration-\(request.runnerID.uuidString)", in: fixture.managed)
+        let marker = "staged runner files"
+        try marker.write(to: staged.appending(path: "payload"), atomically: true, encoding: .utf8)
+        let current = try #require(try RunnerMigrationRecovery.Artifact.read(at: staged))
+        let recorded = RunnerMigrationRecovery.Artifact(
+            device: current.device, inode: replacedDirectory ? current.inode + 1 : current.inode,
+            birthSeconds: current.birthSeconds + 86_400, birthNanoseconds: current.birthNanoseconds
+        )
+        let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
+        let entry = RunnerMigrationRecovery(runnerID: request.runnerID, oldRemoteID: 21, newRemoteID: nil,
+            source: fixture.source, destination: destination, stage: .preparing, artifact: recorded)
+        try journal.begin(entry)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
+
+        if replacedDirectory {
+            await #expect(throws: RunnerMigrationError.recoveryRequired) {
+                try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+            }
+            #expect(try journal.pending(request.runnerID) == entry)
+            #expect(try String(contentsOf: staged.appending(path: "payload"), encoding: .utf8) == marker)
+            return
+        }
+
+        try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+        #expect(try journal.pending(request.runnerID) == nil)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.metadata.path))
+        let backups = try FileManager.default.contentsOfDirectory(at: fixture.managed, includingPropertiesForKeys: nil)
+        let backup = try #require(backups.first)
+        #expect(backups.count == 1)
+        #expect(try String(contentsOf: backup.appending(path: "payload"), encoding: .utf8) == marker)
+
+        let plan = RunnerMigrationPlan(destination: destination, group: nil, customLabels: [], request: request,
+            source: try RunnerMigrationSource.inspect(fixture.source))
+        #expect(try await coordinator.migrate(plan, operations: MigrationOperationsStub(failure: .none)) == 37)
     }
 
     @Test("A staging reservation left before recording its identity can be cleared only when empty", arguments: [false, true])
@@ -121,7 +230,7 @@ struct RunnerMigrationTransactionTests {
         let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
         try journal.begin(RunnerMigrationRecovery(runnerID: request.runnerID, oldRemoteID: 21, newRemoteID: nil,
             source: fixture.source, destination: fixture.managed.appending(path: request.name), stage: .preparing))
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         if hasContents {
             await #expect(throws: RunnerMigrationError.recoveryRequired) {
                 try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
@@ -147,7 +256,7 @@ struct RunnerMigrationTransactionTests {
         let entry = RunnerMigrationRecovery(runnerID: request.runnerID, oldRemoteID: 21, newRemoteID: nil,
             source: fixture.source, destination: destination, stage: .registering)
         try journal.begin(entry)
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
 
         await #expect(throws: RunnerMigrationError.recoveryRequired) {
             try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
@@ -164,7 +273,7 @@ struct RunnerMigrationTransactionTests {
         let plan = RunnerMigrationPlan(destination: destination, group: nil, customLabels: ["xcode"],
             request: request, source: try RunnerMigrationSource.inspect(fixture.source))
         let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         await #expect(throws: RunnerMigrationError.recoveryRequired) {
             try await coordinator.migrate(plan, operations: MigrationOperationsStub(failure: .startup))
         }
@@ -189,7 +298,7 @@ struct RunnerMigrationTransactionTests {
         let plan = RunnerMigrationPlan(destination: destination, group: nil, customLabels: ["xcode"],
             request: request, source: try RunnerMigrationSource.inspect(fixture.source))
         let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
-        let coordinator = RunnerMigrationCoordinator(journal: journal)
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
         await #expect(throws: RunnerMigrationError.recoveryRequired) {
             try await coordinator.migrate(plan, operations: MigrationOperationsStub(failure: .commit))
         }
@@ -213,6 +322,7 @@ enum MigrationFailure: Error, Sendable, Equatable {
 private actor MigrationOperationsStub: RunnerMigrationOperations {
     let failure: MigrationFailure
     private(set) var performed: [MigrationFailure] = []
+    private(set) var registeredWorkDirectory: URL?
 
     init(failure: MigrationFailure) {
         self.failure = failure
@@ -228,7 +338,8 @@ private actor MigrationOperationsStub: RunnerMigrationOperations {
         try perform(.verification)
     }
 
-    func register() throws -> Int64 {
+    func register(workDirectory: URL) throws -> Int64 {
+        registeredWorkDirectory = workDirectory
         try perform(.registration)
         return 37
     }

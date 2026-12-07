@@ -13,6 +13,7 @@ struct RunnerMigrationConfirmationTests {
             account: "build-team",
             source: URL(filePath: "/Users/fixture/Documents/Development/Current Build Runner"),
             destination: URL(filePath: "/Users/fixture/Library/Application Support/OctoRunner/Managed Build Runner"),
+            workDirectory: URL(filePath: "/Users/fixture/Library/OctoRunnerWorkspaces/90da21671f22d710eadb9d23f6d2fb25fb9efe2d37e3c04f74ed6a3ac94fddbc"),
             scope: URL(string: "https://github.com/example/runner-repo")!,
             group: "Build runners",
             labels: ["self-hosted", "macOS", "ARM64", "xcode", "fastlane"],

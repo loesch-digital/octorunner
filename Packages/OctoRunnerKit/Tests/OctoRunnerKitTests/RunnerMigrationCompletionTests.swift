@@ -23,12 +23,14 @@ struct RunnerMigrationCompletionTests {
         #expect(try RunnerMigrationCompletion.apply(
             runnerID: runner.id, expectedSourcePath: source.path, managedRoot: URL(filePath: "/tmp/managed org runner"),
             context: context, actorLogin: nil, oldRemoteID: 21, newRemoteID: 37,
-            installedVersion: "fixture", verifiedGroup: RunnerMigrationGroup(id: 5, name: "Mac Builds")
+            installedVersion: "fixture", verifiedGroup: RunnerMigrationGroup(id: 5, name: "Mac Builds"),
+            workDirectory: URL(filePath: "/tmp/OctoRunnerWorkspaces/migration-test")
         ) == "Org Fixture")
         let persisted = try #require(ModelContext(container).fetch(FetchDescriptor<RunnerEntity>()).first)
         #expect(persisted.githubRunnerId == 37)
         #expect(persisted.githubRunnerGroupID == 5)
         #expect(persisted.githubRunnerGroupName == "Mac Builds")
+        #expect(persisted.workDirectoryPath == "/tmp/OctoRunnerWorkspaces/migration-test")
     }
 
     @Test("Migration completion refetches the expected imported runner before writing")

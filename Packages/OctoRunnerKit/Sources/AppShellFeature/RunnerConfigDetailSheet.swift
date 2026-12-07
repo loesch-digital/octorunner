@@ -93,7 +93,8 @@ public struct RunnerConfigDetailSheet: View {
         .sheet(item: $reviewedMigration) { review in
             RunnerMigrationConfirmation(
                 runnerName: review.plan.runnerName, account: review.accountLogin, source: review.plan.sourceDirectory,
-                destination: review.plan.destination, scope: review.plan.scope, group: review.plan.group?.name,
+                destination: review.plan.destination, workDirectory: review.plan.workDirectory,
+                scope: review.plan.scope, group: review.plan.group?.name,
                 labels: review.request.labels, launchAgent: review.plan.launchAgent,
                 onCancel: { reviewedMigration = nil },
                 onConfirm: {
@@ -367,7 +368,8 @@ public struct RunnerConfigDetailSheet: View {
                         runnerID: request.runnerID, expectedSourcePath: review.originalPath, managedRoot: review.plan.destination,
                         context: context, actorLogin: review.accountLogin, launchAgentInstalled: request.launchAgent,
                         oldRemoteID: request.remoteRunnerID, newRemoteID: registration.remoteID,
-                        installedVersion: registration.version, verifiedGroup: registration.verifiedGroup
+                        installedVersion: registration.version, verifiedGroup: registration.verifiedGroup,
+                        workDirectory: registration.workDirectory
                     ) != nil else { throw RunnerMigrationError.runnerIdentityMismatch }
                 }
             try Task.checkCancellation()
@@ -444,7 +446,8 @@ public struct RunnerConfigDetailSheet: View {
                             runnerID: entry.runnerID, expectedSourcePath: entry.source.path, managedRoot: entry.destination,
                             context: context, actorLogin: accountLogin, launchAgentInstalled: background,
                             oldRemoteID: entry.oldRemoteID, newRemoteID: registration.remoteID,
-                            installedVersion: registration.version, verifiedGroup: registration.verifiedGroup
+                            installedVersion: registration.version, verifiedGroup: registration.verifiedGroup,
+                            workDirectory: registration.workDirectory
                         ) != nil else { throw RunnerMigrationError.runnerIdentityMismatch }
                     }
                 } else {

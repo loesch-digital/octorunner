@@ -36,9 +36,17 @@ public enum RunnerEngineError: LocalizedError, Sendable {
 }
 
 public actor RunnerBinaryCacheActor {
+    static let shared = RunnerBinaryCacheActor()
+
+    private struct Download {
+        let checksum: SHA256Checksum
+        var waiters: [UUID: CheckedContinuation<Result<URL, any Error>, Never>]
+    }
+
     private let cacheDirectory: URL
     private let urlSession: URLSession
     private let checksumResolver: any GitHubRunnerChecksumResolving
+    private var downloads: [URL: Download] = [:]
 
     public init(
         cacheDirectory: URL? = nil,
@@ -90,10 +98,56 @@ public actor RunnerBinaryCacheActor {
             return destinationURL
         }
 
+        let waiterID = UUID()
+        let result = await withTaskCancellationHandler {
+            await withCheckedContinuation { (completion: CheckedContinuation<Result<URL, any Error>, Never>) in
+                // This closure still runs when the caller was already cancelled.
+                guard !Task.isCancelled else {
+                    completion.resume(returning: .failure(CancellationError()))
+                    return
+                }
+                enqueueDownload(from: package.downloadUrl, to: destinationURL, checksum: expected,
+                                waiterID: waiterID, completion: completion)
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(waiterID, for: destinationURL) }
+        }
         try Task.checkCancellation()
+        return try result.get()
+    }
+
+    private func enqueueDownload(
+        from source: URL, to destination: URL, checksum: SHA256Checksum,
+        waiterID: UUID, completion: CheckedContinuation<Result<URL, any Error>, Never>
+    ) {
+        if let pending = downloads[destination] {
+            guard pending.checksum == checksum else {
+                completion.resume(returning: .failure(RunnerEngineError.downloadFailed("Conflicting checksums for the same archive.")))
+                return
+            }
+            downloads[destination]?.waiters[waiterID] = completion
+            return
+        }
+        downloads[destination] = Download(checksum: checksum, waiters: [waiterID: completion])
+        // The cache owns the transfer. Any caller can leave while the others wait for it.
+        Task {
+            let result: Result<URL, any Error>
+            do { result = .success(try await downloadAndVerify(from: source, to: destination, expected: checksum)) }
+            catch { result = .failure(error) }
+            if let finished = downloads.removeValue(forKey: destination) {
+                for waiter in finished.waiters.values { waiter.resume(returning: result) }
+            }
+        }
+    }
+
+    private func cancelWaiter(_ id: UUID, for destination: URL) {
+        downloads[destination]?.waiters.removeValue(forKey: id)?.resume(returning: .failure(CancellationError()))
+    }
+
+    private func downloadAndVerify(from source: URL, to destinationURL: URL, expected: SHA256Checksum) async throws -> URL {
         let tempURL: URL
         let response: URLResponse
-        do { (tempURL, response) = try await urlSession.download(from: package.downloadUrl) }
+        do { (tempURL, response) = try await urlSession.download(from: source) }
         catch {
             if Task.isCancelled || error is CancellationError { throw CancellationError() }
             // A redirected asset URL or transport diagnostic can contain temporary

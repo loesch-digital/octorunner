@@ -29,7 +29,7 @@ struct RunnerLaunchConfigurationTests {
         #expect((plist["StandardOutPath"] as? String)?.contains("%20") == false)
     }
 
-    @Test("Archive extraction accepts real filesystem paths containing spaces")
+    @Test("Extracting a runner archive with an older root entry preserves the reserved directory identity")
     func archivePaths() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "runner archive test \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -37,16 +37,24 @@ struct RunnerLaunchConfigurationTests {
         let destination = root.appending(path: "runner install")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        try "fixture".write(to: source.appending(path: "payload"), atomically: true, encoding: .utf8)
+        let payload = source.appending(path: "payload")
+        try "fixture".write(to: payload, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: payload.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)], ofItemAtPath: source.path
+        )
+        let reservedIdentity = try #require(try RunnerMigrationRecovery.Artifact.read(at: destination))
         let archive = root.appending(path: "runner archive.tar.gz")
         let tar = Process()
         tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        tar.arguments = ["-czf", archive.path(percentEncoded: false), "-C", source.path(percentEncoded: false), "payload"]
+        tar.arguments = ["--format", "ustar", "-czf", archive.path(percentEncoded: false), "-C", source.path(percentEncoded: false), "."]
         try tar.run()
         tar.waitUntilExit()
         #expect(tar.terminationStatus == 0)
         try await RunnerProvisionerActor.extractArchive(archiveURL: archive, into: destination)
+        #expect(try RunnerMigrationRecovery.Artifact.read(at: destination) == reservedIdentity)
         #expect(try String(contentsOf: destination.appending(path: "payload"), encoding: .utf8) == "fixture")
+        #expect(FileManager.default.isExecutableFile(atPath: destination.appending(path: "payload").path))
     }
 
     @Test("A cancelled extraction never launches tar or attempts to read the archive")
