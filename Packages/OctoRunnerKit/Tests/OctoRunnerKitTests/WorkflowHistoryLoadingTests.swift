@@ -45,6 +45,50 @@ struct WorkflowHistoryLoadingTests {
         #expect(page.nextPage == nil)
     }
 
+    @Test func completedExpiredSnapshotsSkipJobRequestsUntilRetentionChanges() async throws {
+        let suite = "history-cache-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferencesStore(defaults: defaults)
+        let context = try makeContext()
+        let payload = #"{"total_count":1,"workflow_runs":[{"id":42,"status":"completed","run_attempt":1,"created_at":"2020-01-01T10:00:00Z","updated_at":"2020-01-01T11:00:00Z"}]}"#
+        let jobs = #"{"total_count":1,"jobs":[{"id":101,"run_id":42,"name":"Build","status":"completed","conclusion":"success","completed_at":"2020-01-01T11:00:00Z"}]}"#
+        let transport = HistoryHTTPFixture([payload, jobs, payload, payload, jobs])
+        let loader = GitHubWorkflowHistoryLoader(client: GitHubActionsClient(transport: transport), secrets: HistorySecrets())
+        let model = WorkflowHistoryViewModel(loader: loader)
+        try model.select(selection, in: context)
+
+        await model.load(in: context, preferences: preferences)
+        await model.load(in: context, refresh: true, preferences: preferences)
+        #expect(model.error == nil)
+        #expect(await transport.requests.count == 3)
+        #expect(model.entries.isEmpty)
+
+        preferences.historyRetention.jobDays = nil
+        await model.load(in: context, refresh: true, preferences: preferences)
+        #expect(model.error == nil)
+        #expect(await transport.requests.count == 5)
+        #expect(model.entries.count == 2)
+    }
+
+    @Test func failedHistoryImportDoesNotCommitPendingChanges() async throws {
+        let context = try makeContext()
+        context.insert(AuditLogEntity(title: "unrelated edit", summary: ""))
+        let valid = try page().runs[0]
+        let invalid = try JSONDecoder().decode(GitHubWorkflowRunDTO.self, from: Data(#"{"id":0}"#.utf8))
+        let page = WorkflowHistoryPage(runs: [valid, WorkflowRunDetails(run: invalid, jobs: [])], nextPage: nil,
+                                       rateLimit: nil, observedAt: .now)
+        let model = WorkflowHistoryViewModel(loader: HistoryPageQueue([page]))
+        try model.select(selection, in: context)
+        await model.load(in: context)
+        #expect(model.error == .unavailable)
+        #expect(context.hasChanges)
+        try context.save()
+        let stored = ModelContext(context.container)
+        #expect(try stored.fetchCount(FetchDescriptor<JobRunEntity>()) == 0)
+        #expect(try stored.fetchCount(FetchDescriptor<AuditLogEntity>()) == 1)
+    }
+
     @Test("GitHub repository-ID pagination loads both history pages within the selected repository")
     func repositoryIDPagination() async throws {
         let nextLink = "<https://api.github.com/repositories/123456/actions/runs?per_page=10&page=2>; rel=\"next\", <https://api.github.com/repositories/123456/actions/runs?per_page=10&page=8>; rel=\"last\""

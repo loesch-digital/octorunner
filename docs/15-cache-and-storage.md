@@ -27,3 +27,7 @@ The existing AppPreferencesStore saves workspace age, log retention, and minimum
 Global DerivedData directories and host caches are outside the scope of automatic analysis and cleanup. Other Xcode processes may use them, and there is currently no reliable way to associate them with runner jobs. Checking that no runner is busy cannot establish that those files are safe to remove. Imported Documents folders are also outside the cleanup scope.
 
 The cleanup feature requires the runner to be stopped and unloaded. The v0.6.0 engine controls provide that operation. A preview can therefore include candidates that cleanup later skips because their LaunchAgent is still loaded. Cleanup reports deleted and skipped items separately.
+
+## Local history retention
+
+**Cache & Storage** also includes independent age limits for the database tables holding workflow attempts and jobs, and the audit log. The defaults are 90 and 365 days respectively. Both support unlimited retention. These limits apply while the app is open, independently of the automatic file cleanup setting. An attempt remains available while any of its records is active, within the retention period, or needed for a local unreviewed failure. A history refresh applies the job limit before saving its page. The cleanup targets OctoRunner's local data. Export audit events from the audit dialog if you need to keep them elsewhere.

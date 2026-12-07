@@ -88,6 +88,7 @@ public struct StorageSettingsTab: View {
             }
             Text("Cleanup requires an unloaded LaunchAgent and no listener or worker process. Imported runners, tool caches, configuration, binaries and external Xcode caches are excluded. launchd output logs are retained.", bundle: .module)
                 .font(.callout).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)
+            HistoryRetentionSettings()
         }
         .sheet(isPresented: $showPreview) {
             if let preview {

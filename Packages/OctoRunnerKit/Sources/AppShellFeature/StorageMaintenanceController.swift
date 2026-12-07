@@ -1,6 +1,7 @@
 import CoreModels
 import Foundation
 import Observation
+import OSLog
 import RunnerEngine
 import SwiftData
 import TelemetryKit
@@ -19,6 +20,7 @@ public final class StorageMaintenanceController {
     @ObservationIgnored private let stateChecker: (any StorageRunnerStateChecking)?
     @ObservationIgnored private let supervisor: RunnerSupervisorActor?
     @ObservationIgnored private let capacity = SystemVolumeCapacitySampler()
+    @ObservationIgnored private let logger = Logger(subsystem: "io.octorunner.macos", category: "HistoryRetention")
     @ObservationIgnored private var task: Task<Void, Never>?
 
     public init(preferences: AppPreferencesStore, cleaner: WorkspaceCleanerActor = WorkspaceCleanerActor(),
@@ -33,8 +35,24 @@ public final class StorageMaintenanceController {
     public func start(container: ModelContainer) {
         guard task == nil else { return }
         task = Task { [weak self] in
+            var lastHistoryCleanup: Date?
+            var lastRetentionPolicy: HistoryRetentionPolicy?
             while !Task.isCancelled {
                 guard let self else { return }
+                let now = Date.now
+                let retentionPolicy = self.preferences.historyRetention
+                if lastRetentionPolicy != retentionPolicy || lastHistoryCleanup.map({ now.timeIntervalSince($0) >= 86_400 }) != false {
+                    let context = container.mainContext
+                    if !context.hasChanges {
+                        do {
+                            try HistoryRetentionStore.prune(policy: retentionPolicy, reviewed: self.preferences.reviewedJobFailures, now: now, in: context)
+                            lastHistoryCleanup = now
+                            lastRetentionPolicy = retentionPolicy
+                        } catch {
+                            self.logger.error("Could not clean up local history: \(error.localizedDescription, privacy: .private)")
+                        }
+                    }
+                }
                 if self.preferences.storagePolicy.pruningMode != .manual {
                     await self.refresh(in: container.mainContext)
                     guard !Task.isCancelled else { return }

@@ -53,7 +53,8 @@ public final class WorkflowHistoryViewModel {
 
     /// Refresh a bounded recent window for each configured repository. All sources
     /// belong to one credential; account changes and cancellation end the batch.
-    public func refreshRepositories(_ selections: [WorkflowHistorySelection], in context: ModelContext) async {
+    public func refreshRepositories(_ selections: [WorkflowHistorySelection], in context: ModelContext,
+                                    preferences: AppPreferencesStore? = nil) async {
         guard !Task.isCancelled else { return }
         guard let first = selections.first, selections.allSatisfy({
             $0.accountID == first.accountID && $0.keychainAccountKey == first.keychainAccountKey
@@ -68,7 +69,7 @@ public final class WorkflowHistoryViewModel {
             catch { self.error = .unavailable; return }
             repositoryFailures = failures
             let batchGeneration = generation
-            await load(in: context, refresh: true)
+            await load(in: context, refresh: true, preferences: preferences)
             guard isCurrent(batchGeneration, selection: source) else { return }
             if let error {
                 switch error {
@@ -83,7 +84,8 @@ public final class WorkflowHistoryViewModel {
         }
     }
 
-    public func load(in context: ModelContext, refresh: Bool = false, now: Date? = nil) async {
+    public func load(in context: ModelContext, refresh: Bool = false, now: Date? = nil,
+                     preferences: AppPreferencesStore? = nil) async {
         guard !Task.isCancelled, acceptResponse(), let selection, !isLoading, refresh || !hasLoadedPage || nextPage != nil else { return }
         if let deadline = retryNotBefore, deadline > (now ?? .now) { return }
         let currentGeneration = generation
@@ -100,7 +102,10 @@ public final class WorkflowHistoryViewModel {
                 guard entity.recordKindRaw == "workflow", entity.statusRaw == "completed", entity.jobDetailsComplete, let attempt = entity.runAttempt else { return nil }
                 return "\(entity.githubRunId)/\(attempt)"
             })
-            let response = try await loader.page(selection: selection, nextPage: refresh ? nil : nextPage, completedAttempts: completed)
+            let requestedDays = preferences?.historyRetention.validJobDays
+            let expired = rateBudget.expiredAttempts(for: selection, retentionDays: requestedDays)
+            let response = try await loader.page(selection: selection, nextPage: refresh ? nil : nextPage,
+                                                 completedAttempts: completed, expiredAttempts: expired)
             // Account-wide request budgets outlive the visible selection. Only
             // value metadata is touched here; model access stays behind the guard.
             if response.rateLimit?.remaining == 0 {
@@ -108,9 +113,32 @@ public final class WorkflowHistoryViewModel {
             }
             guard isCurrent(currentGeneration, selection: selection) else { return }
             rateBudget.observe(response.rateLimit, accountID: selection.accountID)
-            for details in response.runs {
-                try WorkflowHistoryStore.upsert(run: details.run, jobs: details.jobs ?? [], repository: selection.repository,
-                    accountID: selection.accountID, jobsComplete: details.jobs != nil, observedAt: response.observedAt, in: context)
+            if !response.runs.isEmpty {
+                // Keep an unrelated pending UI edit outside the history transaction.
+                let importContext = context.hasChanges ? ModelContext(context.container) : context
+                if importContext !== context { importContext.autosaveEnabled = false }
+                var expiredAttempts: Set<String> = []
+                do {
+                    try importContext.transaction {
+                        for details in response.runs {
+                            try WorkflowHistoryStore.stage(run: details.run, jobs: details.jobs ?? [], repository: selection.repository,
+                                accountID: accountID, jobsComplete: details.jobs != nil, observedAt: response.observedAt, in: importContext)
+                        }
+                        if let preferences {
+                            expiredAttempts = try HistoryRetentionStore.removeExpiredRefreshedJobs(accountID: accountID, repository: repository,
+                                runIDs: response.runs.map(\.run.id), preferences: preferences, now: now ?? .now, in: importContext)
+                        }
+                    }
+                } catch {
+                    importContext.rollback()
+                    throw error
+                }
+                let snapshots = response.runs.reduce(into: [String: Date]()) { snapshots, details in
+                    guard let attempt = details.run.runAttempt, let updated = details.run.updatedAt else { return }
+                    let key = "\(details.run.id)/\(attempt)"
+                    if expiredAttempts.contains(key) { snapshots[key] = updated }
+                }
+                rateBudget.rememberExpiredAttempts(snapshots, for: selection, retentionDays: preferences?.historyRetention.validJobDays)
             }
             nextPage = response.nextPage
             rateLimit = response.rateLimit

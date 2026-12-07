@@ -11,5 +11,7 @@ struct StorageSettingsTests {
         #expect(SettingsTab.allCases.count == 6)
         #expect(SettingsTab.matching("cache storage", locale: Locale(identifier: "en")).count == 1)
         #expect(SettingsTab.matching("speicher", locale: Locale(identifier: "de")).contains(.storage))
+        #expect(SettingsTab.matching("history retention", locale: Locale(identifier: "en")) == [.storage])
+        #expect(SettingsTab.matching("audit-einträge", locale: Locale(identifier: "de")) == [.storage])
     }
 }
