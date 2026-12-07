@@ -1,4 +1,5 @@
 import CoreModels
+import Darwin
 import Foundation
 @testable import RunnerEngine
 import Testing
@@ -90,6 +91,24 @@ struct LaunchAgentDiagnosticsTests {
 
         await command.set(status: 0, output: fixture.launchctlOutput(path: bootstrap.last, pid: nil))
         #expect(try await fixture.inspector(command).runtime(fixture.target) == .loaded)
+
+        // launchd reports the physical temp directory even after the staging folder is removed.
+        let stagedPlist = URL(filePath: try #require(bootstrap.last))
+        let stagingFolder = stagedPlist.deletingLastPathComponent()
+        let physicalTempPath = try #require(realpath(stagingFolder.deletingLastPathComponent().path, nil))
+        defer { free(physicalTempPath) }
+        let reportedPath = URL(filePath: String(cString: physicalTempPath))
+            .appending(path: stagingFolder.lastPathComponent)
+            .appending(path: stagedPlist.lastPathComponent).path
+        await command.set(status: 0, output: fixture.launchctlOutput(path: reportedPath, pid: nil))
+        #expect(try await fixture.inspector(command).runtime(fixture.target) == .loaded)
+
+        let unrelatedAlias = fixture.root.appending(path: "temp-alias")
+        try FileManager.default.createSymbolicLink(at: unrelatedAlias, withDestinationURL: stagingFolder.deletingLastPathComponent())
+        let unrelatedPath = unrelatedAlias.appending(path: stagingFolder.lastPathComponent)
+            .appending(path: stagedPlist.lastPathComponent).path
+        await command.set(status: 0, output: fixture.launchctlOutput(path: unrelatedPath, pid: nil))
+        #expect(try await fixture.inspector(command).runtime(fixture.target) == .unverified)
     }
 
     @Test("A historical OctoRunner LaunchAgent remains verifiable")

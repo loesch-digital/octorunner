@@ -34,7 +34,8 @@ public actor RunnerLaunchAgentInspector {
 
     private let managedRoot: URL
     private let launchAgentsDirectory: URL
-    private let stagingRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+    private let stagingRoot: URL
+    private let stagingRootPaths: Set<String>
     private let launchctl: Launchctl
     private let supervisor: RunnerSupervisorActor
     private let hasAnotherListener: @Sendable (URL) async throws -> Bool
@@ -52,6 +53,14 @@ public actor RunnerLaunchAgentInspector {
         let home = FileManager.default.homeDirectoryForCurrentUser
         self.managedRoot = managedRoot ?? home.appending(path: "Library/Application Support/io.octorunner.macos/runners")
         self.launchAgentsDirectory = launchAgentsDirectory ?? home.appending(path: "Library/LaunchAgents")
+        let stagingRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+        self.stagingRoot = stagingRoot
+        var stagingRootPaths = [stagingRoot.path]
+        if let physicalPath = realpath(stagingRoot.path, nil) {
+            defer { free(physicalPath) }
+            stagingRootPaths.append(String(cString: physicalPath))
+        }
+        self.stagingRootPaths = Set(stagingRootPaths)
         self.launchctl = launchctl
         self.supervisor = supervisor
         self.hasAnotherListener = hasAnotherListener
@@ -180,8 +189,9 @@ public actor RunnerLaunchAgentInspector {
         let folder = parent.lastPathComponent
         guard file.lastPathComponent == label + ".plist" else { return false }
         if parent.path == launchAgentsDirectory.path { return true }
-        // launchd continues to report the bootstrap source after processing it.
-        return parent.deletingLastPathComponent().path == stagingRoot.path
+        // launchd can report the physical temp root. Match the known spellings
+        // because the reported path may refer to a staging folder that is gone.
+        return stagingRootPaths.contains(parent.deletingLastPathComponent().path)
             && folder.hasPrefix(Self.stagingPrefix)
             && UUID(uuidString: String(folder.dropFirst(Self.stagingPrefix.count))) != nil
     }
