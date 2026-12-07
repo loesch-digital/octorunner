@@ -37,7 +37,9 @@ Select **Measure Runner Storage** to show the paths and logical file sizes for t
 
 ## Menu bar
 
-The menu bar icon summarizes runner availability while OctoRunner is open. Select it to see runner states or return to the dashboard. Closing the dashboard leaves the menu bar available. Quitting OctoRunner stops its monitoring and directly managed processes. Installed user LaunchAgents can continue through `launchd`.
+The menu bar icon summarizes runner availability while OctoRunner is open. Select it to see runner states or return to the dashboard. The yellow window button minimizes the window to the Dock. When you click the red button on the last dashboard window, choose **Close Window** to leave OctoRunner and its runners active or **Quit OctoRunner** to exit the app. **⌘Q** and the menu bar’s **Quit** action also exit the app after confirmation.
+
+Installed runner LaunchAgents continue through `launchd` unless you select **Also stop runner services when quitting** in the window dialog. OctoRunner lists known active jobs and asks for confirmation before interrupting them. Unloading a LaunchAgent keeps its installed definition, so you can load it again from the runner settings. Directly managed runners are stopped when the app quits. If enabled, local monitoring passes to the background helper.
 
 ## Jobs & Workflow Runs
 

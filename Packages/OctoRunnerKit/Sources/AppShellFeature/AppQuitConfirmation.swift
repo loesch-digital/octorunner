@@ -3,6 +3,54 @@ import RunnerEngine
 
 @MainActor
 public enum AppQuitConfirmation {
+    public static func makeCloseWindowAlert(locale: Locale = .current, keepsMonitoring: Bool) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = AppLocalization.string("Close OctoRunner window?", locale: locale)
+        alert.informativeText = AppLocalization.string(
+            "Closing the window keeps OctoRunner and its runners active.", locale: locale)
+        if keepsMonitoring {
+            alert.informativeText += "\n\n" + AppLocalization.string(
+                "If you quit, local runner monitoring continues in the background.", locale: locale)
+        }
+        alert.addButton(withTitle: AppLocalization.string("Close Window", locale: locale))
+        let quit = alert.addButton(withTitle: AppLocalization.string("Quit OctoRunner", locale: locale))
+        quit.keyEquivalent = ""
+        alert.addButton(withTitle: AppLocalization.string("Cancel", locale: locale)).keyEquivalent = "\u{1b}"
+        let stopServices = NSButton(checkboxWithTitle: AppLocalization.string(
+            "Also stop runner services when quitting", locale: locale), target: nil, action: nil)
+        stopServices.sizeToFit()
+        alert.accessoryView = stopServices
+        return alert
+    }
+
+    static func confirmStoppingJobs(_ descriptions: [String], locale: Locale) -> Bool {
+        guard !descriptions.isEmpty else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = AppLocalization.string("Interrupt running jobs?", locale: locale)
+        alert.informativeText = AppLocalization.string(
+            "Stopping these runners will interrupt their current jobs.", locale: locale)
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 100))
+        text.string = descriptions.joined(separator: "\n\n")
+        text.font = .systemFont(ofSize: NSFont.systemFontSize)
+        text.isEditable = false
+        text.isVerticallyResizable = true
+        text.autoresizingMask = [.width]
+        text.maxSize = NSSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
+        text.textContainer?.containerSize = NSSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
+        text.textContainer?.widthTracksTextView = true
+        let list = NSScrollView(frame: text.frame)
+        list.documentView = text
+        list.hasVerticalScroller = true
+        list.borderType = .bezelBorder
+        alert.accessoryView = list
+        alert.addButton(withTitle: AppLocalization.string("Cancel", locale: locale)).keyEquivalent = "\u{1b}"
+        let stop = alert.addButton(withTitle: AppLocalization.string("Stop Runners and Quit", locale: locale))
+        stop.hasDestructiveAction = true
+        stop.keyEquivalent = ""
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     public static func makeAlert(locale: Locale = .current, keepsMonitoring: Bool = false) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = AppLocalization.string("Confirm quitting OctoRunner", locale: locale)

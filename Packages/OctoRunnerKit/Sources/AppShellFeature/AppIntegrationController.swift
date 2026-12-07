@@ -57,23 +57,24 @@ public final class AppIntegrationController {
         hasVisibleDashboard || !showInMenuBar || !hideDockWhenClosed
     }
 
-    func desiredDockPolicy(hasVisibleDashboard: Bool) -> NSApplication.ActivationPolicy {
-        hasPresentedWindow = hasPresentedWindow || hasVisibleDashboard
+    func desiredDockPolicy(hasVisibleDashboard: Bool, hasMinimizedWindow: Bool = false) -> NSApplication.ActivationPolicy {
+        let hasOpenWindow = hasVisibleDashboard || hasMinimizedWindow
+        hasPresentedWindow = hasPresentedWindow || hasOpenWindow
         // Before SwiftUI presents its first window, "no visible window" means
         // startup, not a user closing the dashboard. Demoting here can prevent
         // Launch Services/XCTest from ever completing foreground activation.
         guard hasPresentedWindow else { return .regular }
         let show = Self.shouldShowDock(
-            hasVisibleDashboard: hasVisibleDashboard,
+            hasVisibleDashboard: hasOpenWindow,
             showInMenuBar: preferences.showInMenuBar,
             hideDockWhenClosed: preferences.hideDockIconWhenClosed
         )
         return show ? .regular : .accessory
     }
 
-    public func backgroundDockMenu(hasVisibleWindow: Bool, locale: Locale) -> NSMenu? {
-        let dockPolicy = desiredDockPolicy(hasVisibleDashboard: hasVisibleWindow)
-        guard hasPresentedWindow, !hasVisibleWindow, dockPolicy == .regular else { return nil }
+    public func backgroundDockMenu(hasVisibleWindow: Bool, hasMinimizedWindow: Bool = false, locale: Locale) -> NSMenu? {
+        let dockPolicy = desiredDockPolicy(hasVisibleDashboard: hasVisibleWindow, hasMinimizedWindow: hasMinimizedWindow)
+        guard hasPresentedWindow, !hasVisibleWindow, !hasMinimizedWindow, dockPolicy == .regular else { return nil }
 
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -85,8 +86,8 @@ public final class AppIntegrationController {
         return menu
     }
 
-    public func applyDockVisibility(hasVisibleDashboard: Bool) {
-        let policy = desiredDockPolicy(hasVisibleDashboard: hasVisibleDashboard)
+    public func applyDockVisibility(hasVisibleDashboard: Bool, hasMinimizedWindow: Bool = false) {
+        let policy = desiredDockPolicy(hasVisibleDashboard: hasVisibleDashboard, hasMinimizedWindow: hasMinimizedWindow)
         if NSApplication.shared.activationPolicy() != policy {
             NSApplication.shared.setActivationPolicy(policy)
         }

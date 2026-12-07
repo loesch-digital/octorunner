@@ -62,6 +62,34 @@ public final class AppServices {
         jobFailureMonitor = LocalJobFailureMonitor(preferences: preferences, notifications: notifications, rateBudget: historyRateBudget)
     }
 
+    public func stopRunnersForQuit(in context: ModelContext, locale: Locale) async throws {
+        let account = try context.fetch(FetchDescriptor<GitHubAccountEntity>(predicate: #Predicate { $0.isActive })).first
+        let runners = try context.fetch(FetchDescriptor<RunnerEntity>(sortBy: [SortDescriptor(\.name)]))
+        var reviewedServices: [(RunnerRemovalOperations, RunnerRemovalActivity)] = []
+        var runningJobs: [String] = []
+        for runner in runners where runner.executionMode == .launchAgent || runner.executionMode == .direct {
+            let operation = RunnerRemovalOperations(
+                runner: runner, account: account, context: context, supervisor: supervisor, launchAgents: launchAgents
+            )
+            guard let activity = try await operation.reviewServiceStop() else { continue }
+            reviewedServices.append((operation, activity))
+            if case .busy(let jobs, _) = activity {
+                if jobs.isEmpty {
+                    let name = runner.currentJobName ?? AppLocalization.string("Job name unavailable", locale: locale)
+                    runningJobs.append("\(operation.name) · \(name)")
+                } else {
+                    runningJobs += jobs.map { "\(operation.name) · \($0.repository) · \($0.workflow) · \($0.name)" }
+                }
+            }
+        }
+        guard AppQuitConfirmation.confirmStoppingJobs(runningJobs, locale: locale) else {
+            throw CocoaError(.userCancelled)
+        }
+        for (operation, activity) in reviewedServices {
+            try await operation.stopReviewedService(activity)
+        }
+    }
+
     public func startRecoveryMonitoring(container: ModelContainer) {
         guard recoveryMonitoring == nil else { return }
         observePolicy()

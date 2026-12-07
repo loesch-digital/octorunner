@@ -5,6 +5,19 @@ import Foundation
 import Testing
 
 struct LaunchAgentDiagnosticsTests {
+    @Test("Stopping an active LaunchAgent keeps the installed definition available for restart")
+    func stopKeepsDefinition() async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        await command.set(status: 0, output: fixture.launchctlOutput(pid: 123))
+        let inspector = fixture.inspector(command)
+        try await inspector.stopDefinition(fixture.target) {}
+        #expect(await command.commands.contains { $0.first == "bootout" })
+        #expect(FileManager.default.fileExists(atPath: fixture.plist.path))
+    }
+
     @Test("Uninstall removes only the verified LaunchAgent definition")
     func uninstallInactiveAgent() async throws {
         let fixture = try LaunchAgentDiagnosticFixture()
@@ -345,6 +358,10 @@ private actor LaunchctlFixture {
         if arguments.first == "bootstrap" {
             try beforeBootstrap?()
             loadedDefinition = try String(contentsOfFile: arguments[2], encoding: .utf8)
+            return (0, "")
+        }
+        if arguments.first == "bootout" {
+            response = (113, "")
             return (0, "")
         }
         return response

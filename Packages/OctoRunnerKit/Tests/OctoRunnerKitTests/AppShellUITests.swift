@@ -33,6 +33,43 @@ struct AppShellUITests {
         #expect(!AppQuitConfirmation.shouldTerminate(after: .abort))
     }
 
+    @Test("Closing the window defaults to keeping the app and services running")
+    @MainActor
+    func closeWindowConfirmation() throws {
+        let alert = AppQuitConfirmation.makeCloseWindowAlert(locale: Locale(identifier: "de"), keepsMonitoring: true)
+        let stopServices = try #require(alert.accessoryView as? NSButton)
+        #expect(stopServices.state == .off)
+        #expect(alert.buttons.first?.title == "Fenster schließen")
+        #expect(alert.buttons.last?.keyEquivalent == "\u{1b}")
+    }
+
+    @Test("The red traffic light forwards its AppKit action only when dismissal is approved")
+    @MainActor
+    func dashboardCloseButtonRespectsCancellation() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let button = try #require(window.standardWindowButton(.closeButton))
+        let original = CloseActionProbe()
+        button.target = original
+        button.action = #selector(CloseActionProbe.recordClose(_:))
+        let binding = DashboardCloseButton.ButtonBinding { _ in false }
+        window.contentView?.addSubview(binding)
+        button.performClick(nil)
+        #expect(original.closeRequests == 0)
+        binding.shouldClose = { $0 === window }
+        button.performClick(nil)
+        #expect(original.closeRequests == 1)
+        binding.removeFromSuperview()
+        #expect(button.target === original)
+    }
+
+    @MainActor
+    private final class CloseActionProbe: NSObject {
+        var closeRequests = 0
+        @objc func recordClose(_ sender: Any?) { closeRequests += 1 }
+    }
+
     // AppKit may retain SwiftUI render work beyond an NSHostingView's lifetime.
     // Keep its SwiftData stores alive until the test process exits (macOS 15).
     @MainActor private static var previewContainers: [ModelContainer] = []
