@@ -4,24 +4,66 @@ on:
   push:
     tags:
       - "v*"
+  workflow_call:
+    inputs:
+      patch_commit:
+        description: Full SHA of the Dependabot merge commit verified by CI
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
   group: release-publication
-  cancel-in-progress: false
+  queue: max
 
 jobs:
+  patch-version:
+    if: inputs.patch_commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout main and release tags
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select patch version
+        id: version
+        env:
+          PATCH_COMMIT: ${{ inputs.patch_commit }}
+        run: |
+          tag=$(python3 scripts/release_tools.py next-patch "$PATCH_COMMIT")
+          if [[ -z "$tag" ]]; then
+            echo "A newer stable release tag already includes this commit."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: patch-version
+    if: >-
+      !cancelled() && (
+        (github.event_name == 'push' && needs.patch-version.result == 'skipped') ||
+        (needs.patch-version.result == 'success' && needs.patch-version.outputs.tag != '')
+      )
     name: Build & Publish OctoRunner Release
     runs-on: xcode-27
     timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - name: Checkout Repository Tag
+      - name: Checkout Release Commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.patch_commit }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Report Selected Toolchain
         run: |
@@ -30,8 +72,10 @@ jobs:
 
       - name: Extract Release Version from Git Tag
         id: version
+        env:
+          TAG: ${{ needs.patch-version.outputs.tag || github.ref_name }}
         run: |
-          python3 scripts/release_tools.py metadata "${GITHUB_REF_NAME}"
+          python3 scripts/release_tools.py metadata "$TAG"
 
       - name: Run OctoRunnerKit Unit Tests (TDD Suite)
         run: python3 scripts/run-swift-tests.py -- swift test --package-path Packages/OctoRunnerKit --no-parallel
@@ -89,32 +133,45 @@ jobs:
           python3 scripts/release_tools.py stamp "v${VERSION}" "$APP_PATH"
           bash scripts/sign-and-notarize.sh "${APP_PATH}" "${ZIP_PATH}"
 
-          SHA256=$(shasum -a 256 "${ZIP_PATH}" | awk '{print $1}')
           echo "zip_path=${ZIP_PATH}" >> "$GITHUB_OUTPUT"
-          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
-          echo "Built ${ZIP_PATH} with SHA256: ${SHA256}"
         id: package
 
       - name: Publish New GitHub Release
+        id: publication
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          PATCH_COMMIT: ${{ inputs.patch_commit }}
         run: |
+          if [[ -n "$PATCH_COMMIT" ]]; then
+            if tagged_commit=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}"); then
+              if [[ "$tagged_commit" != "$PATCH_COMMIT" ]]; then
+                echo "::error::Release tag $TAG already points to another commit."
+                exit 1
+              fi
+            else
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$PATCH_COMMIT"
+            fi
+          fi
           NOTES_PATH="docs/releases/${TAG}.md"
-          if [[ -f "$NOTES_PATH" ]]; then
+          if [[ -n "$PATCH_COMMIT" ]] && [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == false ]]; then
+            # Homebrew must use the checksum of the published archive on a retry.
+            gh release download "$TAG" --pattern "$(basename "$ZIP_PATH")" --output "$ZIP_PATH" --clobber
+          elif [[ -f "$NOTES_PATH" ]]; then
             python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH" --notes-file "$NOTES_PATH"
           else
             python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH"
           fi
+          SHA256=$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
       - name: Update Homebrew Tap (loesch-digital/tap)
         if: steps.version.outputs.update_homebrew == 'true'
         env:
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           VERSION: ${{ steps.version.outputs.version }}
-          SHA256: ${{ steps.package.outputs.sha256 }}
+          SHA256: ${{ steps.publication.outputs.sha256 }}
         run: |
           mkdir -p ~/.ssh
           echo "${HOMEBREW_TAP_DEPLOY_KEY}" > ~/.ssh/homebrew_tap_key

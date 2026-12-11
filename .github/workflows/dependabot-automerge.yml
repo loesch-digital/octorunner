@@ -84,17 +84,17 @@ jobs:
   verify-main:
     needs: automerge
     if: needs.automerge.outputs.merge_sha != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    uses: ./.github/workflows/ci.yml
     permissions:
-      actions: write
-    steps:
-      # Merges with GITHUB_TOKEN do not trigger the usual push workflow.
-      - name: Dispatch main CI
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          MERGE_SHA: ${{ needs.automerge.outputs.merge_sha }}
-        run: |
-          gh workflow run ci.yml --repo "$REPO" --ref main --raw-field "commit=$MERGE_SHA"
+      contents: read
+    with:
+      commit: ${{ needs.automerge.outputs.merge_sha }}
+
+  release-patch:
+    needs: [automerge, verify-main]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      patch_commit: ${{ needs.automerge.outputs.merge_sha }}
+    secrets: inherit

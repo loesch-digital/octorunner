@@ -1,4 +1,5 @@
 """Execute workflow shell blocks with local boundary stubs; no GitHub writes."""
+import hashlib
 import json
 import os
 import re
@@ -98,32 +99,26 @@ class WorkflowCommandTests(unittest.TestCase):
             unmerged = git("rev-parse", "HEAD")
             output = root / "outputs"
 
-            for ref, checked_out, requested, valid in [
-                ("refs/heads/main", commit, commit, True),
-                ("refs/heads/another", commit, commit, False),
-                ("refs/heads/main", unmerged, commit, False),
-                ("refs/heads/main", unmerged, unmerged, False),
+            for event, ref, checked_out, requested, valid in [
+                ("workflow_dispatch", "refs/heads/main", commit, commit, True),
+                ("workflow_run", "refs/heads/main", commit, commit, True),
+                ("workflow_run", "refs/heads/another", commit, commit, False),
+                ("workflow_run", "refs/heads/main", unmerged, commit, False),
+                ("workflow_run", "refs/heads/main", unmerged, unmerged, False),
             ]:
-                with self.subTest(ref=ref, checked_out=checked_out, requested=requested):
+                with self.subTest(event=event, ref=ref, checked_out=checked_out, requested=requested):
                     git("checkout", "--quiet", "--detach", checked_out)
                     output.write_text("")
                     result = subprocess.run(
                         ["bash", "-euo", "pipefail", "-c", workflow_run("ci.yml", "Detect website-only changes")],
-                        cwd=root, env={**os.environ, "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": ref,
+                        cwd=root, env={**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_REF": ref,
                                        "CHECKED_COMMIT": requested, "BASE_SHA": "", "GITHUB_SHA": checked_out,
                                        "GITHUB_OUTPUT": str(output)}, capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode == 0, valid, result.stderr)
                     self.assertEqual(output.read_text(), "website_only=false\n" if valid else "")
 
-    def test_dependabot_dispatches_ci_for_the_merge_commit(self):
-        commit = "b" * 40
-        result = self.run_step("dependabot-automerge.yml", "Dispatch main CI", "gh",
-                               'printf "%s\\n" "$*"\n', {"REPO": "loesch-digital/octorunner", "MERGE_SHA": commit})
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, f"workflow run ci.yml --repo loesch-digital/octorunner --ref main --raw-field commit={commit}\n")
-
-    def run_step(self, workflow, step, command, stub, extra_env=None):
+    def run_step(self, workflow, step, command, stub, extra_env=None, cwd=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             executable = root / command
@@ -135,6 +130,7 @@ class WorkflowCommandTests(unittest.TestCase):
                 (root / name).chmod(0o755)
             return subprocess.run(
                 ["bash", "-euo", "pipefail", "-c", workflow_run(workflow, step)],
+                cwd=cwd,
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}", **(extra_env or {})},
                 capture_output=True, text=True,
             )
@@ -159,7 +155,7 @@ class WorkflowCommandTests(unittest.TestCase):
             output = Path(directory) / "outputs"
             result = subprocess.run(
                 ["bash", "-euo", "pipefail", "-c", workflow_run("release.yml", "Extract Release Version from Git Tag")],
-                cwd=ROOT, env={**os.environ, "GITHUB_REF_NAME": "v0.5.0-beta.1", "GITHUB_OUTPUT": str(output)},
+                cwd=ROOT, env={**os.environ, "TAG": "v0.5.0-beta.1", "GITHUB_OUTPUT": str(output)},
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             values = dict(line.split("=", 1) for line in output.read_text().splitlines())
@@ -239,10 +235,36 @@ case "$2" in
   upload) echo archive-overwritten; exit 0 ;;
   create) echo release-already-exists >&2; exit 1 ;;
 esac
-''', {"TAG": "v0.4.3", "VERSION": "0.4.3", "ZIP_PATH": str(archive)})
+''', {"TAG": "v0.4.3", "PATCH_COMMIT": "", "ZIP_PATH": str(archive)})
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("release-already-exists", result.stderr)
             self.assertNotIn("archive-overwritten", result.stdout)
+
+    def test_patch_retry_uses_the_published_archive_for_homebrew(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=Workflow Test", "-c", "user.email=workflow@example.test",
+                 "commit", "--quiet", "--allow-empty", "-m", "Dependabot merge"],
+                cwd=root, check=True,
+            )
+            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            subprocess.run(["git", "tag", "v0.13.4"], cwd=root, check=True)
+            archive = root / "release.zip"
+            archive.write_bytes(b"rebuilt archive")
+            output = root / "outputs"
+            result = self.run_step("release.yml", "Publish New GitHub Release", "gh", '''
+case "$1 $2 $3" in
+  'release view v0.13.4') echo false ;;
+  'release download v0.13.4') printf 'published archive' > "$ZIP_PATH" ;;
+  *) exit 20 ;;
+esac
+''', {"TAG": "v0.13.4", "PATCH_COMMIT": commit, "ZIP_PATH": str(archive),
+      "GITHUB_OUTPUT": str(output)}, cwd=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            checksum = hashlib.sha256(b"published archive").hexdigest()
+            self.assertEqual(output.read_text(), f"sha256={checksum}\n")
 
 
 if __name__ == "__main__":

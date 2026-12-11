@@ -13,14 +13,48 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'release_tools.py'
 
 
 class ReleaseChannelTests(unittest.TestCase):
-    def run_tool(self, *arguments, env=None):
+    def run_tool(self, *arguments, env=None, cwd=None):
         child_env = dict(os.environ if env is None else env)
         if env is None:
             child_env.pop('GITHUB_OUTPUT', None)
         child_env.pop('GH_TOKEN', None)
         child_env.pop('GITHUB_TOKEN', None)
         return subprocess.run([sys.executable, str(SCRIPT), *arguments],
-                              capture_output=True, text=True, env=child_env)
+                              capture_output=True, text=True, env=child_env, cwd=cwd)
+
+    def test_patch_release_uses_the_stable_main_history_and_reuses_its_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=directory, text=True).strip()
+
+            def commit(message):
+                git('commit', '--quiet', '--allow-empty', '-m', message)
+                return git('rev-parse', 'HEAD')
+
+            git('init', '--quiet')
+            git('config', 'user.name', 'Release Test')
+            git('config', 'user.email', 'release@example.test')
+            stable = commit('Stable')
+            git('tag', 'v0.13.3')
+            merged = commit('Merge Dependabot patch')
+            git('tag', 'v1.0.0-beta.1')
+            git('update-ref', 'refs/remotes/origin/main', merged)
+            unmerged = commit('Unmerged work')
+
+            result = self.run_tool('next-patch', merged, cwd=directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'v0.13.4')
+            git('tag', '-a', 'v0.13.4', merged, '-m', 'Patch release')
+
+            for sha, expected in [(merged, 'v0.13.4'), (stable, '')]:
+                with self.subTest(sha=sha):
+                    result = self.run_tool('next-patch', sha, cwd=directory)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
+
+            result = self.run_tool('next-patch', unmerged, cwd=directory)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('on main', result.stderr)
 
     def test_metadata_distinguishes_numeric_bundle_and_full_beta_version(self):
         with tempfile.TemporaryDirectory() as directory:
