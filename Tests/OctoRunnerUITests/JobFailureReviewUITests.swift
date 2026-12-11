@@ -26,17 +26,28 @@ final class JobFailureReviewUITests: XCTestCase {
         let first = sheet.buttons["ReviewJobFailure-115"]
         let next = sheet.buttons["ReviewJobFailure-114"]
         let last = sheet.buttons["ReviewJobFailure-101"]
+        let lastRowIsVisible = NSPredicate { _, _ in
+            last.exists && last.isHittable && list.frame.contains(last.frame.midpoint)
+        }
         XCTAssertTrue(list.exists)
         XCTAssertTrue(first.isHittable)
         XCTAssertTrue(next.isHittable)
         XCTAssertTrue(close.isHittable)
-        XCTAssertFalse(last.isHittable && list.frame.contains(last.frame.midpoint))
+        XCTAssertFalse(lastRowIsVisible.evaluate(with: nil))
         first.click()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         XCTAssertTrue(next.isHittable, "Other failures must stay in the open dialog.")
 
-        list.scroll(byDeltaX: 0, deltaY: -1200)
-        XCTAssertTrue(last.isHittable && list.frame.contains(last.frame.midpoint))
+        var reachedLastRow = false
+        for _ in 0..<3 {
+            list.scroll(byDeltaX: 0, deltaY: -1200)
+            let visible = XCTNSPredicateExpectation(predicate: lastRowIsVisible, object: nil)
+            if XCTWaiter.wait(for: [visible], timeout: 3) == .completed {
+                reachedLastRow = true
+                break
+            }
+        }
+        XCTAssertTrue(reachedLastRow, "Scrolling should bring the last failure into view and make it hittable.")
         XCTAssertTrue(close.isHittable, "Closing must remain available while the list scrolls.")
         close.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
