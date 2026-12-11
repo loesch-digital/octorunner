@@ -19,6 +19,38 @@ def release_metadata(tag):
             'prerelease': str(preview).lower(), 'update_homebrew': str(not preview).lower()}
 
 
+def next_patch_tag(commit):
+    def is_ancestor(older, newer):
+        result = subprocess.run(['git', 'merge-base', '--is-ancestor', older, newer])
+        if result.returncode not in (0, 1):
+            result.check_returncode()
+        return result.returncode == 0
+
+    if not re.fullmatch(r'[0-9a-f]{40}', commit) or not is_ancestor(commit, 'origin/main'):
+        raise ValueError('Expected the full SHA of a commit on main')
+
+    tags = subprocess.check_output(['git', 'tag', '--sort=-version:refname'], text=True)
+    for tag in tags.splitlines():
+        match = TAG_PATTERN.fullmatch(tag)
+        if match is not None and match.group(4) is None:
+            break
+    else:
+        raise ValueError('No stable release tag found')
+
+    tagged_commit = subprocess.check_output(
+        ['git', 'rev-parse', '--verify', f'refs/tags/{tag}^{{commit}}'], text=True
+    ).strip()
+    if tagged_commit == commit:
+        return tag
+    if is_ancestor(commit, tagged_commit):
+        return ''
+    if not is_ancestor(tagged_commit, commit):
+        raise ValueError(f'Latest stable tag {tag} is outside the release commit history')
+
+    major, minor, patch = match.group(1, 2, 3)
+    return f'v{major}.{minor}.{int(patch) + 1}'
+
+
 def render_cask(values, sha256):
     if values['update_homebrew'] != 'true':
         raise ValueError('Only stable releases are distributed through Homebrew')
@@ -52,6 +84,8 @@ end
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
+    patch = commands.add_parser('next-patch')
+    patch.add_argument('commit')
     metadata = commands.add_parser('metadata')
     metadata.add_argument('tag')
     stamp = commands.add_parser('stamp')
@@ -66,6 +100,9 @@ def main():
     cask.add_argument('sha256')
     args = parser.parse_args()
     try:
+        if args.command == 'next-patch':
+            print(next_patch_tag(args.commit))
+            return
         values = release_metadata(args.tag)
         if args.command == 'metadata':
             content = ''.join(f'{key}={value}\n' for key, value in values.items())

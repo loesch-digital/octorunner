@@ -14,12 +14,18 @@ on:
         description: Full SHA of a commit already on main
         required: true
         type: string
+  workflow_call:
+    inputs:
+      commit:
+        description: Full SHA of a commit already on main
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('ci-dispatch-{0}', inputs.commit) || format('ci-{0}', github.ref) }}
+  group: ${{ inputs.commit && format('ci-commit-{0}', inputs.commit) || format('ci-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
@@ -44,11 +50,11 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHECKED_COMMIT: ${{ inputs.commit }}
         run: |
-          if [[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]; then
+          if [[ -n "${CHECKED_COMMIT:-}" || "${GITHUB_EVENT_NAME:-}" == workflow_dispatch || "${GITHUB_EVENT_NAME:-}" == workflow_run ]]; then
             if [[ "$GITHUB_REF" != refs/heads/main || ! "$CHECKED_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
               [[ "$(git rev-parse HEAD)" != "$CHECKED_COMMIT" ]] ||
               ! git merge-base --is-ancestor "$CHECKED_COMMIT" origin/main; then
-              echo "Dispatch must check out the requested commit on main." >&2
+              echo "CI must check out the requested commit on main." >&2
               exit 1
             fi
             echo "website_only=false" >> "$GITHUB_OUTPUT"
