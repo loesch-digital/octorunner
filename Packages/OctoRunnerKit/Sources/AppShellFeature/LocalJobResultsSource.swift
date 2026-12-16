@@ -13,7 +13,7 @@ public struct LocalJobResultsSource<Content: View>: View {
     public init(@ViewBuilder content: @escaping (LocalJobResults) -> Content) { self.content = content }
 
     public var body: some View {
-        content(LocalJobResults(entries: jobs.map(WorkflowHistoryEntry.init), runners: runners,
+        content(LocalJobResults(jobs: jobs, runners: runners,
             accountID: accounts.count == 1 ? accounts.first?.githubUserId : nil,
             reviewed: preferences.reviewedJobFailures))
     }

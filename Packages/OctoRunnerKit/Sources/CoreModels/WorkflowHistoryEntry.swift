@@ -97,5 +97,9 @@ public struct WorkflowHistoryEntry: Sendable, Identifiable {
         }
     }
 
-    package var runKey: String { "\(accountID.map(String.init) ?? "legacy")|\(repository.lowercased())|\(githubRunID)" }
+    package var runKey: String { Self.runKey(accountID: accountID, repository: repository, runID: githubRunID) }
+
+    package static func runKey(accountID: Int64?, repository: String, runID: Int64) -> String {
+        "\(accountID.map(String.init) ?? "legacy")|\(repository.lowercased())|\(runID)"
+    }
 }
