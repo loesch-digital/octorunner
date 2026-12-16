@@ -154,9 +154,7 @@ final class RunnerRemovalOperations {
         let runner = try currentRunner()
         try context.transaction {
             context.delete(runner)
-            context.insert(AuditLogEntity(category: .runnerLifecycle, severity: .warning,
-                title: "Runner Removed from Pool", summary: "Removed runner \(name) (\(id.uuidString)) from local pool",
-                actorAccountLogin: try activeAccount()?.login, targetRunnerName: name))
+            context.insert(RunnerRemovalAudit.removedEntry(name: name, id: id, actorLogin: try activeAccount()?.login))
         }
         if let root, let registration { LocalRunnerImportStore.rememberRemoval(root: root, configuration: registration) }
         if hasDirectReservation {

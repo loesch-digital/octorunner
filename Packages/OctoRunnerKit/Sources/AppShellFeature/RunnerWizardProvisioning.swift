@@ -10,13 +10,24 @@ enum RunnerWizardProvisioning {
         return try context.fetch(descriptor).first
     }
 
+    /// Returns the pool called `name`, creating it when none exists, so repeated setups join one group.
+    static func pool(named name: String, in context: ModelContext) throws -> RunnerPoolEntity {
+        let descriptor = FetchDescriptor<RunnerPoolEntity>(predicate: #Predicate { $0.name == name })
+        if let existing = try context.fetch(descriptor).first { return existing }
+        let pool = RunnerPoolEntity(name: name)
+        context.insert(pool)
+        return pool
+    }
+
     static func persistProvisionedRunners(_ summaries: [ProvisionedRunnerSummary], in context: ModelContext,
-        accountLogin login: String, launchAgent: Bool, configuration: RunnerLaunchConfiguration, pool: RunnerPoolEntity? = nil
+        accountLogin login: String, launchAgent: Bool, configuration: RunnerLaunchConfiguration, pool: RunnerPoolEntity? = nil,
+        automaticPoolName: String? = nil
     ) throws -> (directRunners: [ManagedRunnerConfiguration], startFailures: [String], serviceInstallFailures: [String]) {
         var directRunners: [ManagedRunnerConfiguration] = []
         var startFailures: [String] = []
         var serviceInstallFailures: [String] = []
         try context.transaction {
+            let pool = try pool ?? (summaries.isEmpty ? nil : automaticPoolName.map { try Self.pool(named: $0, in: context) })
             for summary in summaries {
                 let id = UUID()
                 let mode: RunnerExecutionMode = summary.launchdLabel == nil ? .direct : .launchAgent

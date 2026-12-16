@@ -398,8 +398,10 @@ public final class AddRunnerWizardViewModel {
                 }
                 let pool = try poolID.flatMap { try RunnerWizardProvisioning.pool(withID: $0, in: modelContext) }
                 poolWasRemoved = poolID != nil && pool == nil
+                // Several instances of one target form a local pool, unless the user chose one.
+                let automaticPoolName = poolID == nil && names.count > 1 ? (target.repo ?? target.owner) : nil
                 let persisted = try RunnerWizardProvisioning.persistProvisionedRunners(provisionedList, in: modelContext, accountLogin: login,
-                    launchAgent: launchAgent, configuration: configuration, pool: pool)
+                    launchAgent: launchAgent, configuration: configuration, pool: pool, automaticPoolName: automaticPoolName)
                 directRunners.append(contentsOf: persisted.directRunners)
                 startFailures.append(contentsOf: persisted.startFailures)
                 serviceInstallFailures.append(contentsOf: persisted.serviceInstallFailures)
