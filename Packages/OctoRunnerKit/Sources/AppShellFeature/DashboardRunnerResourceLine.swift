@@ -61,12 +61,12 @@ struct DashboardRunnerResourceLine<Status: View>: View {
             if let cpu = usage?.cpuPercent {
                 let value = (cpu / 100).formatted(.percent.precision(.fractionLength(0)).locale(locale))
                 Text("CPU \(value)")
-                    .help(AppLocalization.string("100% means one fully used logical CPU core.", locale: locale))
+                    .help(Text("100% means one fully used logical CPU core.", bundle: .module))
             }
             if let bytes = usage?.residentBytes {
                 let value = Int64(clamping: bytes).formatted(.byteCount(style: .memory).locale(locale))
                 Text("RAM \(value)")
-                    .help(AppLocalization.string("Resident memory of detected runner processes.", locale: locale))
+                    .help(Text("Resident memory of detected runner processes.", bundle: .module))
             }
         }
         .monospacedDigit()
@@ -79,13 +79,13 @@ struct DashboardRunnerResourceLine<Status: View>: View {
             if request != nil {
                 ProgressView()
                     .controlSize(.small)
-                    .accessibilityLabel(AppLocalization.string("Measuring Runner Storage", locale: locale))
+                    .accessibilityLabel(Text("Measuring Runner Storage", bundle: .module))
             } else if folderSize != nil {
                 measureButton(iconOnly: true)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     if measurementFailed {
-                        Text(AppLocalization.string("Could not measure the work folder.", locale: locale))
+                        Text("Could not measure the work folder.", bundle: .module)
                     }
                     measureButton(iconOnly: false)
                 }
@@ -93,9 +93,9 @@ struct DashboardRunnerResourceLine<Status: View>: View {
         }
     }
 
-    private func storagePath(_ title: String.LocalizationValue, path: String, size: Int64?) -> some View {
+    private func storagePath(_ title: LocalizedStringKey, path: String, size: Int64?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(AppLocalization.string(title, locale: locale))
+            Text(title, bundle: .module)
             Text(verbatim: path)
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
@@ -110,23 +110,22 @@ struct DashboardRunnerResourceLine<Status: View>: View {
     }
 
     private func measureButton(iconOnly: Bool) -> some View {
-        let title = AppLocalization.string("Measure Runner Storage", locale: locale)
-        return Button {
+        Button {
             measurementFailed = false
             request = UUID()
         } label: {
             if iconOnly {
                 Image(systemName: "arrow.clockwise")
             } else {
-                Label(title, systemImage: "folder")
+                Label { Text("Measure Runner Storage", bundle: .module) } icon: { Image(systemName: "folder") }
             }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
         .fixedSize()
-        .help(title)
-        .accessibilityLabel(AppLocalization.string("Measure Runner Storage for \(runnerName)", locale: locale))
-        .accessibilityHint(AppLocalization.string("Shows paths and file sizes for this runner’s work folder and installation.", locale: locale))
+        .help(Text("Measure Runner Storage", bundle: .module))
+        .accessibilityLabel(Text("Measure Runner Storage for \(runnerName)", bundle: .module))
+        .accessibilityHint(Text("Shows paths and file sizes for this runner’s work folder and installation.", bundle: .module))
     }
 
     private func measure(_ token: UUID?, path: String, installation: String?) async {

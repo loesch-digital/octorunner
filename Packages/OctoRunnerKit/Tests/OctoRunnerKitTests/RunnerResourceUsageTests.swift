@@ -29,6 +29,24 @@ struct RunnerResourceUsageTests {
         #expect(RunnerResourceUsage.byRunner([]).isEmpty)
     }
 
+    @Test("Samples that render identically do not count as a visible change")
+    func visibleChanges() {
+        let id = UUID()
+        let mib: UInt64 = 1_048_576
+        func usage(_ cpu: Double?, _ bytes: UInt64?) -> [UUID: RunnerResourceUsage] {
+            [id: RunnerResourceUsage(cpuPercent: cpu, residentBytes: bytes)]
+        }
+        let base = usage(12.3, 200 * mib + 10)
+        #expect(!RunnerResourceUsage.displayedValuesDiffer(base, usage(12.4, 200 * mib + 900)))
+        #expect(RunnerResourceUsage.displayedValuesDiffer(usage(12.4, 200 * mib), usage(12.6, 200 * mib)))
+        #expect(RunnerResourceUsage.displayedValuesDiffer(base, usage(12.3, 201 * mib + 10)))
+        #expect(RunnerResourceUsage.displayedValuesDiffer(base, usage(nil, 200 * mib + 10)))
+        #expect(RunnerResourceUsage.displayedValuesDiffer(base, [:]))
+        #expect(RunnerResourceUsage.displayedValuesDiffer([:], base))
+        #expect(!RunnerResourceUsage.displayedValuesDiffer([:], [:]))
+        #expect(RunnerResourceUsage.displayedValuesDiffer(base, [UUID(): RunnerResourceUsage(cpuPercent: 12.3, residentBytes: 200 * mib + 10)]))
+    }
+
     private func process(_ target: RunnerProcessTarget, pid: Int32, cpu: Double?, bytes: UInt64?) -> InspectedRunnerProcess {
         let metadata = RunnerProcessMetadata(
             identity: ProcessIdentity(pid: pid, startSeconds: 100, startMicroseconds: 0),
