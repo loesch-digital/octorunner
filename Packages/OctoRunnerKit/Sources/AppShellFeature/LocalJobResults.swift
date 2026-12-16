@@ -43,10 +43,52 @@ public struct LocalJobResults: Sendable {
             return
         }
         let entries = entries.filter { $0.accountID == accountID }
+        self.init(accountEntries: entries, attempts: WorkflowHistoryFilter.latestAttempts(in: entries),
+                  runners: runners, reviewed: reviewed, now: now)
+    }
+
+    /// Builds the same results as `init(entries:...)` without converting every stored row. A cheap pass reads a few
+    /// properties per row to find each run's latest attempt and newest workflow record; only rows that can still
+    /// influence a result are converted. Rows of other runners or old attempts are needed solely for those attempt numbers.
+    @MainActor
+    public init(jobs: [JobRunEntity], runners: [RunnerEntity], accountID: Int64?,
+                reviewed: Set<String>, now: Date = .now) {
+        guard let accountID, accountID > 0 else {
+            self.init()
+            return
+        }
+        let localRunnerIDs = Set(runners.compactMap { $0.githubRunnerId }.filter { $0 > 0 })
+        var attempts: [String: Int] = [:]
+        var newestWorkflow: [String: (attempt: Int, index: Int)] = [:]
+        var candidates: [Int] = []
+        for (index, job) in jobs.enumerated() where job.accountGitHubUserID == accountID {
+            let key = WorkflowHistoryEntry.runKey(accountID: accountID, repository: job.repositoryFullName, runID: job.githubRunId)
+            let attempt = job.runAttempt
+            if let attempt { attempts[key] = max(attempts[key] ?? 0, attempt) }
+            switch job.recordKindRaw {
+            case "workflow":
+                if let old = newestWorkflow[key], old.attempt > (attempt ?? 0) { continue }
+                newestWorkflow[key] = (attempt ?? 0, index)
+            case "job":
+                guard job.statusRaw == "in_progress" || job.statusRaw == "completed" else { continue }
+                let runnerID = job.githubRunnerIDSnapshot ?? job.runner?.githubRunnerId
+                if let runnerID, localRunnerIDs.contains(runnerID) { candidates.append(index) }
+            default:
+                break
+            }
+        }
+        candidates += newestWorkflow.values.map(\.index).filter { jobs[$0].statusRaw == "in_progress" }
+        candidates.sort()
+        self.init(accountEntries: candidates.map { WorkflowHistoryEntry(jobs[$0]) }, attempts: attempts,
+                  runners: runners, reviewed: reviewed, now: now)
+    }
+
+    @MainActor
+    private init(accountEntries entries: [WorkflowHistoryEntry], attempts: [String: Int], runners: [RunnerEntity],
+                 reviewed: Set<String>, now: Date) {
         let running = WorkflowHistoryFilter(status: .running).apply(to: entries)
         let workflowsByAttempt = Dictionary(uniqueKeysWithValues: running.map { (Self.attemptKey($0), $0) })
         var assignedJobs: [UUID: [WorkflowHistoryEntry]] = [:]
-        let attempts = WorkflowHistoryFilter.latestAttempts(in: entries)
         var runnersByID: [Int64: [RunnerEntity]] = [:]
         for runner in runners {
             if let id = runner.githubRunnerId, id > 0 {
