@@ -24,8 +24,13 @@ public struct WorkflowHistoryEntry: Sendable, Identifiable {
     public let event: String?
     public let htmlURL: URL?
     public let observedAt: Date?
-    public let pullRequests: [WorkflowPullRequestReference]?
-    public let steps: [WorkflowJobStep]?
+    private let lazySteps: LazyDecodedValue<[WorkflowJobStep]>?
+    private let lazyPullRequests: LazyDecodedValue<[WorkflowPullRequestReference]>?
+
+    public var steps: [WorkflowJobStep]? { lazySteps?.value }
+    public var pullRequests: [WorkflowPullRequestReference]? { lazyPullRequests?.value }
+    /// How many stored blobs this entry has decoded so far; each is decoded at most once, on first use.
+    package var detailDecodeCount: Int { (lazySteps?.decodeCount ?? 0) + (lazyPullRequests?.decodeCount ?? 0) }
 
     @MainActor
     public init(_ entity: JobRunEntity) {
@@ -51,10 +56,16 @@ public struct WorkflowHistoryEntry: Sendable, Identifiable {
         event = entity.event
         htmlURL = entity.htmlURLString.flatMap(URL.init(string:))
         observedAt = entity.observedAt
-        steps = entity.jobStepsData.flatMap { try? JSONDecoder().decode([WorkflowJobStep].self, from: $0) }
-        pullRequests = entity.pullRequestReferencesData
-            .flatMap { try? JSONDecoder().decode([WorkflowPullRequestReference].self, from: $0) }
-            .map { references in references.compactMap { $0.validated(repository: entity.repositoryFullName) } }
+        lazySteps = entity.jobStepsData.map { data in
+            LazyDecodedValue { try? JSONDecoder().decode([WorkflowJobStep].self, from: data) }
+        }
+        let repositoryFullName = entity.repositoryFullName
+        lazyPullRequests = entity.pullRequestReferencesData.map { data in
+            LazyDecodedValue {
+                (try? JSONDecoder().decode([WorkflowPullRequestReference].self, from: data))
+                    .map { references in references.compactMap { $0.validated(repository: repositoryFullName) } }
+            }
+        }
     }
 
     public func elapsedDuration(at now: Date, maxAge: TimeInterval = 90) -> Double? {
