@@ -27,7 +27,7 @@ struct DashboardRunnerPool<Row: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             JobFailureNotice(results: jobResults)
             HStack {
-                Text(AppLocalization.string("Registered Runner Pool", locale: locale))
+                Text("Registered Runner Pool", bundle: .module)
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 if supportsGrouping {
@@ -45,7 +45,7 @@ struct DashboardRunnerPool<Row: View>: View {
                     }
                     .fixedSize()
                 }
-                Text(AppLocalization.string("Instances: \(runners.count)", locale: locale))
+                Text("Instances: \(runners.count)", bundle: .module)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
@@ -90,7 +90,7 @@ struct DashboardRunnerPool<Row: View>: View {
             } else {
                 Text("No Pool", bundle: .module)
             }
-            Text(AppLocalization.string("Instances: \(group.runners.count)", locale: locale))
+            Text("Instances: \(group.runners.count)", bundle: .module)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer()
@@ -127,13 +127,15 @@ struct DashboardRunnerPool<Row: View>: View {
 
     private func sampleResources(for targets: [RunnerProcessTarget]) async {
         guard !Task.isCancelled else { return }
-        resourceUsage = [:]
+        if !resourceUsage.isEmpty { resourceUsage = [:] }
         guard !targets.isEmpty else { return }
         let monitor = RunnerProcessMonitor()
         while !Task.isCancelled {
             let processes = try? await monitor.snapshot(targets: targets)
             guard !Task.isCancelled else { return }
-            resourceUsage = RunnerResourceUsage.byRunner(processes ?? [])
+            let latest = RunnerResourceUsage.byRunner(processes ?? [])
+            // Skip writes that would render identically so the whole pool is not re-evaluated every sample.
+            if RunnerResourceUsage.displayedValuesDiffer(resourceUsage, latest) { resourceUsage = latest }
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
         }
     }
@@ -159,7 +161,7 @@ struct DashboardRunnerPool<Row: View>: View {
             ContentUnavailableView {
                 Label(AppLocalization.string("No Runners Registered Yet", locale: locale), systemImage: "server.rack")
             } description: {
-                Text(AppLocalization.string("Click 'Sync Runners' to auto-import local runners or 'New Runner' to register a new instance.", locale: locale))
+                Text("Click 'Sync Runners' to auto-import local runners or 'New Runner' to register a new instance.", bundle: .module)
             } actions: {
                 HStack(spacing: 10) {
                     Button(AppLocalization.string("Sync Local & GitHub Runners", locale: locale), systemImage: "arrow.triangle.2.circlepath", action: syncRunners)
