@@ -101,6 +101,75 @@ struct RunnerWizardProvisioningTests {
         #expect(runners.count == 2 && runners.allSatisfy { $0.pool == nil })
     }
 
+    @Test("Several instances for one repository are grouped into a pool named after the repository")
+    func createsPoolForMultipleInstances() async throws {
+        let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
+        vm.manualTargetInput = "example/build"
+        vm.instanceCount = 3
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+
+        _ = await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7", modelContext: context)
+        let pools = try context.fetch(FetchDescriptor<RunnerPoolEntity>())
+        #expect(pools.map(\.name) == ["build"])
+        let runners = try context.fetch(FetchDescriptor<RunnerEntity>())
+        #expect(!runners.isEmpty && runners.allSatisfy { $0.pool?.id == pools.first?.id })
+    }
+
+    @Test("Each repository of a Multi-Repo setup gets its own pool")
+    func createsPoolPerRepository() async throws {
+        let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
+        vm.selectedScope = .personalMultiRepo
+        vm.selectedRepositoryFullNames = ["example/mobile", "example/desktop"]
+        vm.instanceCount = 2
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+
+        _ = await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7", modelContext: context)
+        let pools = try context.fetch(FetchDescriptor<RunnerPoolEntity>())
+        #expect(Set(pools.map(\.name)) == ["mobile", "desktop"])
+        for pool in pools {
+            #expect(pool.runners.count == 1)
+            #expect(pool.runners.allSatisfy { $0.scopeUrlString.hasSuffix("/\(pool.name)") })
+        }
+    }
+
+    @Test("Adding instances to a repository again reuses its existing pool")
+    func reusesExistingPool() async throws {
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+        for _ in 0..<2 {
+            let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
+            vm.manualTargetInput = "example/build"
+            vm.instanceCount = 2
+            _ = await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7", modelContext: context)
+        }
+        #expect(try context.fetchCount(FetchDescriptor<RunnerPoolEntity>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<RunnerEntity>()) == 2)
+    }
+
+    @Test("A single instance, or a pool chosen by the user, does not create another pool")
+    func noAutomaticPoolWhenNotNeeded() async throws {
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+        let single = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
+        single.manualTargetInput = "example/build"
+        single.instanceCount = 1
+        _ = await single.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7", modelContext: context)
+        #expect(try context.fetchCount(FetchDescriptor<RunnerPoolEntity>()) == 0)
+
+        let chosen = RunnerPoolEntity(name: "Builds")
+        context.insert(chosen)
+        try context.save()
+        let explicit = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
+        explicit.manualTargetInput = "example/other"
+        explicit.instanceCount = 3
+        _ = await explicit.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7",
+            modelContext: context, poolID: chosen.id)
+        #expect(try context.fetchCount(FetchDescriptor<RunnerPoolEntity>()) == 1)
+        #expect(chosen.runners.count == 1)
+    }
+
     @Test("A partial registration within one repository keeps the successful runner and reports the missing instance")
     func partialInstances() async throws {
         let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: WizardProvisioner())
