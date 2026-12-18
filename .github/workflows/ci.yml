@@ -162,6 +162,11 @@ jobs:
           path: DerivedData/SettingsUITests.xcresult
           retention-days: 7
 
+      - name: Clean workspace build artifacts
+        if: always()
+        run: |
+          rm -rf -- DerivedData Packages/OctoRunnerKit/.build
+
   required-check:
     name: Swift 6 Strict Concurrency & macOS App Build
     needs: [scope, build-and-test]

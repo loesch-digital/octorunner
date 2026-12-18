@@ -192,3 +192,8 @@ jobs:
             git push origin main
           fi
           rm -rf ~/.ssh/homebrew_tap_key /tmp/homebrew-tap
+
+      - name: Clean workspace build artifacts
+        if: always()
+        run: |
+          rm -rf -- DerivedData Packages/OctoRunnerKit/.build

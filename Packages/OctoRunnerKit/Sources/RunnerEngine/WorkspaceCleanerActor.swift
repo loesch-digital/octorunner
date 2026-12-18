@@ -7,6 +7,7 @@ public actor WorkspaceCleanerActor {
     private let workspaceBase: URL
     public nonisolated let baseRunnersDirectory: URL
     private var isCleaning = false
+    private typealias FileMetadata = (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)
 
     public nonisolated static var managedBaseDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -22,9 +23,9 @@ public actor WorkspaceCleanerActor {
     public func inspect(runners: [ManagedStorageRunner], workspaceAgeDays: Int, logRetentionDays: Int, now: Date = .now) throws -> StorageUsageSnapshot {
         var totals: [String: Int64] = [:]
         var candidates: [StorageCleanupCandidate] = []
-        var budget = 100_000
         for runner in runners {
             try Task.checkCancellation()
+            var budget = 100_000
             let root = try validatedRoot(runner)
             let directories = [("_work", workspaceDirectory(for: root)), ("_diag", root.appending(path: "_diag"))]
             for (folder, parent) in directories {
@@ -38,7 +39,10 @@ public actor WorkspaceCleanerActor {
                         return (name, info.modified)
                     }.max(by: { $0.1 < $1.1 })?.0 : nil
                 for name in children {
-                    guard let info = try measure(name, in: directory, budget: &budget, depth: 0) else { continue }
+                    var caches: [(path: [String], info: FileMetadata)] = []
+                    let cachePath = folder == "_work" && !name.hasPrefix("_") && isWorkspace(name) ? [name] : nil
+                    guard let info = try measure(name, in: directory, budget: &budget, depth: 0,
+                        cachePath: cachePath, caches: &caches) else { continue }
                     let category = folder == "_diag" ? "logs" : name == "_actions" ? "actions" : name == "_temp" ? "temporary" : "workspaces"
                     let sum = (totals[category] ?? 0).addingReportingOverflow(info.bytes)
                     guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
@@ -47,10 +51,18 @@ public actor WorkspaceCleanerActor {
                     let allowed = folder == "_diag"
                         ? !info.directory && isDiagnosticLog(name) && name != newestLog
                         : info.directory && isWorkspace(name)
-                    guard allowed, info.modified < cutoff(days: age, now: now) else { continue }
-                    candidates.append(StorageCleanupCandidate(runnerID: runner.id, relativePath: "\(folder)/\(name)",
-                        absolutePath: parent.appending(path: name).path(percentEncoded: false), category: category,
-                        logicalBytes: info.bytes, modifiedAt: info.modified, inode: info.inode, device: info.device))
+                    let expiration = cutoff(days: age, now: now)
+                    // A stale workspace covers its caches. Otherwise, each old cache can expire independently.
+                    let eligible = allowed && info.modified < expiration ? [(path: [name], info: info)]
+                        : caches.filter { $0.info.modified < expiration }
+                    for item in eligible {
+                        let path = item.path.reduce(parent) { $0.appending(path: $1) }
+                        candidates.append(StorageCleanupCandidate(runnerID: runner.id,
+                            relativePath: ([folder] + item.path).joined(separator: "/"),
+                            absolutePath: path.path(percentEncoded: false), category: category,
+                            logicalBytes: item.info.bytes, modifiedAt: item.info.modified,
+                            inode: item.info.inode, device: item.info.device))
+                    }
                 }
             }
         }
@@ -91,10 +103,11 @@ public actor WorkspaceCleanerActor {
             guard let unchanged = finalSnapshot.candidates.first(where: { $0.id == current.id }),
                   unchanged.modifiedAt == current.modifiedAt, unchanged.logicalBytes == current.logicalBytes else { skipped += 1; continue }
             let root = try validatedRoot(runner)
-            let parent = current.relativePath.hasPrefix("_work/")
-                ? workspaceDirectory(for: root) : root.appending(path: "_diag")
-            let name = String(current.relativePath.dropFirst("_work/".count))
-            let directory = RunnerDirectoryFiles.openDirectory(parent)
+            let components = current.relativePath.split(separator: "/").map(String.init)
+            guard let name = components.last else { skipped += 1; continue }
+            let parent = components.first == "_work" ? workspaceDirectory(for: root) : root.appending(path: "_diag")
+            let container = components.dropFirst().dropLast().reduce(parent) { $0.appending(path: $1) }
+            let directory = RunnerDirectoryFiles.openDirectory(container)
             guard directory >= 0 else { skipped += 1; continue }
             defer { close(directory) }
             try Task.checkCancellation()
@@ -149,7 +162,7 @@ public actor WorkspaceCleanerActor {
         now.addingTimeInterval(-Double(min(max(days, 1), 365)) * 86_400)
     }
 
-    private func metadata(_ url: URL) -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
+    private func metadata(_ url: URL) -> FileMetadata? {
         var value = stat()
         // POSIX lstat("link/") follows the directory link. Strip URL directory
         // hints before checking each component so links remain observable.
@@ -159,7 +172,7 @@ public actor WorkspaceCleanerActor {
         return metadata(value)
     }
 
-    private func metadata(_ value: stat?) -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
+    private func metadata(_ value: stat?) -> FileMetadata? {
         guard let value else { return nil }
         let kind = value.st_mode & S_IFMT
         guard kind == S_IFDIR || kind == S_IFREG else { return nil }
@@ -168,7 +181,8 @@ public actor WorkspaceCleanerActor {
             value.st_ino, value.st_dev)
     }
 
-    private func measure(_ name: String, in directory: Int32, budget: inout Int, depth: Int) throws -> (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)? {
+    private func measure(_ name: String, in directory: Int32, budget: inout Int, depth: Int,
+                         cachePath: [String]?, caches: inout [(path: [String], info: FileMetadata)]) throws -> FileMetadata? {
         try Task.checkCancellation()
         budget -= 1
         guard budget >= 0, depth <= 64 else { throw CocoaError(.fileReadTooLarge) }
@@ -180,13 +194,20 @@ public actor WorkspaceCleanerActor {
             defer { close(childDirectory) }
             guard RunnerDirectoryFiles.sameFile(RunnerDirectoryFiles.info(of: childDirectory), as: attributes) else { return nil }
             for child in try RunnerDirectoryFiles.names(in: childDirectory) {
-                if let nested = try measure(child, in: childDirectory, budget: &budget, depth: depth + 1) {
+                let childPath = depth < 2 ? cachePath.map { $0 + [child] } : nil
+                if let nested = try measure(child, in: childDirectory, budget: &budget, depth: depth + 1,
+                    cachePath: childPath, caches: &caches) {
                     let sum = info.bytes.addingReportingOverflow(nested.bytes)
                     guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
                     info.bytes = sum.partialValue
                     info.modified = max(info.modified, nested.modified)
                 }
             }
+        }
+        if let cachePath, info.directory,
+           (cachePath.count == 2 && cachePath[1] == "SPMCache") ||
+           (cachePath.count == 3 && cachePath[1] == "DerivedData") {
+            caches.append((cachePath, info))
         }
         return info
     }

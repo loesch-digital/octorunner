@@ -97,7 +97,7 @@ public final class AppPreferencesStore {
         hideDockIconWhenClosed = defaults.object(forKey: "preferences.hideDockIconWhenClosed") as? Bool ?? true
         storedMaxConcurrentRunners = Self.clamp(defaults.object(forKey: "preferences.maxConcurrentRunners") as? Int ?? 4, to: 1...64)
         inheritHostPath = defaults.object(forKey: "preferences.inheritHostPath") as? Bool ?? true
-        storedPruneWorkspacesOlderThanDays = Self.clamp(defaults.object(forKey: "preferences.pruneWorkspacesOlderThanDays") as? Int ?? 7, to: 1...365)
+        storedPruneWorkspacesOlderThanDays = Self.clamp(defaults.object(forKey: "preferences.pruneWorkspacesOlderThanDays") as? Int ?? 14, to: 1...365)
         storedRuntimePolicy = Self.load(RunnerRuntimePolicy.self, from: defaults, key: "preferences.runtimePolicy")?.validated() ?? RunnerRuntimePolicy()
         storedStoragePolicy = Self.load(StoragePolicy.self, from: defaults, key: "preferences.storagePolicy")?.validated() ?? StoragePolicy()
         historyRetention = Self.load(HistoryRetentionPolicy.self, from: defaults, key: "preferences.historyRetention") ?? HistoryRetentionPolicy()

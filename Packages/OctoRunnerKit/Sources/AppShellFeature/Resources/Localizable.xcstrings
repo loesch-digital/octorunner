@@ -8437,18 +8437,18 @@
         }
       }
     },
-    "Keep workspaces with files modified more recently than this limit.": {
+    "Keep workspaces, DerivedData slots and SPM caches with files modified more recently than this limit.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep workspaces with files modified more recently than this limit."
+            "value": "Keep workspaces, DerivedData slots and SPM caches with files modified more recently than this limit."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Workspaces behalten, deren Dateien innerhalb dieser Frist geändert wurden."
+            "value": "Workspaces, DerivedData-Slots und SPM-Caches behalten, deren Dateien innerhalb dieser Frist geändert wurden."
           }
         }
       }

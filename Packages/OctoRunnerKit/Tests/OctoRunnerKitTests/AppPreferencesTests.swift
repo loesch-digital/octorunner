@@ -44,6 +44,7 @@ struct AppPreferencesTests {
         let preferences = AppPreferencesStore(defaults: defaults)
         #expect(!preferences.launchAtLogin)
         #expect(!preferences.diskAutoPruningEnabled)
+        #expect(preferences.pruneWorkspacesOlderThanDays == 14)
         #expect(preferences.showInMenuBar)
     }
 
@@ -58,7 +59,7 @@ struct AppPreferencesTests {
         let preferences = AppPreferencesStore(defaults: defaults)
         #expect(preferences.language == .system)
         #expect(preferences.maxConcurrentRunners == 1)
-        #expect(preferences.pruneWorkspacesOlderThanDays == 7)
+        #expect(preferences.pruneWorkspacesOlderThanDays == 14)
         preferences.maxConcurrentRunners = 100_000
         preferences.pruneWorkspacesOlderThanDays = -1
         #expect(preferences.maxConcurrentRunners == 64)
