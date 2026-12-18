@@ -23,6 +23,40 @@ struct WorkspaceCleanerTests {
         #expect(FileManager.default.fileExists(atPath: fixture.root.appending(path: ".credentials").path()))
     }
 
+    @Test("Old build slots and package caches in a recently used workspace expire independently")
+    func nestedBuildCaches() async throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        let repo = fixture.root.appending(path: "_work/repo")
+        let old = now.addingTimeInterval(-15 * 86_400)
+        let recent = now.addingTimeInterval(-13 * 86_400)
+        for (path, date) in [("DerivedData/old-slot", old), ("DerivedData/recent-slot", recent), ("SPMCache", old), ("checkout/DerivedData/keep", old)] {
+            let directory = repo.appending(path: path)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let file = directory.appending(path: "build")
+            try Data([1]).write(to: file)
+            for url in [file, directory] {
+                try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path())
+            }
+        }
+        try FileManager.default.setAttributes([.modificationDate: recent], ofItemAtPath: repo.path())
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base)
+        let snapshot = try await cleaner.inspect(runners: [fixture.runner], workspaceAgeDays: 14, logRetentionDays: 14, now: now)
+        let caches = snapshot.candidates.filter { $0.relativePath.hasPrefix("_work/") }
+        #expect(Set(caches.map(\.relativePath)) == ["_work/repo/DerivedData/old-slot", "_work/repo/SPMCache"])
+        let busy = try await cleaner.clean(caches, runners: [fixture.runner], checker: StorageStoppedChecker(stopped: false), workspaceAgeDays: 14, logRetentionDays: 14, now: now)
+        #expect(busy.removedCount == 0)
+        let report = try await cleaner.clean(caches, runners: [fixture.runner], checker: StorageStoppedChecker(stopped: true), workspaceAgeDays: 14, logRetentionDays: 14, now: now)
+        #expect(report.removedCount == 2)
+        #expect(report.removedLogicalBytes == 2)
+        for path in ["DerivedData/old-slot", "SPMCache"] {
+            #expect(!FileManager.default.fileExists(atPath: repo.appending(path: path).path()))
+        }
+        for path in ["DerivedData/recent-slot/build", "checkout/DerivedData/keep/build", "data"] {
+            #expect(FileManager.default.fileExists(atPath: repo.appending(path: path).path()))
+        }
+    }
+
     @Test("A workspace outside the installation is measured and pruned while the runner is stopped")
     func separateWorkspace() async throws {
         let fixture = try StorageFixture(now: now)

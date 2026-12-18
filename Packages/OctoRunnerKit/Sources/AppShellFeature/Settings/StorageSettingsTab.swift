@@ -73,7 +73,7 @@ public struct StorageSettingsTab: View {
                     LabeledContent { Text(preferences.pruneWorkspacesOlderThanDays, format: .number) } label: { Text("Workspace age (days)", bundle: .module) }
                 }
                 .accessibilityLabel(Text("Workspace age (days)", bundle: .module))
-                .accessibilityHint(Text("Keep workspaces with files modified more recently than this limit.", bundle: .module))
+                .accessibilityHint(Text("Keep workspaces, DerivedData slots and SPM caches with files modified more recently than this limit.", bundle: .module))
                 Picker(selection: $preferences.storagePolicy.logRetentionDays) {
                     ForEach([7, 14, 30, 90], id: \.self) { Text($0, format: .number).tag($0) }
                 } label: { Text("Log retention (days)", bundle: .module) }

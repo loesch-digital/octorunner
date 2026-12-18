@@ -38,6 +38,22 @@ class WorkflowCommandTests(unittest.TestCase):
                 self.assertIn('scripts/release_tools.py cask "v${VERSION}" "${SHA256}"', publisher)
                 self.assertNotIn('cask "octorunner" do', publisher)
 
+    def test_build_workflows_clean_only_build_artifacts_even_after_failure(self):
+        for workflow in ("ci.yml", "release.yml"):
+            with self.subTest(workflow=workflow), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = (ROOT / ".github/workflows" / workflow).read_text()
+                step = "Clean workspace build artifacts"
+                self.assertIn(f"- name: {step}\n        if: always()", source)
+                self.assertGreater(source.index(f"- name: {step}"), source.rindex("uses: actions/upload-artifact"))
+                paths = [root / path for path in ["DerivedData", "Packages/OctoRunnerKit/.build", "dist", "source"]]
+                for path in paths:
+                    path.mkdir(parents=True)
+                    (path / "file").touch()
+                subprocess.run(["bash", "-euo", "pipefail", "-c", workflow_run(workflow, step)], cwd=root, check=True)
+                self.assertTrue(all(not path.exists() for path in paths[:2]))
+                self.assertTrue(all((path / "file").exists() for path in paths[2:]))
+
     def test_build_workflows_use_the_same_current_toolchain(self):
         for workflow in ("ci.yml", "release.yml"):
             with self.subTest(workflow=workflow):
