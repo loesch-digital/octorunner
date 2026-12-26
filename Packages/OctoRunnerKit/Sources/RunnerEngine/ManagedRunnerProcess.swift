@@ -10,12 +10,12 @@ public actor ManagedRunnerProcess: RunnerProcessControlling {
     private var consoles: [UUID: RunnerProcessConsole] = [:]
 
     public init(managedRoot: URL? = nil) {
-        self.init(managedRoot: managedRoot, stopTimeout: .seconds(5))
+        // The listener gives itself 30 seconds to end its session with GitHub.
+        self.init(managedRoot: managedRoot, stopTimeout: .seconds(35))
     }
 
     init(managedRoot: URL?, stopTimeout: Duration) {
-        self.managedRoot = managedRoot ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "io.octorunner.macos/runners")
+        self.managedRoot = managedRoot ?? AppIdentity.managedRunnersDirectory
         self.stopTimeout = stopTimeout
     }
 
@@ -50,7 +50,7 @@ public actor ManagedRunnerProcess: RunnerProcessControlling {
     public func stop(_ handle: RunnerProcessHandle, force: Bool) async throws -> RunnerProcessExit {
         guard let process = processes[handle.generation], process.handle == handle else { throw RunnerSupervisionError.notManaged }
         process.signal(force: force)
-        let exit = try await process.waitForExit(timeout: stopTimeout)
+        let exit = try await process.waitForExit(timeout: force ? min(stopTimeout, .seconds(5)) : stopTimeout)
         processes[handle.generation] = nil
         return exit
     }

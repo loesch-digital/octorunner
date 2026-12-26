@@ -31,6 +31,8 @@ Use `RUNNER_TEMP` for files needed only during a job, and quote each path you pa
 
 ### Runner resources
 
+Jobs of directly managed runners use the folder permissions that you give to OctoRunner, for example for Documents. Runners with a LaunchAgent do not.
+
 In **Runners**, CPU and RAM update every five seconds while the dashboard is active. CPU can exceed 100% because 100% represents one fully used logical core. RAM totals the resident memory reported for detected runner processes. Shared memory can be counted by more than one process. CPU appears once a second sample is available.
 
 Select **Measure Runner Storage** to show the paths and logical file sizes for the runner’s work folder and its installation. When the work folder sits inside the installation, its files count only toward the work folder. The scan skips symbolic links and runs only when requested. macOS may ask for access if the folder is protected. Select the refresh button next to the result to measure it again.
@@ -39,7 +41,7 @@ Select **Measure Runner Storage** to show the paths and logical file sizes for t
 
 The menu bar icon summarizes runner availability while OctoRunner is open. Select it to see runner states or return to the dashboard. The yellow window button minimizes the window to the Dock. When you click the red button on the last dashboard window, choose **Close Window** to leave OctoRunner and its runners active or **Quit OctoRunner** to exit the app. **⌘Q** and the menu bar’s **Quit** action also exit the app after confirmation.
 
-Installed runner LaunchAgents continue through `launchd` unless you select **Also stop runner services when quitting** in the window dialog. OctoRunner lists known active jobs and asks for confirmation before interrupting them. Unloading a LaunchAgent keeps its installed definition, so you can load it again from the runner settings. Directly managed runners are stopped when the app quits. If enabled, local monitoring passes to the background helper.
+Installed runner LaunchAgents continue through `launchd` unless you select **Also stop runner services when quitting** in the window dialog. OctoRunner lists known active jobs and asks for confirmation before interrupting them. Unloading a LaunchAgent keeps its installed definition, so you can load it again from the runner settings. Directly managed runners are stopped when the app quits or installs an update, and start again with the next launch if they were running. If a quit is aborted, OctoRunner starts the runners again that it had already stopped. Only one copy of OctoRunner can run at a time. If enabled, local monitoring passes to the background helper.
 
 ## Jobs & Workflow Runs
 

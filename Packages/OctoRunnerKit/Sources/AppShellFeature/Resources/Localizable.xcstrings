@@ -1,6 +1,230 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "The local runner records could not be saved. Check the free disk space and try again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die lokalen Runner-Einträge konnten nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The local runner records could not be saved. Check the free disk space and try again."
+            }
+          }
+        }
+      },
+      "Try Again": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Erneut versuchen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Try Again"
+            }
+          }
+        }
+      },
+      "Automatic cleanup checks once an hour while OctoRunner is open. It can clean only stopped runners, not runners with a loaded LaunchAgent.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die automatische Bereinigung prüft stündlich, solange OctoRunner geöffnet ist. Sie kann nur gestoppte Runner bereinigen, keine Runner mit geladenem LaunchAgent."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Automatic cleanup checks once an hour while OctoRunner is open. It can clean only stopped runners, not runners with a loaded LaunchAgent."
+            }
+          }
+        }
+      },
+      "Some runner folders could not be measured completely. Cleanup leaves them unchanged.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Einige Runner-Ordner konnten nicht vollständig gemessen werden. Die Bereinigung lässt sie unverändert."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Some runner folders could not be measured completely. Cleanup leaves them unchanged."
+            }
+          }
+        }
+      },
+      "Keep runner active": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Runner aktiv lassen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Keep runner active"
+            }
+          }
+        }
+      },
+      "Cancels the planned stop.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Bricht das geplante Stoppen ab."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Cancels the planned stop."
+            }
+          }
+        }
+      },
+      "Stop left-over runner": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Übrig gebliebenen Runner stoppen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stop left-over runner"
+            }
+          }
+        }
+      },
+      "Ends the idle runner process of an earlier OctoRunner session.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Beendet den untätigen Runner-Prozess einer früheren OctoRunner-Sitzung."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ends the idle runner process of an earlier OctoRunner session."
+            }
+          }
+        }
+      },
+      "An earlier OctoRunner session started this runner, and it is still active. Stop it, then start it again to control it here.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Eine frühere OctoRunner-Sitzung hat diesen Runner gestartet, und er ist noch aktiv. Stoppe ihn und starte ihn neu, um ihn hier zu steuern."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "An earlier OctoRunner session started this runner, and it is still active. Stop it, then start it again to control it here."
+            }
+          }
+        }
+      },
+      "An earlier OctoRunner session started this runner. It is processing a job and can be stopped after that.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Eine frühere OctoRunner-Sitzung hat diesen Runner gestartet. Er führt gerade einen Job aus und lässt sich danach stoppen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "An earlier OctoRunner session started this runner. It is processing a job and can be stopped after that."
+            }
+          }
+        }
+      },
+      "The runner ended unexpectedly.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Runner wurde unerwartet beendet."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The runner ended unexpectedly."
+            }
+          }
+        }
+      },
+      "Another process already runs this runner.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ein anderer Prozess führt diesen Runner bereits aus."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Another process already runs this runner."
+            }
+          }
+        }
+      },
+      "This runner is still active from an earlier OctoRunner session. Stop it in the runner settings, then try again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dieser Runner ist noch aus einer früheren OctoRunner-Sitzung aktiv. Stoppe ihn in den Runner-Einstellungen und versuche es dann erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "This runner is still active from an earlier OctoRunner session. Stop it in the runner settings, then try again."
+            }
+          }
+        }
+      },
+      "These runners were stopped and could not be started again: %@": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Diese Runner wurden gestoppt und konnten nicht wieder gestartet werden: %@"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "These runners were stopped and could not be started again: %@"
+            }
+          }
+        }
+      },
       "If you quit, local runner monitoring continues in the background.": {
         "localizations": {
           "de": {
@@ -8337,22 +8561,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bereinigungsrichtlinie"
-          }
-        }
-      }
-    },
-    "Automatic cleanup checks every ten minutes while OctoRunner is open.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatic cleanup checks every ten minutes while OctoRunner is open."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die automatische Bereinigung prüft alle zehn Minuten, solange OctoRunner geöffnet ist."
           }
         }
       }

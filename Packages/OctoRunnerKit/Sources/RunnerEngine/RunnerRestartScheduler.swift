@@ -29,22 +29,20 @@ struct RunnerRestartHistory {
         return true
     }
 
-    mutating func record(settings: RunnerRuntimePolicy, status: Int32?, uptime: Duration, intentional: Bool) -> RunnerRestartDecision {
-        let stable = uptime >= Self.stableUptime
-        if stable || intentional {
+    mutating func record(settings: RunnerRuntimePolicy, uptime: Duration, intentional: Bool) -> RunnerRestartDecision {
+        if uptime >= Self.stableUptime || intentional {
             consecutiveFailures = 0
             notifiedCrash = false
         }
 
-        guard !intentional, settings.restartPolicy != .manual,
-              settings.restartPolicy == .always || status != 0 else {
+        guard !intentional, settings.restartPolicy != .manual else {
             consecutiveFailures = 0
             return .stop
         }
 
-        // An immediate successful exit also counts under Always so a listener
-        // that returns without staying alive cannot restart forever.
-        if !stable || status != 0 { consecutiveFailures += 1 }
+        // The status is no criterion: run.sh returns 0 after most listener failures.
+        // Counting every exit also keeps a listener that returns at once from restarting forever.
+        consecutiveFailures += 1
         if consecutiveFailures >= settings.quarantineThreshold { return .quarantine }
         return .retry(after: .seconds(settings.restartDelaySeconds))
     }

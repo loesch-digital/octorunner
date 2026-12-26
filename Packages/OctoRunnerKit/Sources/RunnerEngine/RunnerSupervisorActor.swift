@@ -17,6 +17,10 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         var recoveryStartedAt: ContinuousClock.Instant?
         var automaticPendingStart = false
         var startOrder: UInt64 = 0
+        /// The process that was asked to end. It can exit after the stop call gave up waiting.
+        var terminationRequested: UUID?
+        /// Set when a restart or an aborted quit still waits for that exit.
+        var startAfterExit = false
 
         func hasFreshIdleObservation(at now: ContinuousClock.Instant) -> Bool {
             guard activity == .idle, let activityObservedAt, activityObservedAt <= now else { return false }
@@ -28,6 +32,8 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     private let activitySample: (@Sendable (URL) async throws -> (listenerPID: Int32?, workerPID: Int32?))?
     private let recoverySleep: @Sendable (Duration) async throws -> Void
     private let lowPowerMode: @Sendable () -> Bool
+    private let drainPoll: @Sendable () async throws -> Void
+    private let stopLeftoverListener: @Sendable (ManagedRunnerConfiguration, Int32) async throws -> Void
     private var recoveryPolicy: RunnerRuntimePolicy?
     private var admission: RunnerAdmissionController
     private var nextStartOrder: UInt64 = 0
@@ -42,6 +48,8 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     private var stopChecks: [UUID: RunnerProcessHandle] = [:]
     private var reservedPaths: Set<String> = []
     private var isQuitting = false
+    private var stoppedForQuit: Set<UUID> = []
+    private let wantedChanged: @Sendable (UUID, Bool) -> Void
 
     public init(
         processes: any RunnerProcessControlling = ManagedRunnerProcess(),
@@ -50,14 +58,22 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         recoveryPolicy: RunnerRuntimePolicy? = nil,
         lowPowerMode: @escaping @Sendable () -> Bool = { false },
         recoverySleep: @escaping @Sendable (Duration) async throws -> Void = { try await ContinuousClock().sleep(for: $0) },
-        maximumConcurrentRunners: Int = 64
+        drainPoll: @escaping @Sendable () async throws -> Void = { try await ContinuousClock().sleep(for: .seconds(2)) },
+        stopLeftoverListener: @escaping @Sendable (ManagedRunnerConfiguration, Int32) async throws -> Void = {
+            try await LeftoverRunnerProcess.stop($0, listenerPID: $1)
+        },
+        maximumConcurrentRunners: Int = 64,
+        wantedChanged: @escaping @Sendable (UUID, Bool) -> Void = { _, _ in }
     ) {
+        self.wantedChanged = wantedChanged
         self.processes = processes
         self.startCheck = startCheck
         self.activitySample = activitySample
         self.recoveryPolicy = recoveryPolicy?.validated()
         self.recoverySleep = recoverySleep
         self.lowPowerMode = lowPowerMode
+        self.drainPoll = drainPoll
+        self.stopLeftoverListener = stopLeftoverListener
         admission = RunnerAdmissionController(limit: maximumConcurrentRunners)
     }
     deinit {
@@ -101,6 +117,37 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
 
     public func runtimePhases() -> [UUID: RunnerRuntimePhase] {
         runners.mapValues(\.phase)
+    }
+
+    /// The activity of a listener or job in this folder that this app session does not own. It survives when
+    /// OctoRunner ends unexpectedly. Returns nil when nothing runs there.
+    public func leftoverActivity(of configuration: ManagedRunnerConfiguration) async throws -> RunnerActivity? {
+        guard configuration.mode == .direct, let activitySample, !isOwned(configuration.runnerID) else { return nil }
+        let sample = try await activitySample(configuration.rootDirectory)
+        guard !isOwned(configuration.runnerID) else { return nil }
+        if sample.workerPID != nil { return .busy }
+        return sample.listenerPID == nil ? nil : .idle
+    }
+
+    /// Ends an idle listener of an earlier app session. Jobs are never interrupted here.
+    public func stopLeftover(of configuration: ManagedRunnerConfiguration) async throws {
+        let path = configuration.rootDirectory.standardizedFileURL.path
+        guard configuration.mode == .direct, let activitySample, !isOwned(configuration.runnerID) else {
+            throw RunnerSupervisionError.notManaged
+        }
+        guard !isQuitting, reservedPaths.insert(path).inserted else { throw RunnerSupervisionError.operationInProgress }
+        defer {
+            reservedPaths.remove(path)
+            scheduleCapacityReview()
+        }
+        let sample = try await activitySample(configuration.rootDirectory)
+        guard sample.workerPID == nil else { throw RunnerSupervisionError.runnerBusy }
+        guard let listener = sample.listenerPID else { return }
+        try await stopLeftoverListener(configuration, listener)
+    }
+
+    private func isOwned(_ runnerID: UUID) -> Bool {
+        runners[runnerID]?.handle != nil || runners[runnerID]?.phase == .starting
     }
 
     public func consoleLogs(for runnerID: UUID) async -> AsyncStream<RunnerLogSnapshot> {
@@ -154,11 +201,13 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         let ticket = RunnerAdmissionTicket(runnerID: runnerID, generation: generation)
         runners[runnerID]?.generation = generation
         if deferForPower(runnerID: runnerID, automatic: automatic) {
+            wantedChanged(runnerID, true)
             return
         }
         guard admission.request(ticket) == .admitted else {
             runners[runnerID]?.automaticPendingStart = automatic
             runners[runnerID]?.phase = .waitingForCapacity
+            wantedChanged(runnerID, true)
             return
         }
         markStarting(runnerID)
@@ -168,6 +217,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     private func markStarting(_ runnerID: UUID) {
         runners[runnerID]?.phase = .starting
         runners[runnerID]?.cancelStart = false
+        runners[runnerID]?.startAfterExit = false
     }
 
     private func launch(_ configuration: ManagedRunnerConfiguration, ticket: RunnerAdmissionTicket,
@@ -178,7 +228,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
             try await startCheck(configuration)
             try Task.checkCancellation()
             if runners[runnerID]?.cancelStart == true { throw CancellationError() }
-            if automatic, !allowsRecovery(status: runners[runnerID]?.lastExitStatus) { throw CancellationError() }
+            if automatic, !allowsRecovery { throw CancellationError() }
             if deferForPower(runnerID: runnerID, automatic: automatic) {
                 releaseCapacity(ticket)
                 finishStart(generation, result: .success(()))
@@ -201,6 +251,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
                 try await stop(runnerID: runnerID, force: true)
                 throw CancellationError()
             }
+            wantedChanged(runnerID, true)
             finishStart(generation, result: .success(()))
         } catch {
             if runners[runnerID]?.generation == generation, runners[runnerID]?.phase == .starting {
@@ -211,6 +262,12 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
                     finishStart(generation, result: .failure(cancellation))
                     throw cancellation
                 }
+                if case RunnerSupervisionError.alreadyRunning = error {
+                    // Another owner runs this folder. That is no failure of the runner, and retrying cannot help.
+                    runners[runnerID]?.phase = .stopped
+                    finishStart(generation, result: .failure(error))
+                    throw error
+                }
                 runners[runnerID]?.phase = .faulted
                 runners[runnerID]?.lastExitStatus = nil
                 considerRecovery(runnerID: runnerID, generation: generation, status: nil, uptime: .zero, intentional: false)
@@ -220,25 +277,48 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         }
     }
 
-    public func stop(runnerID: UUID) async throws { try await stop(runnerID: runnerID, force: false) }
-    public func forceStop(runnerID: UUID, expectedGeneration: UUID? = nil) async throws {
+    /// `untilNextLaunch` marks a stop that belongs to quitting the app: the runner starts again with it.
+    public func stop(runnerID: UUID, untilNextLaunch: Bool = false) async throws {
+        try await stop(runnerID: runnerID, force: false)
+        if !untilNextLaunch { wantedChanged(runnerID, false) }
+    }
+    public func forceStop(runnerID: UUID, expectedGeneration: UUID? = nil, untilNextLaunch: Bool = false) async throws {
         if let expectedGeneration, runners[runnerID]?.handle?.generation != expectedGeneration {
             throw RunnerSupervisionError.operationInProgress
         }
         try await stop(runnerID: runnerID, force: true)
+        if !untilNextLaunch { wantedChanged(runnerID, false) }
     }
+
+    /// Belongs to the supervisor once accepted: a closed dialog must not leave the runner stopped.
     public func restart(runnerID: UUID) async throws {
-        try await stop(runnerID: runnerID)
-        try Task.checkCancellation()
-        try await start(runnerID: runnerID)
+        try await Task {
+            do {
+                try await stop(runnerID: runnerID, force: false)
+            } catch {
+                startAfterLateExit(runnerID)
+                throw error
+            }
+            try await start(runnerID: runnerID)
+        }.value
+    }
+
+    /// Returns whether a requested exit is still outstanding.
+    @discardableResult
+    private func startAfterLateExit(_ runnerID: UUID) -> Bool {
+        guard let runtime = runners[runnerID], let handle = runtime.handle,
+              runtime.terminationRequested == handle.generation else { return false }
+        runners[runnerID]?.startAfterExit = true
+        return true
     }
 
     public func cancelPendingStart(runnerID: UUID, expectedGeneration: UUID) throws {
         guard let runtime = runners[runnerID], runtime.generation == expectedGeneration,
-              [.waitingToRestart, .waitingForPower, .waitingForCapacity].contains(runtime.phase) else {
+              Self.isPendingStart(runtime.phase) else {
             throw RunnerSupervisionError.operationInProgress
         }
         cancelScheduledRestart(runnerID: runnerID)
+        wantedChanged(runnerID, false)
     }
 
     public func updateRecoveryPolicy(_ settings: RunnerRuntimePolicy, maximumConcurrentRunners: Int? = nil) async {
@@ -248,7 +328,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         if let maximumConcurrentRunners { admission.setLimit(maximumConcurrentRunners) }
         for (id, runtime) in runners where runtime.phase == .waitingToRestart
             || ([.waitingForPower, .waitingForCapacity].contains(runtime.phase) && runtime.automaticPendingStart) {
-            if !allowsRecovery(status: runtime.lastExitStatus) {
+            if !allowsRecovery {
                 cancelScheduledRestart(runnerID: id)
             }
         }
@@ -290,10 +370,9 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         return pendingLaunches
     }
 
-    private func allowsRecovery(status: Int32?) -> Bool {
+    private var allowsRecovery: Bool {
         switch recoveryPolicy?.restartPolicy {
-        case .always: true
-        case .onNonZeroExit: status != 0
+        case .always, .onNonZeroExit: true
         case .manual, nil: false
         }
     }
@@ -335,6 +414,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     public func finishRemoval(runnerID: UUID, removed: Bool) async {
         if removed {
             runners.removeValue(forKey: runnerID)
+            wantedChanged(runnerID, false)
             await processes.discardConsoleLogs(for: runnerID)
         } else {
             removedOrReserved.remove(runnerID)
@@ -374,26 +454,48 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
             }
             for id in active.keys {
                 try Task.checkCancellation()
-                try await stop(runnerID: id)
+                // The user already asked a draining runner to stop, so an aborted quit leaves it stopped.
+                if ![.draining, .drainTimedOut].contains(runners[id]?.phase) { stoppedForQuit.insert(id) }
+                try await stop(runnerID: id, force: false)
             }
-            for id in Array(runners.keys) { cancelScheduledRestart(runnerID: id) }
+            for (id, runtime) in runners where Self.isPendingStart(runtime.phase) {
+                stoppedForQuit.insert(id)
+                cancelScheduledRestart(runnerID: id)
+            }
         } catch {
             isQuitting = false
-            scheduleCapacityReview()
-            await powerStateChanged()
             throw error
         }
     }
 
-    public func resumeAfterAbortedQuit() async {
+    /// Call after every aborted quit. Starts the runners that this quit has stopped and
+    /// returns the names of those that could not be started.
+    @discardableResult
+    public func resumeAfterAbortedQuit() async -> [String] {
         isQuitting = false
         scheduleCapacityReview()
         await powerStateChanged()
+        let stopped = stoppedForQuit
+        stoppedForQuit = []
+        var failed: [String] = []
+        for id in stopped {
+            guard let name = runners[id]?.configuration.name else { continue }
+            do { try await startAfterAbortedQuit(runnerID: id) }
+            catch { failed.append(name) }
+        }
+        return failed.sorted()
+    }
+
+    public func startAfterAbortedQuit(runnerID: UUID) async throws {
+        // A process that is still ending starts again after its exit. One that was never signalled needs nothing.
+        guard !startAfterLateExit(runnerID), runners[runnerID]?.handle == nil else { return }
+        try await start(runnerID: runnerID)
     }
 
     private func stop(runnerID: UUID, force: Bool) async throws {
         guard let runtime = runners[runnerID] else { return }
         guard runtime.configuration.mode == .direct else { throw RunnerSupervisionError.notManaged }
+        runners[runnerID]?.startAfterExit = false
         if runtime.phase == .starting, let generation = runtime.generation {
             runners[runnerID]?.cancelStart = true
             do { try await waitForStart(generation) }
@@ -418,6 +520,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
             }
         }
         runners[runnerID]?.phase = .stopping
+        runners[runnerID]?.terminationRequested = handle.generation
         drainTimers.removeValue(forKey: runnerID)?.cancel()
         do {
             let exit = try await processes.stop(handle, force: force)
@@ -460,8 +563,12 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     func processExited(_ exit: RunnerProcessExit) {
         let id = exit.handle.runnerID
         guard let runtime = runners[id], runtime.handle == exit.handle, runtime.generation == exit.handle.generation else { return }
+        let stopRequested = runtime.phase == .stopping || runtime.terminationRequested == exit.handle.generation
         runners[id]?.lastExitStatus = exit.status
-        runners[id]?.phase = runtime.phase == .stopping || exit.status == 0 ? .stopped : .faulted
+        // run.sh also ends with status 0 after its listener crashed, so an exit that nobody asked for is a failure.
+        runners[id]?.phase = stopRequested ? .stopped : .faulted
+        runners[id]?.terminationRequested = nil
+        runners[id]?.startAfterExit = false
         runners[id]?.handle = nil
         runners[id]?.activity = .unknown
         runners[id]?.activityObservedAt = nil
@@ -470,25 +577,31 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         drainTimers.removeValue(forKey: id)?.cancel()
         monitors.removeValue(forKey: id)?.cancel()
         releaseCapacity(.init(runnerID: id, generation: exit.handle.generation))
-        let intendedStop = stopChecks[id] == exit.handle || [.stopping, .draining, .drainTimedOut].contains(runtime.phase)
+        let intendedStop = stopRequested || stopChecks[id] == exit.handle || [.stopping, .draining, .drainTimedOut].contains(runtime.phase)
         let uptime = runtime.recoveryStartedAt?.duration(to: .now) ?? .zero
         considerRecovery(runnerID: id, generation: exit.handle.generation, status: exit.status, uptime: uptime, intentional: intendedStop)
+        guard runtime.startAfterExit else { return }
+        if isQuitting { stoppedForQuit.insert(id) }
+        else { Task { try? await start(runnerID: id) } }
     }
 
     private func considerRecovery(runnerID: UUID, generation: UUID, status: Int32?, uptime: Duration, intentional: Bool) {
         guard let recoveryPolicy, var runtime = runners[runnerID] else { return }
-        let decision = runtime.recoveryHistory.record(settings: recoveryPolicy, status: status, uptime: uptime, intentional: intentional)
-        let shouldNotifyCrash = !intentional && status != 0 && runtime.recoveryHistory.markFirstCrash()
+        let decision = runtime.recoveryHistory.record(settings: recoveryPolicy, uptime: uptime, intentional: intentional)
+        let shouldNotifyCrash = !intentional && runtime.recoveryHistory.markFirstCrash()
         runners[runnerID] = runtime
         switch decision {
-        case .stop: break
-        case .quarantine: runners[runnerID]?.phase = .quarantined
+        case .stop:
+            if !intentional { wantedChanged(runnerID, false) }
+        case .quarantine:
+            runners[runnerID]?.phase = .quarantined
+            wantedChanged(runnerID, false)
         case .retry(let delay): scheduleRestart(runnerID: runnerID, generation: generation, delay: delay)
         }
         if decision == .quarantine {
             recoverySource.continuation.yield(.init(runnerID: runnerID, runnerName: runtime.configuration.name,
                 generation: generation, kind: .quarantine, exitStatus: status, shouldNotify: true))
-        } else if !intentional, status != 0 {
+        } else if !intentional {
             recoverySource.continuation.yield(.init(runnerID: runnerID, runnerName: runtime.configuration.name,
                 generation: generation, kind: .crash, exitStatus: status, shouldNotify: shouldNotifyCrash))
         }
@@ -517,10 +630,13 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         try? await start(runnerID: runnerID, automatic: true)
     }
 
+    private static func isPendingStart(_ phase: RunnerRuntimePhase) -> Bool {
+        [.waitingToRestart, .waitingForPower, .waitingForCapacity].contains(phase)
+    }
+
     private func cancelScheduledRestart(runnerID: UUID) {
         recoveryTimers.removeValue(forKey: runnerID)?.cancel()
-        if let runtime = runners[runnerID],
-           [.waitingToRestart, .waitingForPower, .waitingForCapacity].contains(runtime.phase) {
+        if let runtime = runners[runnerID], Self.isPendingStart(runtime.phase) {
             if let generation = runtime.generation {
                 admission.cancel(.init(runnerID: runnerID, generation: generation))
                 scheduleCapacityReview()
@@ -544,25 +660,47 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         }
         if runners[runnerID]?.phase == .draining, runners[runnerID]?.hasFreshIdleObservation(at: now) == true {
             // stop restores an appropriate phase if the process rejects termination.
-            try? await stop(runnerID: runnerID)
+            try? await stop(runnerID: runnerID, force: false)
         }
     }
 
-    public func requestDrain(runnerID: UUID, timeout: Duration) async throws {
+    /// Stops the runner as soon as it is idle. Without a timeout it waits until then or until the drain is cancelled.
+    public func requestDrain(runnerID: UUID, timeout: Duration? = nil) async throws {
         try await requestDrain(runnerID: runnerID, now: nil, timeout: timeout)
+        if [.draining, .stopped].contains(runners[runnerID]?.phase) { wantedChanged(runnerID, false) }
     }
 
-    func requestDrain(runnerID: UUID, now: Duration?, timeout: Duration) async throws {
+    public func cancelDrain(runnerID: UUID, expectedGeneration: UUID) throws {
+        guard let runtime = runners[runnerID], runtime.generation == expectedGeneration,
+              runtime.phase == .draining else {
+            throw RunnerSupervisionError.operationInProgress
+        }
+        drainTimers.removeValue(forKey: runnerID)?.cancel()
+        runners[runnerID]?.deadline = nil
+        runners[runnerID]?.phase = .running
+        wantedChanged(runnerID, true)
+    }
+
+    func requestDrain(runnerID: UUID, now: Duration?, timeout: Duration?) async throws {
         guard let runtime = runners[runnerID], runtime.configuration.mode == .direct else { throw RunnerSupervisionError.notManaged }
         guard runtime.phase != .starting, runtime.phase != .stopping, runtime.phase != .draining else {
             throw RunnerSupervisionError.operationInProgress
         }
         guard runtime.handle != nil else { return }
-        guard timeout > .zero, timeout <= .seconds(3600) else { throw RunnerSupervisionError.invalidConfiguration }
-        let deadline = (now ?? origin.duration(to: .now)) + timeout
+        if let timeout, timeout <= .zero { throw RunnerSupervisionError.invalidConfiguration }
+        let deadline = timeout.map { (now ?? origin.duration(to: .now)) + $0 }
         runners[runnerID]?.deadline = deadline
         runners[runnerID]?.phase = .draining
-        if now == nil {
+        drainTimers.removeValue(forKey: runnerID)?.cancel()
+        if deadline == nil, activitySample != nil {
+            // The periodic check can miss a short gap between two jobs, so look more often here.
+            drainTimers[runnerID] = Task { [weak self, drainPoll] in
+                while !Task.isCancelled {
+                    do { try await drainPoll() } catch { return }
+                    guard await self?.stopDrainedRunner(runnerID) == false else { return }
+                }
+            }
+        } else if now == nil, let deadline {
             let wakeUp = origin.advanced(by: deadline)
             drainTimers[runnerID] = Task { [weak self] in
                 do { try await ContinuousClock().sleep(until: wakeUp) }
@@ -571,10 +709,18 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
             }
         }
         if runtime.hasFreshIdleObservation(at: .now) {
-            do { try await stop(runnerID: runnerID) }
+            do { try await stop(runnerID: runnerID, force: false) }
             catch RunnerSupervisionError.runnerBusy {}
             catch RunnerSupervisionError.activityUnknown {}
         }
+    }
+
+    /// Returns true when there is nothing left to wait for.
+    private func stopDrainedRunner(_ runnerID: UUID) async -> Bool {
+        guard runners[runnerID]?.phase == .draining else { return true }
+        guard stopChecks[runnerID] == nil else { return false }
+        try? await stop(runnerID: runnerID, force: false)
+        return runners[runnerID]?.phase != .draining
     }
 
     func evaluateDrains(now: Duration) {

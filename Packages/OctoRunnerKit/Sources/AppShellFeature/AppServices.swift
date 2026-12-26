@@ -21,6 +21,8 @@ public final class AppServices {
     public let jobFailureMonitor: LocalJobFailureMonitor
     public let supervisor: RunnerSupervisorActor
     public let launchAgents: RunnerLaunchAgentInspector
+    private let wantedRunners: WantedDirectRunners
+    private var servicesStoppedForQuit: [RunnerRemovalOperations] = []
     private var powerMonitoring: Task<Void, Never>?
     private var recoveryMonitoring: Task<Void, Never>?
     private var recoveryNotificationDelivery: Task<Void, Never>?
@@ -33,21 +35,24 @@ public final class AppServices {
     ) {
         self.preferences = preferences
         let sampler = RunnerProcessSampler()
+        let wantedRunners = WantedDirectRunners()
+        self.wantedRunners = wantedRunners
         supervisor = RunnerSupervisorActor(startCheck: { configuration in
             let name = RunnerServiceLabel.forRunner(named: configuration.name)
             guard try await LaunchAgentServiceStateReader().isUnloaded(label: name) else {
-                throw RunnerSupervisionError.notManaged
+                throw RunnerSupervisionError.alreadyRunning
             }
             let processes = try await sampler.sample()
             let root = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: configuration.rootDirectory)
-            guard processes[root] == nil else { throw RunnerSupervisionError.notManaged }
+            guard processes[root] == nil else { throw RunnerSupervisionError.alreadyRunning }
         }, activitySample: { rootDirectory in
             let processes = try await sampler.sample()
             let root = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: rootDirectory)
             return (processes[root]?.listenerPID, processes[root]?.workerPID)
         }, recoveryPolicy: preferences.runtimePolicy,
             lowPowerMode: { ProcessInfo.processInfo.isLowPowerModeEnabled },
-            maximumConcurrentRunners: preferences.maxConcurrentRunners)
+            maximumConcurrentRunners: preferences.maxConcurrentRunners,
+            wantedChanged: { [wantedRunners] in wantedRunners.set($0, wanted: $1) })
         launchAgents = RunnerLaunchAgentInspector(supervisor: supervisor) { rootDirectory in
             let processes = try await sampler.sample()
             let root = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: rootDirectory)
@@ -82,11 +87,47 @@ public final class AppServices {
                 }
             }
         }
-        guard AppQuitConfirmation.confirmStoppingJobs(runningJobs, locale: locale) else {
+        guard await AppQuitConfirmation.confirmStoppingJobs(runningJobs, locale: locale) else {
             throw CocoaError(.userCancelled)
         }
         for (operation, activity) in reviewedServices {
+            servicesStoppedForQuit.append(operation)
             try await operation.stopReviewedService(activity)
+        }
+    }
+
+    /// Undoes what an aborted quit has stopped. Returns the names of runners that are still stopped.
+    public func resumeAfterAbortedQuit() async -> [String] {
+        var failed = await supervisor.resumeAfterAbortedQuit()
+        let services = servicesStoppedForQuit
+        servicesStoppedForQuit = []
+        for operation in services {
+            do { try await operation.startAfterAbortedQuit() }
+            catch { failed.append(operation.name) }
+        }
+        return failed.sorted()
+    }
+
+    /// Quitting and updating stop direct runners. Start those again that were running then.
+    public func startWantedRunners(in context: ModelContext) async {
+        let wanted = wantedRunners.ids
+        guard !wanted.isEmpty, let runners = try? context.fetch(FetchDescriptor<RunnerEntity>(sortBy: [SortDescriptor(\.name)])) else { return }
+        let launch = RunnerLaunchConfiguration(runtimePolicy: preferences.runtimePolicy, inheritHostPath: preferences.inheritHostPath)
+        let configurations = runners.compactMap { runner -> ManagedRunnerConfiguration? in
+            guard runner.executionMode == .direct, wanted.contains(runner.id), let path = runner.rootDirectoryPath else { return nil }
+            return .init(runnerID: runner.id, name: runner.name, rootDirectory: URL(filePath: path, directoryHint: .isDirectory),
+                mode: .direct, launch: launch)
+        }
+        for configuration in configurations {
+            do {
+                try await supervisor.configure(configuration)
+                try await supervisor.start(runnerID: configuration.runnerID)
+            } catch {
+                AuditLogRecorder.record(in: context, category: .runnerLifecycle, severity: .warning,
+                    title: "Runner Start Failed",
+                    summary: "Could not start \(configuration.name) (\(configuration.runnerID.uuidString)) after launching OctoRunner.",
+                    targetRunnerName: configuration.name)
+            }
         }
     }
 
@@ -114,7 +155,9 @@ public final class AppServices {
                 guard !Task.isCancelled else { return }
                 let locale = preferences.language.locale
                 let title = AppLocalization.string(event.kind == .quarantine ? "Runner quarantined" : "Runner error", locale: locale)
-                let summary = event.exitStatus.map { AppLocalization.string("Runner exit status: \(String($0))", locale: locale) }
+                let summary = event.exitStatus.map {
+                    AppLocalization.string($0 == 0 ? "The runner ended unexpectedly." : "Runner exit status: \(String($0))", locale: locale)
+                }
                     ?? AppLocalization.string("The runner could not start.", locale: locale)
                 AuditLogRecorder.record(in: container.mainContext, category: .runnerLifecycle,
                     severity: .critical, title: title, summary: "\(event.runnerName) (\(event.runnerID)): \(summary)",

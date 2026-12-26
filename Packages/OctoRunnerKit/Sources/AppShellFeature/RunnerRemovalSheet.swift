@@ -112,6 +112,8 @@ struct RunnerRemovalSheet: View {
             key = "Select the local service option or stop this runner before removing it."
         case RunnerRemovalError.serviceStillInstalled:
             key = "Stop and remove the local service before moving its folders to Trash."
+        case RunnerSupervisionError.alreadyRunning:
+            key = "This runner is still active from an earlier OctoRunner session. Stop it in the runner settings, then try again."
         case RunnerSupervisionError.notManaged:
             key = "OctoRunner could not verify ownership of this runner’s service or folders."
         case RunnerSupervisionError.operationInProgress:
