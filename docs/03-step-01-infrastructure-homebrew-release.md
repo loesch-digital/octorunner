@@ -82,10 +82,6 @@ The app runs `launchctl`, `git`, `xcodebuild`, and runner subprocesses such as `
 <dict>
     <key>com.apple.security.app-sandbox</key>
     <false/>
-    <key>com.apple.security.network.client</key>
-    <true/>
-    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
-    <true/>
     <key>keychain-access-groups</key>
     <array>
         <string>$(AppIdentifierPrefix)io.octorunner.shared</string>

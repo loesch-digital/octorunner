@@ -13,20 +13,7 @@ public enum OctoRunnerPersistence {
     }
 
     public static var defaultStoreURL: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Application Support")
-        let dir = appSupport.appending(path: "io.octorunner.macos", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-
-        let dedicatedStore = dir.appending(path: "octorunner.store")
-        let legacyDefaultStore = appSupport.appending(path: "default.store")
-
-        // If the dedicated store doesn't exist yet, copy over any existing v0.2.x default.store so the user's account is preserved
-        if !FileManager.default.fileExists(atPath: dedicatedStore.path),
-           FileManager.default.fileExists(atPath: legacyDefaultStore.path) {
-            try? FileManager.default.copyItem(at: legacyDefaultStore, to: dedicatedStore)
-        }
-        return dedicatedStore
+        AppIdentity.supportDirectory.appending(path: "octorunner.store")
     }
 
     public static func makeInMemoryContainer() throws -> ModelContainer {
@@ -40,6 +27,7 @@ public enum OctoRunnerPersistence {
 
     /// An update startup must fail closed if the existing store cannot open.
     public static func openStoreForUpdate(at url: URL) throws -> ModelContainer {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard !isCorruptedSQLiteFile(at: url) else { throw CocoaError(.fileReadCorruptFile) }
         let schema = schema
         return try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,10 @@ SCRIPT = Path(__file__).resolve().parents[1] / "sign-and-notarize.sh"
 
 
 class NotarizedReleaseTests(unittest.TestCase):
+    def test_entitlements_do_not_weaken_the_hardened_runtime(self):
+        entitlements = plistlib.loads((SCRIPT.parents[1] / "App" / "OctoRunner.entitlements").read_bytes())
+        self.assertEqual([key for key in entitlements if key.startswith("com.apple.security.cs.")], [])
+
     def run_release(self, status="Accepted", reject_gatekeeper=False, missing_secret=False, missing_helper=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

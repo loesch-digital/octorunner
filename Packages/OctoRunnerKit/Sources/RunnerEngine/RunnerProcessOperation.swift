@@ -44,14 +44,15 @@ final class RunnerProcessOperation: Sendable {
         for signal in [SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPIPE] { sigaddset(&defaults, signal) }
         try check(posix_spawnattr_setsigmask(&attributes, &mask))
         try check(posix_spawnattr_setsigdefault(&attributes, &defaults))
-        try check(posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF)))
+        try check(posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF
+            | POSIX_SPAWN_CLOEXEC_DEFAULT)))
         try check(posix_spawn_file_actions_addchdir_np(&actions, configuration.rootDirectory.path))
         try check(posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0))
         let stdout = try RunnerProcessLogPipe(console: console, standardError: false)
         let stderr = try RunnerProcessLogPipe(console: console, standardError: true)
         try check(posix_spawn_file_actions_adddup2(&actions, stdout.writer.fd, STDOUT_FILENO))
         try check(posix_spawn_file_actions_adddup2(&actions, stderr.writer.fd, STDERR_FILENO))
-        let environment = ProcessInfo.processInfo.environment.merging(configuration.launch.environment) { _, configured in configured }
+        let environment = configuration.launch.processEnvironment()
         let arguments = ["/bin/bash", configuration.rootDirectory.appending(path: "run.sh").path]
         let argv = arguments.map { strdup($0) } + [nil]
         let envp = environment.sorted { $0.key < $1.key }.map { strdup("\($0.key)=\($0.value)") } + [nil]
