@@ -31,9 +31,9 @@ Select **Jobs & Workflow Runs** in the sidebar to open history in the main windo
 
 **History sources** uses repository URLs from local runners. For organization runners, explicitly add an `owner/repository` or a GitHub repository URL. Additional sources are saved for the active account. Removing a source keeps its saved history. The app uses these sources without enumerating all account repositories or requesting additional GitHub write permissions.
 
-While the app is active and the view is open, it refreshes the first ten runs for each selected source every 60 seconds. Select a specific repository to **Load older runs**. Each run shows its own observation time. **Last response** indicates when the most recent source was loaded. Open runs on older pages can become stale and are labeled accordingly.
+While the app is active and the view is open, it refreshes the first ten runs for each selected source every 60 seconds. Select a specific repository to **Load older runs**. Each run shows its own observation time. **Last response** indicates when the most recent source was loaded. Each refresh also asks for up to five stored runs without a result that are no longer in these lists, so a long or repeated run is completed too. If the job alerts have just read a source, the view uses that response.
 
-A repository error allows the batch to continue with other sources. The view lists the affected sources together. Authentication errors, rate limits, and cancellation stop the batch. After an error, automatic refresh pauses until you retry. The shared account budget lives in AppServices, so active rate restrictions persist across Runner and Jobs views and Jobs view model recreation.
+A repository error allows the batch to continue with other sources. The view lists the affected sources together. Authentication errors, rate limits, and cancellation stop the batch. After a missing or rejected sign-in, automatic refresh pauses until you retry. After other errors it continues at the normal interval. The shared account budget lives in AppServices, so active rate restrictions persist across Runner and Jobs views and Jobs view model recreation.
 
 The duration target starts unset and is saved when selected. Metrics follow the current filters and use a dash when data is missing.
 

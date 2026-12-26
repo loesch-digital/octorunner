@@ -63,8 +63,9 @@ public actor GitHubActionsClient {
         request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
         let response = try await transport.send(request)
         try Task.checkCancellation()
-        let hasRateHeaders = response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") || $0 == "retry-after" }
-        let responseRate = hasRateHeaders ? GitHubRateLimitSnapshot(headers: response.headers) : nil
+        let rate = GitHubRateLimitSnapshot(response: response)
+        let hasRateHeaders = response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") }
+        let responseRate = hasRateHeaders || rate.retryAfterSeconds != nil ? rate : nil
         if let responseRate { rateLimit = responseRate }
         guard response.statusCode == 200 else { throw GitHubActionsError.httpStatus(response.statusCode, rateLimit: responseRate) }
         let next = try nextPage(from: response.headers["link"], path: path, runningOnly: runningOnly)

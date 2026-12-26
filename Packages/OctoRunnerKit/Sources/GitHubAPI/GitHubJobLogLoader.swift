@@ -18,8 +18,8 @@ public actor GitHubJobLogLoader {
         apiRequest.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
         var response = try await transport.send(apiRequest, maximumBytes: Self.maximumBytes + 1)
         try Task.checkCancellation()
-        let rateHeaders = response.headers.filter { $0.key.hasPrefix("x-ratelimit-") || $0.key == "retry-after" }
-        let apiRate = rateHeaders.isEmpty ? nil : GitHubRateLimitSnapshot(headers: rateHeaders)
+        let rate = GitHubRateLimitSnapshot(response: .init(statusCode: response.statusCode, headers: response.headers, data: response.data))
+        let apiRate = rate.retryAfterSeconds != nil || response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") } ? rate : nil
         guard response.statusCode == 200 || response.statusCode == 302 else {
             throw GitHubActionsError.httpStatus(response.statusCode, rateLimit: apiRate)
         }

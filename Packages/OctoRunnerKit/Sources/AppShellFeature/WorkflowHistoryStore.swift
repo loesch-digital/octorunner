@@ -33,6 +33,9 @@ public enum WorkflowHistoryStore {
         }))
         let workflow = record(jobID: nil, attempt: run.runAttempt, from: records, in: context)
         guard (workflow.observedAt ?? .distantPast) <= observedAt else { return workflow }
+        // A stored result does not change any more. Writing it again would save, and redraw every history view, at each poll.
+        if !jobsComplete, jobs.isEmpty, workflow.jobDetailsComplete, workflow.statusRaw == "completed", run.status == "completed",
+           workflow.conclusion == run.conclusion, hasStoredPullRequests(of: run, repository: repository, in: workflow) { return workflow }
         update(workflow, run: run, repository: repository, accountID: accountID)
         workflow.observedAt = observedAt
         if run.status != "completed" { workflow.jobDetailsComplete = false }
@@ -90,22 +93,45 @@ public enum WorkflowHistoryStore {
         entity.actualStartedAt = run.startedAt
         entity.event = run.event
         entity.htmlURLString = run.htmlURL?.absoluteString
-        if let requests = run.pullRequests {
-            let references = requests.compactMap { request -> WorkflowPullRequestReference? in
-                guard let url = request.base?.repo?.url,
-                      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                      parts.scheme == "https", parts.host == "api.github.com",
-                      parts.port == nil || parts.port == 443, parts.user == nil, parts.password == nil,
-                      parts.query == nil, parts.fragment == nil,
-                      parts.percentEncodedPath.lowercased() == "/repos/\(repository)" else { return nil }
-                return WorkflowPullRequestReference(number: request.number, repository: repository)
-            }
+        if run.pullRequests != nil {
+            let references = pullRequestReferences(of: run, repository: repository)
             // Empty/missing PR metadata on an Actions refresh is not proof that
             // a previously confirmed association disappeared.
             if !references.isEmpty || entity.pullRequestReferencesData == nil {
-                var seen = Set<String>()
-                entity.pullRequestReferencesData = try? JSONEncoder().encode(references.filter { seen.insert($0.id).inserted })
+                entity.pullRequestReferencesData = try? JSONEncoder().encode(references)
             }
+        }
+    }
+
+    private static func hasStoredPullRequests(of run: GitHubWorkflowRunDTO, repository: String, in entity: JobRunEntity) -> Bool {
+        let references = pullRequestReferences(of: run, repository: repository)
+        guard !references.isEmpty else { return true }
+        let stored = entity.pullRequestReferencesData.flatMap { try? JSONDecoder().decode([WorkflowPullRequestReference].self, from: $0) }
+        return stored?.map(\.id) == references.map(\.id)
+    }
+
+    private static func pullRequestReferences(of run: GitHubWorkflowRunDTO, repository: String) -> [WorkflowPullRequestReference] {
+        var seen = Set<String>()
+        return (run.pullRequests ?? []).compactMap { request -> WorkflowPullRequestReference? in
+            guard let url = request.base?.repo?.url,
+                  let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  parts.scheme == "https", parts.host == "api.github.com",
+                  parts.port == nil || parts.port == 443, parts.user == nil, parts.password == nil,
+                  parts.query == nil, parts.fragment == nil,
+                  parts.percentEncodedPath.lowercased() == "/repos/\(repository)" else { return nil }
+            return WorkflowPullRequestReference(number: request.number, repository: repository)
+        }.filter { seen.insert($0.id).inserted }
+    }
+
+    /// GitHub no longer knows these attempts, so their result stays unknown.
+    static func markMissing(_ runs: [WorkflowRunAttempt], repository: String, accountID: Int64, in context: ModelContext) throws {
+        for run in runs {
+            let runID = run.runID, attempt = run.attempt
+            let records = try context.fetch(FetchDescriptor<JobRunEntity>(predicate: #Predicate {
+                $0.accountGitHubUserID == accountID && $0.repositoryFullName == repository
+                    && $0.githubRunId == runID && $0.runAttempt == attempt && $0.statusRaw != "completed"
+            }))
+            for record in records { record.statusRaw = "unknown" }
         }
     }
 }

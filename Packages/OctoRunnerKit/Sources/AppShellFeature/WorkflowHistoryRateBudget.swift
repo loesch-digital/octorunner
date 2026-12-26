@@ -15,7 +15,13 @@ public final class WorkflowHistoryRateBudget {
     @ObservationIgnored private var expiredSnapshots: [WorkflowHistorySelection: [String: Date]] = [:]
     @ObservationIgnored private var expiredSnapshotPolicy: Int?
 
+    /// When any poller last read a repository. Pollers share it so that two of them do not ask twice.
+    @ObservationIgnored private var responses: [WorkflowHistorySelection: Date] = [:]
+
     public init() {}
+
+    func lastResponse(for selection: WorkflowHistorySelection) -> Date? { responses[selection] }
+    func recordResponse(at date: Date, for selection: WorkflowHistorySelection) { responses[selection] = date }
 
     func expiredAttempts(for selection: WorkflowHistorySelection, retentionDays: Int?) -> [String: Date] {
         if expiredSnapshotPolicy != retentionDays {

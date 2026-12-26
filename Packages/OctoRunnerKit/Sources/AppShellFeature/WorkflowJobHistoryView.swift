@@ -247,7 +247,8 @@ public struct WorkflowJobHistoryView: View {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             guard !Task.isCancelled else { return }
             isRefreshing = true
-            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences)
+            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences,
+                minimumAge: Double(request.refreshInterval) - 5)
             guard !Task.isCancelled else { return }
             isRefreshing = false
         }

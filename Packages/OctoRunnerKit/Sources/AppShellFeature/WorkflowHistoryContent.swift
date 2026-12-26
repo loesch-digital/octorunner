@@ -40,6 +40,7 @@ public struct WorkflowHistoryContent: View {
         effectiveFilter.repository = repository.isEmpty ? nil : repository
         let rows = effectiveFilter.apply(to: entries)
         let included = Set(rows.map(\.id))
+        let jobs = Dictionary(grouping: entries.lazy.filter { $0.recordKind == "job" }, by: \.attemptKey)
         // Metrics use the same filtered workflows; job rows never multiply run counts.
         let metrics = WorkflowHistoryMetrics(entries: entries.filter { included.contains($0.id) }, now: now, calendar: calendar, durationSLASeconds: durationTarget.map(Double.init), observationMaxAge: observationMaxAge)
         return ScrollView {
@@ -86,9 +87,7 @@ public struct WorkflowHistoryContent: View {
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(rows) { entry in
-                            WorkflowRunHistoryRow(entry: entry, jobs: entries.filter {
-                                $0.recordKind == "job" && $0.accountID == entry.accountID && $0.repository == entry.repository && $0.githubRunID == entry.githubRunID && $0.attempt == entry.attempt
-                            }.sorted { ($0.githubJobID ?? 0) < ($1.githubJobID ?? 0) }, now: now, observationMaxAge: observationMaxAge, openDetails: { openDetails(entry) })
+                            WorkflowRunHistoryRow(entry: entry, jobs: (jobs[entry.attemptKey] ?? []).sorted { ($0.githubJobID ?? 0) < ($1.githubJobID ?? 0) }, now: now, observationMaxAge: observationMaxAge, openDetails: { openDetails(entry) })
                         }
                     }
                 }

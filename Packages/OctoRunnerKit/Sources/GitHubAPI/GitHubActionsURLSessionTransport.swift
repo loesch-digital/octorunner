@@ -7,6 +7,12 @@ public actor GitHubActionsURLSessionTransport: GitHubActionsTransport {
     public init(session: URLSession = URLSession(configuration: .ephemeral)) { self.session = session }
 
     public func send(_ request: URLRequest) async throws -> GitHubActionsHTTPResponse {
+        let response = try await load(request)
+        guard let next = GitHubActionsRedirectDelegate.followUp(to: response, for: request) else { return response }
+        return try await load(next)
+    }
+
+    private func load(_ request: URLRequest) async throws -> GitHubActionsHTTPResponse {
         let (data, response) = try await session.data(for: request, delegate: redirectDelegate)
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw GitHubActionsError.invalidResponse }

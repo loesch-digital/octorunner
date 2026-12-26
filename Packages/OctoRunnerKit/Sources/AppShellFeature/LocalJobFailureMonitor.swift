@@ -34,8 +34,9 @@ public final class LocalJobFailureMonitor {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.refresh(in: container.mainContext)
-                do { try await Task.sleep(for: .seconds(self.preferences.historyPreferences.validated().refreshIntervalSeconds)) }
+                let interval = self.preferences.historyPreferences.validated().refreshIntervalSeconds
+                await self.refresh(in: container.mainContext, minimumAge: Double(interval) - 5)
+                do { try await Task.sleep(for: .seconds(interval)) }
                 catch { return }
             }
         }
@@ -50,7 +51,7 @@ public final class LocalJobFailureMonitor {
 
     /// Explicit refresh also serves deterministic tests; the lifecycle loop sets
     /// the configured polling interval. No permission is requested here.
-    public func refresh(in context: ModelContext, now: Date = .now) async {
+    public func refresh(in context: ModelContext, now: Date = .now, minimumAge: TimeInterval = 0) async {
         guard !Task.isCancelled, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -70,15 +71,16 @@ public final class LocalJobFailureMonitor {
             let model = WorkflowHistoryViewModel(loader: loader, rateBudget: rateBudget, acceptResponse: { [weak self] in
                 self?.isCurrent(sources, revision: revision, in: context) == true
             })
-            await model.refreshRepositories(sources, in: context, preferences: preferences)
+            await model.refreshRepositories(sources, in: context, preferences: preferences, loadsEntries: false,
+                minimumAge: minimumAge)
             guard isCurrent(sources, revision: revision, in: context), let armedAt else { return }
             // Delayed responses may arrive out of order. Keep independent job IDs
             // for the last 24 hours rather than a timestamp cursor that drops
             // older jobs when a newer completion has already been delivered.
             let cutoff = max(armedAt, now.addingTimeInterval(-86_400))
             delivered = delivered.filter { $0.value >= cutoff }
-            let entries = model.entries.filter { $0.accountID == first.accountID }
-            let latestAttempts = WorkflowHistoryFilter.latestAttempts(in: entries)
+            let entries = try completedJobs(accountID: first.accountID, since: cutoff, in: context)
+            let latestAttempts = try latestAttempts(of: entries, accountID: first.accountID, in: context)
             let repositories = Set(sources.map(\.repository))
             let ordered = entries.sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
             for entry in ordered {
@@ -111,6 +113,23 @@ public final class LocalJobFailureMonitor {
             // read failure is not evidence of a failed workflow or a runner crash.
             return
         }
+    }
+
+    private func completedJobs(accountID: Int64, since cutoff: Date, in context: ModelContext) throws -> [WorkflowHistoryEntry] {
+        let unknown = Date.distantPast
+        return try context.fetch(FetchDescriptor<JobRunEntity>(predicate: #Predicate {
+            $0.accountGitHubUserID == accountID && $0.recordKindRaw == "job" && $0.statusRaw == "completed"
+                && ($0.completedAt ?? unknown) >= cutoff
+        })).map(WorkflowHistoryEntry.init)
+    }
+
+    /// Only a job of the newest attempt counts as failed.
+    private func latestAttempts(of jobs: [WorkflowHistoryEntry], accountID: Int64, in context: ModelContext) throws -> [String: Int] {
+        let runIDs = Array(Set(jobs.map(\.githubRunID)))
+        guard !runIDs.isEmpty else { return [:] }
+        return WorkflowHistoryFilter.latestAttempts(in: try context.fetch(FetchDescriptor<JobRunEntity>(predicate: #Predicate {
+            $0.accountGitHubUserID == accountID && runIDs.contains($0.githubRunId)
+        })).map(WorkflowHistoryEntry.init))
     }
 
     private func resetBaseline() {

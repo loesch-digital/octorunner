@@ -161,21 +161,12 @@ public actor GitHubRunnerSyncActor {
     }
 
     private static func retryAt(for response: GitHubActionsHTTPResponse, observedAt: Date) -> Date? {
-        let rate = GitHubRateLimitSnapshot(headers: response.headers, observedAt: observedAt)
+        let rate = GitHubRateLimitSnapshot(response: response, observedAt: observedAt)
         if let seconds = rate.retryAfterSeconds { return observedAt.addingTimeInterval(seconds) }
         if rate.remaining == 0 || response.statusCode == 429 {
             return rate.resetAt.flatMap { $0 > observedAt ? $0 : nil } ?? observedAt.addingTimeInterval(60)
         }
-        if response.data.count <= 16 * 1024,
-           let error = try? JSONDecoder().decode(RateLimitMessage.self, from: response.data),
-           error.message.localizedCaseInsensitiveContains("secondary rate limit") {
-            return observedAt.addingTimeInterval(60)
-        }
         return nil
-    }
-
-    private struct RateLimitMessage: Decodable {
-        let message: String
     }
 
     private struct InventoryPage: Decodable {
