@@ -67,11 +67,11 @@ struct SyncKitTests {
         let jsonString = """
         {
           "agentId": 21,
-          "agentName": "macbook-pro-frank",
+          "agentName": "macbook-pro",
           "poolId": 1,
           "poolName": "Default",
           "serverUrl": "https://pipelinesghubeus25.actions.githubusercontent.com/test/",
-          "gitHubUrl": "https://github.com/loesch-digital/itemflux-ios-app",
+          "gitHubUrl": "https://github.com/loesch-digital/example-app",
           "workFolder": "_work",
           "useV2Flow": true
         }
@@ -81,11 +81,11 @@ struct SyncKitTests {
 
         let decoded = try LocalDotRunnerConfig.decode(from: bomPrefixedData)
         #expect(decoded.agentId == 21)
-        #expect(decoded.agentName == "macbook-pro-frank")
+        #expect(decoded.agentName == "macbook-pro")
         #expect(decoded.workFolder == "_work")
         #expect(decoded.inferredScopeType == .repository)
         #expect(decoded.ownerAndRepo?.owner == "loesch-digital")
-        #expect(decoded.ownerAndRepo?.repo == "itemflux-ios-app")
+        #expect(decoded.ownerAndRepo?.repo == "example-app")
 
         let orgJSON = """
         {
@@ -152,10 +152,10 @@ struct SyncKitTests {
         let dotRunnerJSON = """
         {
           "agentId": 21,
-          "agentName": "macbook-pro-frank",
+          "agentName": "macbook-pro",
           "poolId": 1,
           "poolName": "Default",
-          "gitHubUrl": "https://github.com/loesch-digital/itemflux-ios-app",
+          "gitHubUrl": "https://github.com/loesch-digital/example-app",
           "workFolder": "_work"
         }
         """
@@ -171,7 +171,7 @@ struct SyncKitTests {
         let discovered = await actor.inspectRunnerDirectory(at: tempDir, activeProcesses: activeMap)
         #expect(discovered != nil)
         #expect(discovered?.config.agentId == 21)
-        #expect(discovered?.config.agentName == "macbook-pro-frank")
+        #expect(discovered?.config.agentName == "macbook-pro")
         #expect(discovered?.runnerVersion == "2.338.2")
         #expect(discovered?.listenerPID == 87558)
         #expect(discovered?.localStatus == .idle)
@@ -182,7 +182,7 @@ struct SyncKitTests {
         let json = """
         {
           "id": 21,
-          "name": "macbook-pro-frank",
+          "name": "macbook-pro",
           "os": "macOS",
           "status": "online",
           "busy": false,
@@ -197,7 +197,7 @@ struct SyncKitTests {
 
         let dto = try JSONDecoder().decode(GitHubRemoteRunnerDTO.self, from: json)
         #expect(dto.id == 21)
-        #expect(dto.name == "macbook-pro-frank")
+        #expect(dto.name == "macbook-pro")
         #expect(dto.status == "online")
         #expect(dto.busy == false)
         #expect(dto.labelNames == ["self-hosted", "macOS", "ARM64", "ios-build"])

@@ -11,7 +11,7 @@ struct RunnerWorkspaceHelp: View {
                 guidance("RUNNER_WORKSPACE", "The per-repository directory within the runner's work folder. Use it for build folders outside the checkout, such as DerivedData, SourcePackages and TestResults.")
                 guidance("GITHUB_WORKSPACE", "The checkout and default working directory for workflow steps. With the default checkout layout it sits inside RUNNER_WORKSPACE; custom checkout paths can change the layout.")
                 guidance("RUNNER_TEMP", "Temporary job files. GitHub cleans this directory at the beginning and end of each job, subject to file permissions.")
-                guidance("RUNNER_NAME", "The registered runner name, for example itemflux-1 or itemflux-2. It identifies the runner; it does not configure build paths or simulator isolation.")
+                guidance("RUNNER_NAME", "The registered runner name, for example mac-build-1 or mac-build-2. It identifies the runner; it does not configure build paths or simulator isolation.")
                 Text("Fastfile example", bundle: .module).font(.headline)
                 Text(verbatim: """
                 build_root = ENV.fetch("RUNNER_WORKSPACE")

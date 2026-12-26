@@ -2297,54 +2297,6 @@
         }
       }
     },
-    "Measure Work Folder": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordnergröße ermitteln"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measure Work Folder"
-          }
-        }
-      }
-    },
-    "Measure Work Folder for %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordnergröße für %@ ermitteln"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measure Work Folder for %@"
-          }
-        }
-      }
-    },
-    "Measuring Work Folder": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordnergröße wird ermittelt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measuring Work Folder"
-          }
-        }
-      }
-    },
     "Could not measure the work folder.": {
       "localizations": {
         "de": {
@@ -2357,22 +2309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not measure the work folder."
-          }
-        }
-      }
-    },
-    "Reads the size of files in this runner’s work folder.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ermittelt die Größe der Dateien im Arbeitsordner dieses Runners."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reads the size of files in this runner’s work folder."
           }
         }
       }
@@ -2569,22 +2505,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monitor local runners after quitting"
-          }
-        }
-      }
-    },
-    "Registers a macOS background item for your account.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registriert ein macOS-Hintergrundobjekt für deinen Benutzeraccount."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registers a macOS background item for your account."
           }
         }
       }
@@ -5099,40 +5019,6 @@
         }
       }
     },
-    "Migrate into OctoRunner": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu OctoRunner migrieren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migrate into OctoRunner"
-          }
-        }
-      }
-    },
-    "This runner is currently located at its original folder (%@). Migration copies its configuration into OctoRunner’s Application Support folder. You can also enable automatic startup at login.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Runner liegt in seinem ursprünglichen Ordner (%@). Die Migration kopiert seine Konfiguration in den Application-Support-Ordner von OctoRunner. Du kannst auch den automatischen Start bei der Anmeldung aktivieren."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This runner is currently located at its original folder (%@). Migration copies its configuration into OctoRunner’s Application Support folder. You can also enable automatic startup at login."
-          }
-        }
-      }
-    },
     "General": {
       "extractionState": "manual",
       "localizations": {
@@ -5932,23 +5818,6 @@
         }
       }
     },
-    "Controls how launchd restarts newly created runner services after they exit.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legt fest, wie launchd neu erstellte Runner-Dienste nach dem Beenden neu startet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controls how launchd restarts newly created runner services after they exit."
-          }
-        }
-      }
-    },
     "Restart delay (seconds)": {
       "extractionState": "manual",
       "localizations": {
@@ -5962,57 +5831,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restart delay (seconds)"
-          }
-        }
-      }
-    },
-    "Limits how frequently launchd attempts to restart a runner.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Begrenzt, wie häufig launchd den Neustart eines Runners versucht."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limits how frequently launchd attempts to restart a runner."
-          }
-        }
-      }
-    },
-    "New runner LaunchAgents": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LaunchAgents neuer Runner"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New runner LaunchAgents"
-          }
-        }
-      }
-    },
-    "Applies to newly created LaunchAgents. Existing runners keep their installed configuration. A service without automatic restart still starts once at login.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt für neu erstellte LaunchAgents. Bestehende Runner behalten ihre installierte Konfiguration. Auch ohne automatischen Neustart startet ein Dienst einmal bei der Anmeldung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Applies to newly created LaunchAgents. Existing runners keep their installed configuration. A service without automatic restart still starts once at login."
           }
         }
       }
@@ -6149,23 +5967,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove Runner"
-          }
-        }
-      }
-    },
-    "Removes this runner from the local list": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entfernt diesen Runner aus der lokalen Liste"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Removes this runner from the local list"
           }
         }
       }
@@ -6319,23 +6120,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runner offline"
-          }
-        }
-      }
-    },
-    "Runner online": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runner online"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runner online"
           }
         }
       }
@@ -7224,23 +7008,6 @@
         }
       }
     },
-    "Workflow, branch or commit": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Workflow, Branch oder Commit"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Workflow, branch or commit"
-          }
-        }
-      }
-    },
     "Search workflow history": {
       "extractionState": "manual",
       "localizations": {
@@ -7254,23 +7021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search workflow history"
-          }
-        }
-      }
-    },
-    "Filters loaded workflow names, repositories, branches and commits": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtert geladene Workflow-Namen, Repositories, Branches und Commits"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filters loaded workflow names, repositories, branches and commits"
           }
         }
       }
@@ -8382,19 +8132,19 @@
         }
       }
     },
-    "The registered runner name, for example itemflux-1 or itemflux-2. It identifies the runner; it does not configure build paths or simulator isolation.": {
+    "The registered runner name, for example mac-build-1 or mac-build-2. It identifies the runner; it does not configure build paths or simulator isolation.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The registered runner name, for example itemflux-1 or itemflux-2. It identifies the runner; it does not configure build paths or simulator isolation."
+            "value": "The registered runner name, for example mac-build-1 or mac-build-2. It identifies the runner; it does not configure build paths or simulator isolation."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der registrierte Runner-Name, zum Beispiel itemflux-1 oder itemflux-2. Er identifiziert den Runner; Build-Pfade und getrennte Simulatoren werden dadurch nicht konfiguriert."
+            "value": "Der registrierte Runner-Name, zum Beispiel mac-build-1 oder mac-build-2. Er identifiziert den Runner; Build-Pfade und getrennte Simulatoren werden dadurch nicht konfiguriert."
           }
         }
       }
@@ -8633,40 +8383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Konfiguriere Shell-Umgebung und Werkzeugpfade für neu angelegte Runner."
-          }
-        }
-      }
-    },
-    "Configure recovery for newly installed runner services.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure recovery for newly installed runner services."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konfiguriere den Wiederanlauf neu installierter Runner-Dienste."
-          }
-        }
-      }
-    },
-    "Choose how launchd restarts a runner after its process exits.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose how launchd restarts a runner after its process exits."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lege fest, wie launchd einen beendeten Runner-Prozess neu startet."
           }
         }
       }
@@ -9974,38 +9690,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "KRITISCH"
-          }
-        }
-      }
-    },
-    "Runner name (exact)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runner name (exact)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runner-Name (exakt)"
-          }
-        }
-      }
-    },
-    "Leave empty for all runners, including removed runners.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave empty for all runners, including removed runners."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leer lassen, um alle Runner einschließlich entfernter Runner zu berücksichtigen."
           }
         }
       }
@@ -12236,22 +11920,6 @@
         }
       }
     },
-    "Job log output": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job log output"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job-Log-Ausgabe"
-          }
-        }
-      }
-    },
     "Downloads a bounded log snapshot for this job": {
       "localizations": {
         "en": {
@@ -12589,23 +12257,6 @@
         }
       }
     },
-    "Migration finished on disk, but the runner changed or was removed. Review the managed folder before retrying.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migration finished on disk, but the runner changed or was removed. Review the managed folder before retrying."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Migration auf dem Datenträger ist abgeschlossen, aber der Runner wurde geändert oder entfernt. Prüfe den verwalteten Ordner vor einem erneuten Versuch."
-          }
-        }
-      }
-    },
     "Switch / Re-authenticate Account…": {
       "extractionState": "manual",
       "localizations": {
@@ -12619,23 +12270,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Konto wechseln / erneut anmelden …"
-          }
-        }
-      }
-    },
-    "No local .runner instances found in standard paths.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No local .runner instances found in standard paths."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine lokalen .runner-Instanzen in den Standardpfaden gefunden."
           }
         }
       }
@@ -12861,19 +12495,19 @@
         }
       }
     },
-    "Or enter owner/repo manually (e.g. loesch-digital/itemflux-ios-app)": {
+    "Or enter owner/repo manually (e.g. my-org/my-app)": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Or enter owner/repo manually (e.g. loesch-digital/itemflux-ios-app)"
+            "value": "Or enter owner/repo manually (e.g. my-org/my-app)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oder owner/repo eingeben (z. B. loesch-digital/itemflux-ios-app)"
+            "value": "Oder owner/repo eingeben (z. B. my-org/my-app)"
           }
         }
       }
@@ -12942,23 +12576,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses Repository für die Runner-Einrichtung auswählen oder abwählen"
-          }
-        }
-      }
-    },
-    "Enter owner/repo (e.g. loesch-digital/itemflux-ios-app)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter owner/repo (e.g. loesch-digital/itemflux-ios-app)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "owner/repo eingeben (z. B. loesch-digital/itemflux-ios-app)"
           }
         }
       }
@@ -13422,40 +13039,6 @@
         }
       }
     },
-    "Job Working Directory (_work)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job Working Directory (_work)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job-Arbeitsordner (_work)"
-          }
-        }
-      }
-    },
-    "Open _work": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open _work"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "_work öffnen"
-          }
-        }
-      }
-    },
     "Migrating Runner…": {
       "extractionState": "manual",
       "localizations": {
@@ -13469,23 +13052,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runner wird migriert …"
-          }
-        }
-      }
-    },
-    "Migrate into OctoRunner & Enable Autostart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migrate into OctoRunner & Enable Autostart"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu OctoRunner migrieren & Autostart aktivieren"
           }
         }
       }
@@ -13537,23 +13103,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Labels speichern & abgleichen"
-          }
-        }
-      }
-    },
-    "Live Job Output": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live Job Output"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Job-Ausgabe"
           }
         }
       }
@@ -13809,40 +13358,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Letztes Statussignal"
-          }
-        }
-      }
-    },
-    "Diagnostic Logs Loaded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diagnostic Logs Loaded"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geladene Diagnoseeinträge"
-          }
-        }
-      }
-    },
-    "Copy All Logs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy All Logs"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Logs kopieren"
           }
         }
       }
@@ -14374,74 +13889,6 @@
         }
       }
     },
-    "Available in v0.6 — not active yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Available in v0.6 — not active yet"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ab v0.6 verfügbar – noch nicht aktiv"
-          }
-        }
-      }
-    },
-    "Auto-restart Runner on Crash": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-restart Runner on Crash"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runner nach Absturz automatisch neu starten"
-          }
-        }
-      }
-    },
-    "Available in v0.6; currently unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Available in v0.6; currently unavailable"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ab v0.6 verfügbar; derzeit nicht aktiv"
-          }
-        }
-      }
-    },
-    "Pause Queue during Battery Saver": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause Queue during Battery Saver"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Runner bei Energiesparmodus zurückstellen"
-          }
-        }
-      }
-    },
     "Hide Window": {
       "extractionState": "manual",
       "localizations": {
@@ -14850,23 +14297,6 @@
         }
       }
     },
-    "A runner process is already using this directory.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Runner-Prozess verwendet diesen Ordner bereits."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A runner process is already using this directory."
-          }
-        }
-      }
-    },
     "The runner is processing a job.": {
       "extractionState": "manual",
       "localizations": {
@@ -14931,40 +14361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The runner action could not be completed."
-          }
-        }
-      }
-    },
-    "Stop this runner before removing it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stoppe diesen Runner, bevor du ihn entfernst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop this runner before removing it."
-          }
-        }
-      }
-    },
-    "The runner could not be removed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Runner konnte nicht entfernt werden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The runner could not be removed."
           }
         }
       }
@@ -15683,23 +15079,6 @@
         }
       }
     },
-    "Service ID: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Service ID: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dienst-ID: %@"
-          }
-        }
-      }
-    },
     "Labels: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -15713,23 +15092,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Labels: %@"
-          }
-        }
-      }
-    },
-    "This runner is currently located at its original folder (%@). Clicking 'Migrate into OctoRunner' copies the runner configuration into OctoRunner's managed Application Support directory, sets up automatic background start on macOS login, and switches management to OctoRunner.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This runner is currently located at its original folder (%@). Clicking 'Migrate into OctoRunner' copies the runner configuration into OctoRunner's managed Application Support directory, sets up automatic background start on macOS login, and switches management to OctoRunner."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Runner liegt noch in seinem ursprünglichen Ordner (%@). „Zu OctoRunner migrieren“ kopiert die Runner-Konfiguration in das verwaltete Application-Support-Verzeichnis, richtet den Hintergrundstart bei der macOS-Anmeldung ein und überträgt die Verwaltung an OctoRunner."
           }
         }
       }
@@ -15802,57 +15164,6 @@
         }
       }
     },
-    "Migrated '%@' into OctoRunner managed pool with Autostart enabled.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migrated '%@' into OctoRunner managed pool with Autostart enabled."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ wurde in die OctoRunner-Verwaltung migriert und Autostart aktiviert."
-          }
-        }
-      }
-    },
-    "Migration failed: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migration failed: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migration fehlgeschlagen: %@"
-          }
-        }
-      }
-    },
-    "Synced %lld local runner(s) with GitHub.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synced %lld local runner(s) with GitHub."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lokale Runner mit GitHub abgeglichen: %lld."
-          }
-        }
-      }
-    },
     "OctoRunner v%@ is up to date.": {
       "extractionState": "manual",
       "localizations": {
@@ -15883,40 +15194,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update-Prüfung fehlgeschlagen: %@"
-          }
-        }
-      }
-    },
-    "Auto-update failed (%@) — opening release page.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-update failed (%@) — opening release page."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisches Update fehlgeschlagen (%@) – die Release-Seite wird geöffnet."
-          }
-        }
-      }
-    },
-    "Successfully migrated '%@' into OctoRunner!": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Successfully migrated '%@' into OctoRunner!"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ wurde erfolgreich zu OctoRunner migriert!"
           }
         }
       }

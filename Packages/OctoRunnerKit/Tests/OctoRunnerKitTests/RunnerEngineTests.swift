@@ -63,7 +63,7 @@ struct RunnerEngineTests {
 
     @Test("LaunchAgentPlistGenerator builds valid launchd XML PropertyList with Homebrew PATH")
     func launchAgentPlistGeneration() throws {
-        let rootDir = URL(fileURLWithPath: "/Users/frank/Library/Application Support/io.octorunner.macos/runners/mac-runner-1")
+        let rootDir = URL(fileURLWithPath: "/Users/example/Library/Application Support/io.octorunner.macos/runners/mac-runner-1")
         let plistData = try LaunchAgentPlistGenerator.generatePlistData(
             serviceLabel: "io.octorunner.agent.mac-runner-1",
             runnerRootDirectory: rootDir

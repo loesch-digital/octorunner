@@ -53,7 +53,7 @@ struct AuditLogDialogTests {
     @Test("Audit export snapshots preserve Unicode, quotes, identity and ISO timestamps without model references")
     func export() throws {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
-        let entry = AuditLogEntity(timestamp: date, category: .configuration, title: "Änderung \"Shell\"", summary: "Zeile 1\nZeile 2", actorAccountLogin: "frank", targetRunnerName: "Mac Runner", previousValue: "/bin/bash", newValue: "/bin/zsh")
+        let entry = AuditLogEntity(timestamp: date, category: .configuration, title: "Änderung \"Shell\"", summary: "Zeile 1\nZeile 2", actorAccountLogin: "octocat", targetRunnerName: "Mac Runner", previousValue: "/bin/bash", newValue: "/bin/zsh")
         let snapshot = AuditEventSnapshot(entry)
         entry.title = "changed after snapshot"
         let data = try AuditExportDocument(events: [snapshot], exportedAt: date).data

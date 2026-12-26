@@ -45,7 +45,7 @@ struct RunnerTargetSelection: View {
                     }
                     .labelsHidden()
                 }
-                TextField(AppLocalization.string("Or enter owner/repo manually (e.g. loesch-digital/itemflux-ios-app)", locale: locale), text: $vm.manualTargetInput)
+                TextField(AppLocalization.string("Or enter owner/repo manually (e.g. my-org/my-app)", locale: locale), text: $vm.manualTargetInput)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, design: .monospaced))
 

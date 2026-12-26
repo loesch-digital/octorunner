@@ -393,7 +393,7 @@ public struct OAuthDeviceFlowSheet: View {
                     user: GitHubUserProfileDTO(
                         id: 1001,
                         login: "loesch-digital",
-                        name: "Frank",
+                        name: "Alex",
                         avatarUrl: nil
                     ),
                     scopes: ["repo", "workflow", "admin:org"],

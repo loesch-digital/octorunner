@@ -239,7 +239,7 @@ struct AppShellUITests {
         let vmAuth = OAuthDeviceFlowViewModel()
         vmAuth.state = .authenticated(
             AuthenticatedGitHubSession(
-                user: GitHubUserProfileDTO(id: 42, login: "loesch-digital", name: "Frank", avatarUrl: nil),
+                user: GitHubUserProfileDTO(id: 42, login: "loesch-digital", name: "Alex", avatarUrl: nil),
                 scopes: ["repo", "workflow", "admin:org"],
                 authMethod: "oauth_device"
             )
@@ -272,7 +272,7 @@ struct AppShellUITests {
 
         vm.selectedScope = .personalMultiRepo
         vm.toggleRepositorySelection("loesch-digital/octorunner")
-        vm.toggleRepositorySelection("loesch-digital/itemflux-ios-app")
+        vm.toggleRepositorySelection("loesch-digital/example-app")
         #expect(vm.selectedRepositoryFullNames.count == 2)
         #expect(vm.resolvedTargetSummaries.count == 2)
 
@@ -286,7 +286,7 @@ struct AppShellUITests {
         let sampleRunner = RunnerEntity(
             name: "sample-runner",
             scopeType: .repository,
-            scopeUrl: URL(string: "https://github.com/loesch-digital/itemflux-ios-app")!,
+            scopeUrl: URL(string: "https://github.com/loesch-digital/example-app")!,
             status: .idle,
             labels: ["self-hosted", "macOS", "ARM64"],
             workDirectory: runnerRoot.appending(path: "_work"),

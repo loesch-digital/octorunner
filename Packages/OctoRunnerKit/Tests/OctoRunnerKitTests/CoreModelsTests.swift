@@ -93,7 +93,7 @@ struct CoreModelsTests {
         let account = GitHubAccountEntity(
             githubUserId: 123456,
             login: "loesch-digital",
-            displayName: "Frank",
+            displayName: "Alex",
             avatarUrlString: "https://avatars.githubusercontent.com/u/123456",
             scopes: ["repo", "workflow", "admin:org"],
             authMethodRaw: "oauth_device",
@@ -105,7 +105,7 @@ struct CoreModelsTests {
         let fetched = try context.fetch(FetchDescriptor<GitHubAccountEntity>())
         #expect(fetched.count == 1)
         #expect(fetched.first?.login == "loesch-digital")
-        #expect(fetched.first?.displayName == "Frank")
+        #expect(fetched.first?.displayName == "Alex")
         #expect(fetched.first?.scopes.contains("workflow") == true)
         #expect(fetched.first?.isActive == true)
     }
@@ -178,9 +178,9 @@ struct CoreModelsTests {
             category: .configuration,
             severity: .info,
             title: "Runner Labels Updated",
-            summary: "Added 'fastlane' label to macbook-pro-frank",
+            summary: "Added 'fastlane' label to macbook-pro",
             actorAccountLogin: "loesch-digital",
-            targetRunnerName: "macbook-pro-frank",
+            targetRunnerName: "macbook-pro",
             previousValue: "self-hosted,macOS,ARM64",
             newValue: "self-hosted,macOS,ARM64,fastlane"
         )
@@ -190,9 +190,9 @@ struct CoreModelsTests {
             category: .runnerLifecycle,
             severity: .warning,
             title: "Local Runner Imported",
-            summary: "Auto-imported macbook-pro-frank (agentId 21, v2.338.2)",
+            summary: "Auto-imported macbook-pro (agentId 21, v2.338.2)",
             actorAccountLogin: "loesch-digital",
-            targetRunnerName: "macbook-pro-frank"
+            targetRunnerName: "macbook-pro"
         )
 
         let descriptor = FetchDescriptor<AuditLogEntity>(
@@ -211,6 +211,6 @@ struct CoreModelsTests {
         let lifecycleEntry = logs.first { $0.category == .runnerLifecycle }
         #expect(lifecycleEntry != nil)
         #expect(lifecycleEntry?.severity == .warning)
-        #expect(lifecycleEntry?.targetRunnerName == "macbook-pro-frank")
+        #expect(lifecycleEntry?.targetRunnerName == "macbook-pro")
     }
 }
