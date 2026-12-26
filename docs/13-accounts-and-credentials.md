@@ -1,4 +1,4 @@
-# Accounts and Credentials During v0.5.0 Development
+# Accounts and Credentials
 
 Authentication stores tokens exclusively in the macOS Keychain. Release builds use the login keychain: the data protection keychain needs a provisioning profile, which the Developer ID build does not have. The login keychain is encrypted and asks before another program reads the token, but a migration to a new Mac can copy the token with it. SwiftData holds account metadata and nonsecret lookup keys. The displayed OAuth scopes come from GitHub's response. For fine-grained PATs with missing scope headers, permissions remain unknown.
 
@@ -19,5 +19,3 @@ NSHostingView tests and reviewed renders cover empty views and 80 accounts with 
 - Start PAT or device sign-in, cancel it, and reopen it. Verify that no late success message appears and the accounts and selection remain intact.
 - Choose **Sign Out…** in Settings and **Sign Out** in the account menu of the sidebar, cancel, then confirm for a test account. Verify that the other account and running runner services remain available.
 - If OAuth scope headers are missing, verify that permissions are shown as unknown. Verify that the view exposes no token values or guessed expiration dates.
-
-At this milestone, interactive acceptance and the remaining Step 5 features were still open, particularly storage, full telemetry, and the audit UI.

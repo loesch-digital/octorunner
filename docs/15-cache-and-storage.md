@@ -12,7 +12,7 @@ The preview lists each candidate with its runner ID and relative path. Eligible 
 
 ## Protecting Active Jobs
 
-Before deleting anything, cleanup verifies the current model identity, checks that listener and worker processes are absent, and confirms that the LaunchAgent is unloaded. An idle runner may still be running. Cleanup skips unknown states. After asynchronous checks, the app rereads age, size, and file identity. It skips any item that changed since the preview or cannot be removed, and continues with the next one. Later start and stop controls must coordinate cleanup with runner state.
+Before deleting anything, cleanup verifies the current model identity, checks that listener and worker processes are absent, and confirms that the LaunchAgent is unloaded. An idle runner may still be running. Cleanup skips unknown states. After asynchronous checks, the app rereads age, size, and file identity. It skips any item that changed since the preview or cannot be removed, and continues with the next one.
 
 ## Policies
 
@@ -22,11 +22,11 @@ Before deleting anything, cleanup verifies the current model identity, checks th
 
 The existing AppPreferencesStore saves workspace age, log retention, and minimum capacity. New installations default to 14 days for workspace and build-cache retention, and previously saved ages are retained. Changing the policy during cleanup stops further deletions. The audit log records cleanup success and errors. The app saves a start entry before the first possible deletion. Cancellation retains that entry and discards the preview. The completion entry records the final counts.
 
-## Differences From the Mockup
+## Limits
 
 Global DerivedData directories and host caches are outside the scope of automatic analysis and cleanup. Other Xcode processes may use them, and there is currently no reliable way to associate them with runner jobs. Checking that no runner is busy cannot establish that those files are safe to remove. Imported Documents folders are also outside the cleanup scope.
 
-The cleanup feature requires the runner to be stopped and unloaded. The v0.6.0 engine controls provide that operation. A preview can therefore include candidates that cleanup later skips because their LaunchAgent is still loaded. Cleanup reports deleted and skipped items separately.
+The cleanup feature requires the runner to be stopped and unloaded. A preview can therefore include candidates that cleanup later skips because their LaunchAgent is still loaded. Cleanup reports deleted and skipped items separately.
 
 ## Local history retention
 

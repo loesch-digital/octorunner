@@ -10,7 +10,7 @@ OctoRunner uses native macOS window controls and navigation. The main window kee
 - Give controls useful accessibility labels and hints. Check keyboard focus and VoiceOver. Use WCAG 2.2 AA contrast targets of 4.5:1 for standard text and 3:1 for essential interface graphics. Take text colors from `OctoTheme`; `ThemeContrastTests` checks them. Use `accentFill` behind white text and `accentBlue` for links and symbols.
 - Write user-facing copy in English and German. Use the string catalogs for labels and status messages and check both languages when text may wrap.
 
-[Current dialogs and workflows](user-guide.md) · [Current screenshots](../README.md#screenshots) · [Original design references](02-design-system-and-hig.md) · [Original screen studies](assets/screens)
+[Current dialogs and workflows](user-guide.md) · [Current screenshots](../README.md#screenshots)
 
 ## Website palette
 

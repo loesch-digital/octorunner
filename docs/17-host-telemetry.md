@@ -1,7 +1,5 @@
 # Host Telemetry
 
-> **Scope updated November 19, 2026.** The global runner concurrency limit moved to v0.6 by user decision. References to v0.5 for that work are historical. [Remaining delivery plan](./18-remaining-delivery-plan.md)
-
 Select **Host Telemetry** in the sidebar to see available local measurements. The view refreshes every 1, 5, or 15 seconds while open. **Refresh telemetry** takes a new measurement. Leaving the view stops its periodic measurements.
 
 - **CPU** shows total utilization from two Mach counter readings and the detected performance and efficiency core counts. The first reading needs a second sample before utilization can be calculated. Per-type utilization requires a verified mapping of CPU indices and is unavailable here.
@@ -10,8 +8,6 @@ Select **Host Telemetry** in the sidebar to see available local measurements. Th
 - **GitHub API** shows the last rate-limit headers observed by Jobs for the active account, including measurement age and reset time. Switching accounts shows only the selected account's observation. Refresh Jobs to update the measurement. Host Telemetry uses no additional GitHub API requests. Older responses cannot overwrite newer observations.
 
 Queries read system counters, device metadata, and volume capacity. They leave Documents and runner work directories untouched. An unavailable reading stays unknown.
-
-The cards follow the main sections of the mockup and adapt to the window width. The per-runner process inspector is included at this point in v0.5.0 development. [Screenshot 09](./assets/screens/09_host_telemetry.png)
 
 ## Verification
 
@@ -27,11 +23,7 @@ CPU utilization uses two cumulative libproc samples and monotonic elapsed time. 
 
 The app records the intent in the audit log before requesting termination. It then records **Process termination signal sent** or **Process termination refused or failed**. An interrupted request may leave only the intent entry. A successfully sent signal records delivery of the request. The process can still be running, and a LaunchAgent can restart it. Canceling the view stops further SwiftData access.
 
-### Comparison With Screenshot 09
-
-The process list implements the main functions with native rows that wrap as needed. A `CoreSimulatorService` appears only if its actual parent chain proves the association. A service reparented to `launchd` may therefore be absent. The app reports verified processes, core counts, and VM categories. It uses public libproc and Darwin interfaces for process metadata and signals under the existing GitHub permissions.
-
-On November 19, 2026, the global runner concurrency limit moved to v0.6 alongside start, stop, restart, and crash and KeepAlive policies. v0.5 follows the updated acceptance plan.
+A `CoreSimulatorService` appears only if its actual parent chain proves the association. A service reparented to `launchd` may therefore be absent. The app reports verified processes, core counts, and VM categories. It uses public libproc and Darwin interfaces for process metadata and signals under the existing GitHub permissions.
 
 ### Technical References and Tests
 

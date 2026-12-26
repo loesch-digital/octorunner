@@ -35,6 +35,16 @@ Use `GITHUB_WORKSPACE` in a workflow to get the checkout directory. On GitHub's 
 
 Use `RUNNER_TEMP` for files needed only during a job, and quote each path you pass to a shell command. Let GitHub set its own path variables. For an existing runner whose temporary scripts live under a path with spaces, keep the quoted script placeholder in any workflow that still targets it. New runners with work folders free of spaces can use GitHub's default shell. Select tool versions and configure the toolchain PATH separately in each job as required. [GitHub runner issue #4404](https://github.com/actions/runner/issues/4404)
 
+### Migrate an imported runner
+
+Migration replaces an imported runner with a new one that OctoRunner manages. The original folder and its work files stay in place.
+
+1. Wait for the current job to finish. Stop the original runner and turn off its autostart. If it runs as a service from GitHub’s installer, stop and uninstall that service and keep the GitHub registration. [GitHub’s macOS service instructions](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/configure-the-application?platform=mac)
+2. Open **Runner Settings → Autostart & Migration → Review Runner Migration** and check the account, scope, group, labels and destination. OctoRunner requires that GitHub reports the original runner as offline. A conflicting service, a changed identity or an unsupported configuration blocks the migration.
+3. Confirm **Replace GitHub Registration**. OctoRunner installs a verified runner, registers it under the same name, and gives it a new work folder. Do not change the registration on GitHub at the same time.
+
+If the migration is interrupted, the recovery dialog shows the last step. It can discard an installation that is not registered yet, or continue after a verified registration. If GitHub may already have replaced the registration, check the runner settings on GitHub first. A copy of the original folder cannot restore overwritten GitHub credentials.
+
 ### Runner resources
 
 Jobs of directly managed runners use the folder permissions that you give to OctoRunner, for example for Documents. Runners with a LaunchAgent do not.

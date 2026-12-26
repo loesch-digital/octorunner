@@ -10,7 +10,7 @@ You can test a development build or signed release before installing it through 
 
 ## 1. Run locally from Xcode
 
-Install the full current stable Xcode and XcodeGen. The November 11, 2026 check used Xcode 27.2 with Swift 6.4.2. See the [toolchain audit](09-pipeline-privacy-and-test-audit.md). XcodeGen also supports installation with Make and Swift Package Manager. [XcodeGen installation instructions](https://github.com/yonaskolb/XcodeGen#installing).
+Install the full current stable Xcode and XcodeGen. CI uses the versions in `.github/workflows/ci.yml` and `scripts/install-xcodegen.sh`. XcodeGen also supports installation with Make and Swift Package Manager. [XcodeGen installation instructions](https://github.com/yonaskolb/XcodeGen#installing).
 
 1. Check out the branch you want to test and record its commit using `git rev-parse HEAD`.
 2. In the repository, run the tests and generate the project.
@@ -18,7 +18,6 @@ Install the full current stable Xcode and XcodeGen. The November 11, 2026 check 
    ```sh
    swift test --package-path Packages/OctoRunnerKit --no-parallel
    python3 -m unittest discover -s scripts/tests
-   swift scripts/generate-app-icons.swift
    xcodegen generate
    ```
 
@@ -77,17 +76,15 @@ OCTORUNNER_SIGNED_UPDATE_FIXTURES=/path/to/releases \
 
 ## 3. Acceptance before release
 
-Test the feature branch locally before merging and tagging a release. Record the commit, macOS version, Xcode version, and results. PR CI, main CI, and the signed release workflow must then pass. A final Homebrew upgrade verifies the additional distribution path.
+Test the feature branch locally before merging. PR CI and main CI must pass before you [publish a release](release-signing.md#publish-a-release). A final Homebrew upgrade verifies that distribution path.
 
-Check these behaviors for the patch covered by this guide.
+Check these behaviors.
 
 - Startup proceeds without a Documents access prompt. Select external runners through **Import Folder…** and open or refresh external logs explicitly.
 - Select **Dashboard** at the top right of the menu bar popover several times, including while the window is minimized or closed. Exactly one dashboard should open.
 - Closing the window leaves the menu bar item visible. Canceling **Quit** leaves the app running. Confirming **Quit** closes the app and removes its menu bar item.
 - Runners with an installed LaunchAgent continue running. For imported runners that have yet to migrate, the Quit dialog explains the limitation.
 - GitHub sign-in and runner management work with the required permissions. The app treats absent token scope headers as unknown permissions.
-
-On November 11, 2026, the Debug build succeeded with the Terminal command above. For v0.4.4, 37 Swift tests, 9 Python tests, PR and main CI, the notarized release, the Homebrew upgrade, and Gatekeeper all passed. The user then confirmed that five Dashboard requests opened exactly one window, closing and reopening worked, **Quit** worked, a normal restart skipped the Documents prompt, and all three preview toggles were disabled. Live checks were still pending for a new external folder import and continued operation of specific runners. The computer control tool still returned `cgWindowNotFound`, and the Xcode connector awaited permission through its menu bar icon. The CLI result verified the build, and the user supplied the interactive results.
 
 ## Refresh the dashboard and runner pool screenshots
 
