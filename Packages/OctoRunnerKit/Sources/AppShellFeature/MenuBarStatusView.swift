@@ -65,13 +65,14 @@ public struct MenuBarStatusView: View {
                 Label(health.localizedTitle(locale: locale), systemImage: health.symbolName)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(OctoTheme.secondaryText)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Local runner status", bundle: .module))
+                    .accessibilityValue(health.localizedTitle(locale: locale))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(OctoTheme.surface, in: .rect(cornerRadius: 6))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("Local runner status", bundle: .module))
         }
     }
 
@@ -103,16 +104,21 @@ public struct MenuBarStatusView: View {
                                         Text(runner.name)
                                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                             .lineLimit(1)
+                                            .truncationMode(.middle)
+                                            .help(runner.name)
                                         if monitor?.isStatusUnknown != true, let pid = runner.pid {
                                             Text("PID \(String(pid))")
                                                 .font(.system(size: 10, design: .monospaced))
                                                 .foregroundStyle(OctoTheme.secondaryText)
+                                                .fixedSize()
                                         }
                                     }
-                                    Text(runner.scopeUrlString)
+                                    Text(runner.scopeDisplayName)
                                         .font(.system(size: 10, design: .monospaced))
                                         .foregroundStyle(OctoTheme.secondaryText)
                                         .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .help(runner.scopeUrlString)
                                 }
 
                                 Spacer()
@@ -126,7 +132,7 @@ public struct MenuBarStatusView: View {
                             .background(OctoTheme.surface, in: .rect(cornerRadius: 7))
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Runner \(runner.name)")
-                            .accessibilityValue("\(currentStatus(of: runner)?.localizedBadgeTitle(locale: locale) ?? RunnerFleetHealth.unknown.localizedTitle(locale: locale)), \(runner.scopeUrlString)")
+                            .accessibilityValue("\(currentStatus(of: runner)?.localizedBadgeTitle(locale: locale) ?? RunnerFleetHealth.unknown.localizedTitle(locale: locale)), \(runner.scopeDisplayName)")
                         }
                     }
             }

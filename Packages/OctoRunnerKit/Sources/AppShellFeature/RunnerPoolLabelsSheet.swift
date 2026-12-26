@@ -36,7 +36,7 @@ struct RunnerPoolLabelsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add GitHub Label to Pool", bundle: .module).font(.title2.bold())
+            Text("Add GitHub Label to Pool", bundle: .module).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text("Select the runners that should receive this label on GitHub.", bundle: .module)
                 .foregroundStyle(OctoTheme.secondaryText)
             TextField(text: $draft) { Text("Label", bundle: .module) }
@@ -66,6 +66,7 @@ struct RunnerPoolLabelsSheet: View {
                 if request != nil { ProgressView().controlSize(.small) }
                 Spacer()
                 Button { dismiss() } label: { Text("Done", bundle: .module) }
+                    .keyboardShortcut(.cancelAction)
                     .disabled(request != nil)
                 Button {
                     request = Task {

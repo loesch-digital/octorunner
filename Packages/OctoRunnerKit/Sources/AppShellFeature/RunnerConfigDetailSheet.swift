@@ -170,6 +170,7 @@ public struct RunnerConfigDetailSheet: View {
 
             footerBar
         }
+        .announces(errorMessage ?? statusBannerMessage)
     }
 
     private var headerBar: some View {
@@ -184,6 +185,7 @@ public struct RunnerConfigDetailSheet: View {
                 HStack(spacing: 8) {
                     Text(AppLocalization.string("Runner Settings — \(runner.name)", locale: locale))
                         .font(.system(size: 16, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
                     RunnerStatusBadge(status: runner.status)
                     if runner.isImportedLocal {
                         Text(AppLocalization.string("Imported", locale: locale))
@@ -275,6 +277,7 @@ public struct RunnerConfigDetailSheet: View {
             Button(AppLocalization.string("Cancel", locale: locale)) {
                 dismiss()
             }
+            .keyboardShortcut(.cancelAction)
 
             Button {
                 prepareLabelUpdate()

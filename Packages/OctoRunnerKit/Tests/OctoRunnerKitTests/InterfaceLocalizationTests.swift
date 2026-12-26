@@ -43,7 +43,7 @@ struct InterfaceLocalizationTests {
         ("LOCAL RUNNERS", "LOKALE RUNNER"),
         ("No local runners configured yet.", "Noch keine lokalen Runner eingerichtet."),
         ("General & Labels", "Allgemein & Labels"),
-        ("Working Directory", "Arbeitsverzeichnis"),
+        ("Working Directory", "Arbeitsordner"),
         ("Runner Diagnostics", "Runner-Diagnose"),
         ("Filter log output…", "Log-Ausgabe filtern …"),
         ("Single Repository", "Einzelnes Repository"),

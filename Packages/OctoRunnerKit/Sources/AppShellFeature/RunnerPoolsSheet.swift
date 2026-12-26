@@ -39,7 +39,7 @@ struct RunnerPoolsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Edit Runner Pools", bundle: .module).font(.title2.bold())
+            Text("Edit Runner Pools", bundle: .module).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text("Organize runners from different repositories into local pools.", bundle: .module)
                 .foregroundStyle(OctoTheme.secondaryText)
             HStack(alignment: .top, spacing: 16) {
@@ -122,7 +122,7 @@ struct RunnerPoolsSheet: View {
                 }
                 Menu {
                     ForEach(availableRunners) { runner in
-                        Button("\(runner.name) · \(scopeDisplay(runner))") { _ = save { runner.pool = pool } }
+                        Button("\(runner.name) · \(runner.scopeDisplayName)") { _ = save { runner.pool = pool } }
                     }
                 } label: {
                     Text("Add Existing Runner", bundle: .module)
@@ -138,7 +138,7 @@ struct RunnerPoolsSheet: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(runner.name)
-                            Text(scopeDisplay(runner)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
+                            Text(runner.scopeDisplayName).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                         }
                         Spacer()
                         Button {
@@ -155,10 +155,6 @@ struct RunnerPoolsSheet: View {
             Button(role: .destructive) { confirmsDeletion = true } label: { Text("Delete Pool", bundle: .module) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func scopeDisplay(_ runner: RunnerEntity) -> String {
-        runner.scopeUrlString.replacingOccurrences(of: "https://github.com/", with: "")
     }
 
     private func wizardModel() -> AddRunnerWizardViewModel {

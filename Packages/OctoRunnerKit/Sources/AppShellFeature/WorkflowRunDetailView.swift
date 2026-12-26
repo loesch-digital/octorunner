@@ -32,7 +32,7 @@ struct WorkflowRunDetailView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(entry.workflowName.isEmpty ? "#\(entry.githubRunID)" : entry.workflowName)
-                        .font(.title2.bold()).lineLimit(2).help(entry.workflowName)
+                        .font(.title2.bold()).accessibilityAddTraits(.isHeader).lineLimit(2).help(entry.workflowName)
                     Text(entry.repository).font(.subheadline).textSelection(.enabled)
                     HStack {
                         Text(entry.branch).lineLimit(1).truncationMode(.middle).help(entry.branch)

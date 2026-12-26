@@ -45,6 +45,7 @@ struct RunnerMigrationConfirmation: View {
             HStack {
                 Spacer()
                 Button(role: .cancel, action: onCancel) { Text("Cancel", bundle: .module) }
+                    .keyboardShortcut(.cancelAction)
                     .accessibilityHint(Text("Closes the review without changing the runner.", bundle: .module))
                 Button(action: onConfirm) { Text("Replace GitHub Registration", bundle: .module) }
                     .buttonStyle(.borderedProminent)

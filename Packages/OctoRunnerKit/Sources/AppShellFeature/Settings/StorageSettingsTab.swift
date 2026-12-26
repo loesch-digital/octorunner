@@ -86,9 +86,10 @@ public struct StorageSettingsTab: View {
                 Stepper(value: $preferences.storagePolicy.minimumFreeSpaceGB, in: 1...1_000) {
                     LabeledContent { Text(preferences.storagePolicy.minimumFreeSpaceGB, format: .number) } label: { Text("Minimum free space (GB)", bundle: .module) }
                 }
-                .disabled(preferences.storagePolicy.pruningMode != .lowDiskSpace)
                 .accessibilityLabel(Text("Minimum free space (GB)", bundle: .module))
                 .accessibilityHint(Text("Stop automatic cleanup when this much volume capacity is available.", bundle: .module))
+                Text("Also the limit for the notification about low disk space.", bundle: .module)
+                    .font(.callout).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
             Text("Cleanup requires an unloaded LaunchAgent and no listener or worker process. Imported runners, tool caches, configuration, binaries and external Xcode caches are excluded. launchd output logs are retained.", bundle: .module)
                 .font(.callout).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)

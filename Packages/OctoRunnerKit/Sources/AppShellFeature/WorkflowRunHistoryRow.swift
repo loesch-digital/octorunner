@@ -84,6 +84,8 @@ struct WorkflowRunHistoryRow: View {
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(OctoTheme.surface, in: .rect(cornerRadius: 10))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(entry.workflowName) #\(String(entry.githubRunID))")
     }
 
     @ViewBuilder private func elapsedDuration(_ entry: WorkflowHistoryEntry) -> some View {

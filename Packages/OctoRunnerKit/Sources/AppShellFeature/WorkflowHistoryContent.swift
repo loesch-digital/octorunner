@@ -47,7 +47,7 @@ public struct WorkflowHistoryContent: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Jobs & Workflow Runs", bundle: .module).font(.title2.bold())
+                        Text("Jobs & Workflow Runs", bundle: .module).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Text("Metrics describe the loaded history window", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                     }
                     Spacer(minLength: 8)
@@ -95,6 +95,11 @@ public struct WorkflowHistoryContent: View {
                     .disabled(isLoading || !canLoadOlder)
                     .accessibilityLabel(Text("Load older runs", bundle: .module))
                     .accessibilityHint(Text("Select one repository to load its next history page", bundle: .module))
+                if repository.isEmpty, repositories.count > 1 {
+                    Text("Select one repository to load its next history page", bundle: .module)
+                        .font(.caption).foregroundStyle(OctoTheme.secondaryText)
+                        .accessibilityHidden(true)
+                }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }.background(OctoTheme.surfaceLowest)
     }

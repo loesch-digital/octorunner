@@ -54,6 +54,7 @@ struct RunnerMigrationRecoveryView: View {
                 if isWorking { ProgressView().controlSize(.small) }
                 Spacer()
                 Button { dismiss() } label: { Text("Close", bundle: .module) }
+                    .keyboardShortcut(.cancelAction)
                     .accessibilityHint(Text("Closes the recovery instructions.", bundle: .module))
                 if let discard {
                     Button(action: discard) { Text("Discard Preparation", bundle: .module) }

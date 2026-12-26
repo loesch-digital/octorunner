@@ -1,6 +1,54 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "Also the limit for the notification about low disk space.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Gilt auch für die Mitteilung bei wenig freiem Speicherplatz."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Also the limit for the notification about low disk space."
+            }
+          }
+        }
+      },
+      "Lines: %lld": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Zeilen: %lld"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Lines: %lld"
+            }
+          }
+        }
+      },
+      "No log entries yet.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Noch keine Logeinträge."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "No log entries yet."
+            }
+          }
+        }
+      },
       "Signing out removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running.": {
         "localizations": {
           "de": {
@@ -5312,7 +5360,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registriert OctoRunner als Anmeldeobjekt für deinen macOS-Account."
+            "value": "Registriert OctoRunner als Anmeldeobjekt für dein macOS-Konto."
           }
         },
         "en": {
@@ -5992,7 +6040,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Protokoll"
+            "value": "Live-Log"
           }
         },
         "en": {
@@ -6740,7 +6788,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kennzahlen beziehen sich auf die geladene Historie"
+            "value": "Kennzahlen beziehen sich auf den geladenen Verlauf"
           }
         },
         "en": {
@@ -6774,7 +6822,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Workflow-Historie aktualisieren"
+            "value": "Workflow-Verlauf aktualisieren"
           }
         },
         "en": {
@@ -6808,7 +6856,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historie wird geladen"
+            "value": "Verlauf wird geladen"
           }
         },
         "en": {
@@ -7199,7 +7247,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Workflow-Historie durchsuchen"
+            "value": "Workflow-Verlauf durchsuchen"
           }
         },
         "en": {
@@ -7318,7 +7366,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historienquellen"
+            "value": "Verlaufsquellen"
           }
         },
         "en": {
@@ -7369,7 +7417,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusätzliches Repository für die Historie"
+            "value": "Zusätzliches Repository für den Verlauf"
           }
         },
         "en": {
@@ -7386,7 +7434,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Repository für den aktiven GitHub-Account eingeben"
+            "value": "Ein Repository für das aktive GitHub-Konto eingeben"
           }
         },
         "en": {
@@ -7420,7 +7468,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repository zur Historie hinzufügen"
+            "value": "Repository zum Verlauf hinzufügen"
           }
         },
         "en": {
@@ -7437,7 +7485,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speichert das Repository für den aktiven Account und lädt aktuelle Läufe"
+            "value": "Speichert das Repository für das aktive Konto und lädt aktuelle Läufe"
           }
         },
         "en": {
@@ -7488,7 +7536,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt diese Quelle aus dem automatischen Abgleich; gespeicherte Historie bleibt erhalten"
+            "value": "Entfernt diese Quelle aus dem automatischen Abgleich; der gespeicherte Verlauf bleibt erhalten"
           }
         },
         "en": {
@@ -7505,7 +7553,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusätzliche Repository-Quellen für den aktiven Account verwalten"
+            "value": "Zusätzliche Repository-Quellen für das aktive Konto verwalten"
           }
         },
         "en": {
@@ -7522,7 +7570,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub-Account verbinden, um Workflow-Historie zu laden"
+            "value": "GitHub-Konto verbinden, um den Workflow-Verlauf zu laden"
           }
         },
         "en": {
@@ -7539,7 +7587,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diesen GitHub-Account erneut verbinden, um Historie zu laden"
+            "value": "Dieses GitHub-Konto erneut verbinden, um den Verlauf zu laden"
           }
         },
         "en": {
@@ -7607,7 +7655,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historie konnte nicht geladen werden; gespeicherte Beobachtungen bleiben verfügbar"
+            "value": "Verlauf konnte nicht geladen werden; gespeicherte Beobachtungen bleiben verfügbar"
           }
         },
         "en": {
@@ -7646,7 +7694,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Account ist nicht mehr verbunden."
+            "value": "Dieses Konto ist nicht mehr verbunden."
           }
         }
       }
@@ -7662,7 +7710,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Account wurde während der Abmeldung geändert. Prüfe ihn und versuche es erneut."
+            "value": "Dieses Konto wurde während der Abmeldung geändert. Prüfe es und versuche es erneut."
           }
         }
       }
@@ -7678,7 +7726,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Zugangsdaten konnten nicht aus dem Schlüsselbund entfernt werden. Der Account bleibt verbunden; bitte versuche es erneut."
+            "value": "Die Zugangsdaten konnten nicht aus dem Schlüsselbund entfernt werden. Das Konto bleibt verbunden; bitte versuche es erneut."
           }
         }
       }
@@ -7694,7 +7742,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Account-Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut."
+            "value": "Die Kontoänderungen konnten nicht gespeichert werden. Bitte versuche es erneut."
           }
         }
       }
@@ -7742,7 +7790,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ausgewählter Account"
+            "value": "Ausgewähltes Konto"
           }
         }
       }
@@ -7870,7 +7918,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account verwenden"
+            "value": "Konto verwenden"
           }
         }
       }
@@ -7886,7 +7934,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wählt diesen Account für GitHub-API-Anfragen aus, ohne Runner zu stoppen."
+            "value": "Wählt dieses Konto für GitHub-API-Anfragen aus, ohne Runner zu stoppen."
           }
         }
       }
@@ -7934,7 +7982,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragt vor dem Entfernen dieses Accounts und seiner lokalen Zugangsdaten nach. Runner-Dienste laufen weiter."
+            "value": "Fragt vor dem Entfernen dieses Kontos und seiner lokalen Zugangsdaten nach. Runner-Dienste laufen weiter."
           }
         }
       }
@@ -7950,7 +7998,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub-Account verbinden …"
+            "value": "GitHub-Konto verbinden …"
           }
         }
       }
@@ -7982,7 +8030,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine GitHub-Accounts verbunden. Verbinde einen Account, um Runner zu verwalten und den Workflow-Verlauf zu laden."
+            "value": "Keine GitHub-Konten verbunden. Verbinde ein Konto, um Runner zu verwalten und den Workflow-Verlauf zu laden."
           }
         }
       }
@@ -8014,7 +8062,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verbundene GitHub-Accounts"
+            "value": "Verbundene GitHub-Konten"
           }
         }
       }
@@ -8030,7 +8078,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der ausgewählte Account wird für GitHub-Anfragen verwendet. Sein Token wird bei Verwendung geprüft; die Auswahl allein bestätigt keine aktuellen Berechtigungen."
+            "value": "Das ausgewählte Konto wird für GitHub-Anfragen verwendet. Sein Token wird bei Verwendung geprüft; die Auswahl allein bestätigt keine aktuellen Berechtigungen."
           }
         }
       }
@@ -8062,7 +8110,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melde dich mit derselben GitHub-Identität an, um Zugangsdaten zu ersetzen. Eine andere Identität wird als eigener Account hinzugefügt."
+            "value": "Melde dich mit derselben GitHub-Identität an, um Zugangsdaten zu ersetzen. Eine andere Identität wird als eigenes Konto hinzugefügt."
           }
         }
       }
@@ -8110,7 +8158,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt den bestätigten Account und seine lokalen Zugangsdaten. Der Zugriff auf GitHub wird nicht widerrufen."
+            "value": "Entfernt das bestätigte Konto und seine lokalen Zugangsdaten. Der Zugriff auf GitHub wird nicht widerrufen."
           }
         }
       }
@@ -8261,7 +8309,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jobmeldungen prüfen aktuelle GitHub-Läufe, während OctoRunner läuft. Die erste Prüfung erfasst die Ausgangslage. Repositories für Organisationsrunner lassen sich unter Jobs → Historienquellen hinzufügen."
+            "value": "Jobmeldungen prüfen aktuelle GitHub-Läufe, während OctoRunner läuft. Die erste Prüfung erfasst die Ausgangslage. Repositories für Organisationsrunner lassen sich unter Jobs → Verlaufsquellen hinzufügen."
           }
         }
       }
@@ -8958,7 +9006,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aus der geladenen GitHub-Historie; die Runner-Verfügbarkeit ist davon unabhängig."
+            "value": "Aus dem geladenen GitHub-Verlauf; die Runner-Verfügbarkeit ist davon unabhängig."
           }
         }
       }
@@ -9701,7 +9749,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lokale App- und Runner-Ereignisse, neueste zuerst. Filter und Suche berücksichtigen die gespeicherte Historie."
+            "value": "Lokale App- und Runner-Ereignisse, neueste zuerst. Filter und Suche berücksichtigen den gespeicherten Verlauf."
           }
         }
       }
@@ -9989,7 +10037,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die gesamte gespeicherte Historie durchsuchen, ohne Ereignisse zu ändern."
+            "value": "Den gesamten gespeicherten Verlauf durchsuchen, ohne Ereignisse zu ändern."
           }
         }
       }
@@ -10753,7 +10801,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registrierten Runner oder Runner aus der gespeicherten Historie auswählen."
+            "value": "Registrierten Runner oder Runner aus dem gespeicherten Verlauf auswählen."
           }
         },
         "en": {
@@ -11866,7 +11914,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kehrt zur Workflow-Historie zurück"
+            "value": "Kehrt zum Workflow-Verlauf zurück"
           }
         }
       }
@@ -13199,7 +13247,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arbeitsverzeichnis"
+            "value": "Arbeitsordner"
           }
         }
       }
@@ -13335,7 +13383,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arbeitsverzeichnis & APFS-Dateisystem"
+            "value": "Arbeitsordner & APFS-Dateisystem"
           }
         }
       }
@@ -13386,7 +13434,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Job-Arbeitsverzeichnis (_work)"
+            "value": "Job-Arbeitsordner (_work)"
           }
         }
       }
@@ -13850,23 +13898,6 @@
         }
       }
     },
-    "READY": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "READY"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BEREIT"
-          }
-        }
-      }
-    },
     "FOR GITHUB ACTIONS": {
       "extractionState": "manual",
       "localizations": {
@@ -14168,7 +14199,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopiert die vollständige Warnung der Workflow-Historie in die Zwischenablage"
+            "value": "Kopiert die vollständige Warnung des Workflow-Verlaufs in die Zwischenablage"
           }
         }
       }
@@ -15665,23 +15696,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dienst-ID: %@"
-          }
-        }
-      }
-    },
-    "%lld lines": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld lines"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Zeilen"
           }
         }
       }
