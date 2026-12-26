@@ -148,9 +148,106 @@ struct WorkspaceCleanerTests {
         try FileManager.default.createDirectory(at: root.appending(path: "_work"), withIntermediateDirectories: true)
         let linkedRunner = ManagedStorageRunner(id: UUID(), root: root, serviceLabel: "io.octorunner.agent.fixture")
         let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: nestedBase)
-        await #expect(throws: CocoaError.self) {
-            try await cleaner.inspect(runners: [linkedRunner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        let snapshot = try await cleaner.inspect(runners: [linkedRunner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(snapshot.candidates.isEmpty && snapshot.logicalBytesByCategory.isEmpty)
+        #expect(snapshot.incompleteRunnerIDs == [linkedRunner.id])
+    }
+
+    @Test("One huge or broken runner does not stop measuring and cleaning the others")
+    func incompleteRunner() async throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        let large = fixture.base.appending(path: "large")
+        let old = [FileAttributeKey.modificationDate: now.addingTimeInterval(-3_000_000)]
+        for index in 0..<20 {
+            let file = large.appending(path: "_work/huge/file-\(index)")
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([1]).write(to: file)
+            try FileManager.default.setAttributes(old, ofItemAtPath: file.path)
         }
+        try FileManager.default.setAttributes(old, ofItemAtPath: large.appending(path: "_work/huge").path)
+        let largeRunner = ManagedStorageRunner(id: UUID(), root: large, serviceLabel: "fixture")
+        let missing = ManagedStorageRunner(id: UUID(), root: fixture.base.appending(path: "missing"), serviceLabel: "fixture")
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base, maximumEntries: 10)
+        let snapshot = try await cleaner.inspect(runners: [largeRunner, missing, fixture.runner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(snapshot.incompleteRunnerIDs == [largeRunner.id, missing.id])
+        #expect(Set(snapshot.candidates.map(\.runnerID)) == [fixture.runner.id])
+        #expect(snapshot.candidates.count == 2)
+    }
+
+    @Test("Cleaning one item measures only that item again")
+    func boundedRevalidation() async throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        for index in 0..<50 {
+            try Data([1]).write(to: fixture.root.appending(path: "_work/_tool/file-\(index)"))
+        }
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base)
+        let snapshot = try await cleaner.inspect(runners: [fixture.runner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        let before = await cleaner.measuredEntries
+        let report = try await cleaner.clean(snapshot.candidates, runners: [fixture.runner], checker: StorageStoppedChecker(stopped: true), workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(report.removedCount == 2)
+        // The log and the workspace with its one file, each twice.
+        #expect(await cleaner.measuredEntries - before == 6)
+    }
+
+    @Test("An item that cannot be removed is skipped and later items are still cleaned")
+    func failingItem() async throws {
+        let fixture = try StorageFixture(now: now)
+        let locked = fixture.root.appending(path: "_work/repo")
+        defer {
+            _ = chmod(locked.path, 0o700)
+            fixture.remove()
+        }
+        let old = [FileAttributeKey.modificationDate: now.addingTimeInterval(-4_000_000)]
+        for path in ["_work/repo/data", "_work/repo"] {
+            try FileManager.default.setAttributes(old, ofItemAtPath: fixture.root.appending(path: path).path)
+        }
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base)
+        let snapshot = try await cleaner.inspect(runners: [fixture.runner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(snapshot.candidates.first?.relativePath == "_work/repo")
+        try #require(chmod(locked.path, 0o500) == 0)
+        let report = try await cleaner.clean(snapshot.candidates, runners: [fixture.runner], checker: StorageStoppedChecker(stopped: true), workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(report.removedCount == 1 && report.skippedCount == 1)
+        #expect(!FileManager.default.fileExists(atPath: fixture.root.appending(path: "_diag/Runner_old.log").path))
+    }
+
+    /// Creates its own small disk image, so it needs hdiutil and stays off machines where that is unwanted.
+    @Test("Files on a volume mounted inside a workspace are never deleted",
+          .enabled(if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"))
+    func mountedVolume() async throws {
+        let fixture = try StorageFixture(now: now)
+        defer { fixture.remove() }
+        let mount = fixture.root.appending(path: "_work/repo/mounted")
+        let image = fixture.base.appending(path: "volume.dmg")
+        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+        func hdiutil(_ arguments: [String]) throws {
+            let process = Process()
+            process.executableURL = URL(filePath: "/usr/bin/hdiutil")
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            try #require(process.terminationStatus == 0)
+        }
+        try hdiutil(["create", "-size", "5m", "-fs", "HFS+", "-volname", "OctoFixture", image.path])
+        try hdiutil(["attach", image.path, "-mountpoint", mount.path, "-nobrowse"])
+        defer { try? hdiutil(["detach", mount.path, "-force"]) }
+        let kept = mount.appending(path: "keep")
+        try Data([1]).write(to: kept)
+        let old = [FileAttributeKey.modificationDate: now.addingTimeInterval(-4_000_000)]
+        for url in [kept, mount, fixture.root.appending(path: "_work/repo")] {
+            try FileManager.default.setAttributes(old, ofItemAtPath: url.path)
+        }
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base)
+        let snapshot = try await cleaner.inspect(runners: [fixture.runner], workspaceAgeDays: 7, logRetentionDays: 14, now: now)
+        #expect(snapshot.candidates.map(\.relativePath) == ["_diag/Runner_old.log"])
+        #expect(snapshot.incompleteRunnerIDs == [fixture.runner.id])
+        let parent = RunnerDirectoryFiles.openDirectory(fixture.root.appending(path: "_work"))
+        defer { close(parent) }
+        let workspace = try #require(RunnerDirectoryFiles.info("repo", in: parent))
+        #expect(throws: POSIXError.self) { try RunnerDirectoryFiles.remove("repo", in: parent, expected: workspace) }
+        #expect(FileManager.default.fileExists(atPath: kept.path))
     }
 
     @Test("A change during the final asynchronous runner check is revalidated")

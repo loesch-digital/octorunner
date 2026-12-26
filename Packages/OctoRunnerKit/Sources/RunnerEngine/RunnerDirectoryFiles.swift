@@ -65,7 +65,10 @@ enum RunnerDirectoryFiles {
             defer { close(directory) }
             guard sameFile(info(of: directory), as: expected) else { return false }
             for child in try names(in: directory) {
-                if let info = info(child, in: directory) { try remove(child, in: directory, expected: info) }
+                guard let info = info(child, in: directory) else { continue }
+                // Another device means a mounted volume. Its files are not ours to delete.
+                guard info.st_dev == expected.st_dev else { throw POSIXError(.EXDEV) }
+                try remove(child, in: directory, expected: info)
             }
         }
         guard sameFile(info(name, in: parent), as: expected) else { return false }

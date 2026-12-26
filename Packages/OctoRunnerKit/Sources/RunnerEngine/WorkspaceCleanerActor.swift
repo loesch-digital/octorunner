@@ -1,3 +1,4 @@
+import CoreModels
 import Foundation
 import Darwin
 import SyncKit
@@ -9,64 +10,82 @@ public actor WorkspaceCleanerActor {
     private var isCleaning = false
     private typealias FileMetadata = (directory: Bool, bytes: Int64, modified: Date, inode: UInt64, device: Int32)
 
-    public nonisolated static var managedBaseDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "io.octorunner.macos/runners", directoryHint: .isDirectory)
-    }
+    public nonisolated static var managedBaseDirectory: URL { AppIdentity.managedRunnersDirectory }
 
-    public init(baseRunnersDirectory: URL? = nil, baseWorkspacesDirectory: URL? = nil) {
+    /// Applies to each item in a work or log folder, so one huge checkout cannot stop the rest.
+    private let maximumEntries: Int
+    /// Counts measured files and folders for tests.
+    private(set) var measuredEntries = 0
+
+    public init(baseRunnersDirectory: URL? = nil, baseWorkspacesDirectory: URL? = nil, maximumEntries: Int = 5_000_000) {
         base = baseRunnersDirectory ?? Self.managedBaseDirectory
         workspaceBase = baseWorkspacesDirectory ?? RunnerWorkspaceDirectory.base
         self.baseRunnersDirectory = base
+        self.maximumEntries = maximumEntries
+    }
+
+    private struct Ages {
+        let workspace: Int
+        let log: Int
+        let now: Date
     }
 
     public func inspect(runners: [ManagedStorageRunner], workspaceAgeDays: Int, logRetentionDays: Int, now: Date = .now) throws -> StorageUsageSnapshot {
+        let ages = Ages(workspace: workspaceAgeDays, log: logRetentionDays, now: now)
         var totals: [String: Int64] = [:]
         var candidates: [StorageCleanupCandidate] = []
+        var incomplete: Set<UUID> = []
         for runner in runners {
-            try Task.checkCancellation()
-            var budget = 100_000
-            let root = try validatedRoot(runner)
-            let directories = [("_work", workspaceDirectory(for: root)), ("_diag", root.appending(path: "_diag"))]
-            for (folder, parent) in directories {
-                let directory = RunnerDirectoryFiles.openDirectory(parent)
-                guard directory >= 0 else { continue }
-                defer { close(directory) }
-                let children = try RunnerDirectoryFiles.names(in: directory)
-                let newestLog = folder == "_diag" ? children.filter(isDiagnosticLog)
-                    .compactMap { name -> (String, Date)? in
-                        guard let info = metadata(RunnerDirectoryFiles.info(name, in: directory)), !info.directory else { return nil }
-                        return (name, info.modified)
-                    }.max(by: { $0.1 < $1.1 })?.0 : nil
-                for name in children {
-                    var caches: [(path: [String], info: FileMetadata)] = []
-                    let cachePath = folder == "_work" && !name.hasPrefix("_") && isWorkspace(name) ? [name] : nil
-                    guard let info = try measure(name, in: directory, budget: &budget, depth: 0,
-                        cachePath: cachePath, caches: &caches) else { continue }
-                    let category = folder == "_diag" ? "logs" : name == "_actions" ? "actions" : name == "_temp" ? "temporary" : "workspaces"
-                    let sum = (totals[category] ?? 0).addingReportingOverflow(info.bytes)
-                    guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
-                    totals[category] = sum.partialValue
-                    let age = folder == "_diag" ? logRetentionDays : workspaceAgeDays
-                    let allowed = folder == "_diag"
-                        ? !info.directory && isDiagnosticLog(name) && name != newestLog
-                        : info.directory && isWorkspace(name)
-                    let expiration = cutoff(days: age, now: now)
-                    // A stale workspace covers its caches. Otherwise, each old cache can expire independently.
-                    let eligible = allowed && info.modified < expiration ? [(path: [name], info: info)]
-                        : caches.filter { $0.info.modified < expiration }
-                    for item in eligible {
-                        let path = item.path.reduce(parent) { $0.appending(path: $1) }
-                        candidates.append(StorageCleanupCandidate(runnerID: runner.id,
-                            relativePath: ([folder] + item.path).joined(separator: "/"),
-                            absolutePath: path.path(percentEncoded: false), category: category,
-                            logicalBytes: item.info.bytes, modifiedAt: item.info.modified,
-                            inode: item.info.inode, device: item.info.device))
-                    }
+            for folder in ["_work", "_diag"] {
+                do {
+                    let complete = try inspect(folder, of: runner, ages: ages, totals: &totals, candidates: &candidates)
+                    if !complete { incomplete.insert(runner.id) }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    incomplete.insert(runner.id)
                 }
             }
         }
-        return StorageUsageSnapshot(logicalBytesByCategory: totals, candidates: candidates.sorted { $0.modifiedAt < $1.modifiedAt }, observedAt: now)
+        return StorageUsageSnapshot(logicalBytesByCategory: totals, candidates: candidates.sorted { $0.modifiedAt < $1.modifiedAt },
+            observedAt: now, incompleteRunnerIDs: incomplete)
+    }
+
+    /// Returns false when an item could not be measured. Such an item is never a candidate.
+    private func inspect(_ folder: String, of runner: ManagedStorageRunner, ages: Ages, totals: inout [String: Int64],
+                         candidates: inout [StorageCleanupCandidate]) throws -> Bool {
+        try Task.checkCancellation()
+        let parent = try directory(folder, in: validatedRoot(runner))
+        let directory = RunnerDirectoryFiles.openDirectory(parent)
+        guard directory >= 0 else { return true }
+        defer { close(directory) }
+        let children = try RunnerDirectoryFiles.names(in: directory)
+        let newestLog = folder == "_diag" ? newestLog(children, in: directory) : nil
+        var complete = true
+        for name in children {
+            var caches: [(path: [String], info: FileMetadata)] = []
+            let cachePath = folder == "_work" && !name.hasPrefix("_") && isWorkspace(name) ? [name] : nil
+            var eligible: [(path: [String], info: FileMetadata)] = []
+            do {
+                var budget = maximumEntries
+                guard let info = try measure(name, in: directory, budget: &budget, depth: 0,
+                    cachePath: cachePath, caches: &caches) else { continue }
+                let category = category(folder, name)
+                let sum = (totals[category] ?? 0).addingReportingOverflow(info.bytes)
+                guard !sum.overflow else { throw CocoaError(.fileReadTooLarge) }
+                totals[category] = sum.partialValue
+                if mayExpire(name, in: folder, isDirectory: info.directory, newestLog: newestLog),
+                   info.modified < expiration(folder, ages) { eligible = [([name], info)] }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                complete = false
+            }
+            // A stale workspace covers its caches. Otherwise, each old cache can expire independently.
+            if eligible.isEmpty { eligible = caches.filter { $0.info.modified < expiration(folder, ages) } }
+            candidates += eligible.map { candidate($0.path, info: $0.info, folder: folder, parent: parent, runner: runner) }
+        }
+        return complete
     }
 
     public func clean(_ candidates: [StorageCleanupCandidate], runners: [ManagedStorageRunner], checker: any StorageRunnerStateChecking,
@@ -74,6 +93,7 @@ public actor WorkspaceCleanerActor {
         guard !isCleaning else { return StorageCleanupReport(removedCount: 0, removedLogicalBytes: 0, skippedCount: candidates.count) }
         isCleaning = true
         defer { isCleaning = false }
+        let ages = Ages(workspace: workspaceAgeDays, log: logRetentionDays, now: now)
         var removed = 0, skipped = 0
         var bytes: Int64 = 0
         let groups = Dictionary(grouping: runners, by: \.id)
@@ -84,40 +104,99 @@ public actor WorkspaceCleanerActor {
                 guard let available = try freshURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage else { throw CocoaError(.fileReadUnknown) }
                 if available >= threshold { skipped += candidates.count - index; break }
             }
-            guard let matches = groups[candidate.runnerID], matches.count == 1, let runner = matches.first,
-                  (try? await checker.isStopped(runner)) == true else {
+            do {
+                // The preview is not authority: recompute identity, age and protected
+                // paths after suspension, immediately before each mutation.
+                guard let matches = groups[candidate.runnerID], matches.count == 1, let runner = matches.first,
+                      try await checker.isStopped(runner), try isUnchanged(candidate, runner: runner, ages: ages),
+                      try await checker.isStopped(runner), try isUnchanged(candidate, runner: runner, ages: ages),
+                      try remove(candidate, runner: runner) else {
+                    try Task.checkCancellation()
+                    skipped += 1
+                    continue
+                }
+                removed += 1
+                bytes += candidate.logicalBytes
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // One item that cannot be removed must not protect all later ones.
                 try Task.checkCancellation()
-                skipped += 1; continue
+                skipped += 1
             }
-            try Task.checkCancellation()
-            // The preview is not authority: recompute identity, age and protected
-            // paths after suspension, immediately before each mutation.
-            let fresh = try inspect(runners: [runner], workspaceAgeDays: workspaceAgeDays, logRetentionDays: logRetentionDays, now: now)
-            guard let current = fresh.candidates.first(where: { $0.id == candidate.id }),
-                  current.modifiedAt == candidate.modifiedAt, current.logicalBytes == candidate.logicalBytes else { skipped += 1; continue }
-            guard (try? await checker.isStopped(runner)) == true else {
-                try Task.checkCancellation()
-                skipped += 1; continue
-            }
-            let finalSnapshot = try inspect(runners: [runner], workspaceAgeDays: workspaceAgeDays, logRetentionDays: logRetentionDays, now: now)
-            guard let unchanged = finalSnapshot.candidates.first(where: { $0.id == current.id }),
-                  unchanged.modifiedAt == current.modifiedAt, unchanged.logicalBytes == current.logicalBytes else { skipped += 1; continue }
-            let root = try validatedRoot(runner)
-            let components = current.relativePath.split(separator: "/").map(String.init)
-            guard let name = components.last else { skipped += 1; continue }
-            let parent = components.first == "_work" ? workspaceDirectory(for: root) : root.appending(path: "_diag")
-            let container = components.dropFirst().dropLast().reduce(parent) { $0.appending(path: $1) }
-            let directory = RunnerDirectoryFiles.openDirectory(container)
-            guard directory >= 0 else { skipped += 1; continue }
-            defer { close(directory) }
-            try Task.checkCancellation()
-            guard let final = RunnerDirectoryFiles.info(name, in: directory),
-                  final.st_ino == current.inode, final.st_dev == current.device,
-                  try RunnerDirectoryFiles.remove(name, in: directory, expected: final) else { skipped += 1; continue }
-            removed += 1
-            bytes += current.logicalBytes
         }
         return StorageCleanupReport(removedCount: removed, removedLogicalBytes: bytes, skippedCount: skipped)
+    }
+
+    /// Measures only the candidate itself again.
+    private func isUnchanged(_ candidate: StorageCleanupCandidate, runner: ManagedStorageRunner, ages: Ages) throws -> Bool {
+        try Task.checkCancellation()
+        let components = candidate.relativePath.split(separator: "/").map(String.init)
+        guard let folder = components.first, let name = components.last, components.count > 1 else { return false }
+        let path = Array(components.dropFirst())
+        let parent = try directory(folder, in: validatedRoot(runner))
+        let container = RunnerDirectoryFiles.openDirectory(path.dropLast().reduce(parent) { $0.appending(path: $1) })
+        guard container >= 0 else { return false }
+        defer { close(container) }
+        var caches: [(path: [String], info: FileMetadata)] = []
+        var budget = maximumEntries
+        guard let info = try measure(name, in: container, budget: &budget, depth: 0, cachePath: nil, caches: &caches) else { return false }
+        if path.count == 1 {
+            let newestLog = folder == "_diag" ? newestLog(try RunnerDirectoryFiles.names(in: container), in: container) : nil
+            guard mayExpire(name, in: folder, isDirectory: info.directory, newestLog: newestLog) else { return false }
+        } else {
+            guard folder == "_work", info.directory, isBuildCache(path) else { return false }
+        }
+        return info.modified < expiration(folder, ages) && info.modified == candidate.modifiedAt
+            && info.bytes == candidate.logicalBytes && info.inode == candidate.inode && info.device == candidate.device
+    }
+
+    private func remove(_ candidate: StorageCleanupCandidate, runner: ManagedStorageRunner) throws -> Bool {
+        let components = candidate.relativePath.split(separator: "/").map(String.init)
+        guard let folder = components.first, let name = components.last else { return false }
+        let parent = try directory(folder, in: validatedRoot(runner))
+        let container = RunnerDirectoryFiles.openDirectory(components.dropFirst().dropLast().reduce(parent) { $0.appending(path: $1) })
+        guard container >= 0 else { return false }
+        defer { close(container) }
+        guard let final = RunnerDirectoryFiles.info(name, in: container),
+              final.st_ino == candidate.inode, final.st_dev == candidate.device else { return false }
+        return try RunnerDirectoryFiles.remove(name, in: container, expected: final)
+    }
+
+    private func candidate(_ path: [String], info: FileMetadata, folder: String, parent: URL,
+                           runner: ManagedStorageRunner) -> StorageCleanupCandidate {
+        StorageCleanupCandidate(runnerID: runner.id, relativePath: ([folder] + path).joined(separator: "/"),
+            absolutePath: path.reduce(parent) { $0.appending(path: $1) }.path(percentEncoded: false),
+            category: category(folder, path[0]), logicalBytes: info.bytes, modifiedAt: info.modified,
+            inode: info.inode, device: info.device)
+    }
+
+    private func directory(_ folder: String, in root: URL) -> URL {
+        folder == "_work" ? workspaceDirectory(for: root) : root.appending(path: "_diag")
+    }
+
+    private func category(_ folder: String, _ name: String) -> String {
+        folder == "_diag" ? "logs" : name == "_actions" ? "actions" : name == "_temp" ? "temporary" : "workspaces"
+    }
+
+    private func mayExpire(_ name: String, in folder: String, isDirectory: Bool, newestLog: String?) -> Bool {
+        folder == "_diag" ? !isDirectory && isDiagnosticLog(name) && name != newestLog : isDirectory && isWorkspace(name)
+    }
+
+    private func expiration(_ folder: String, _ ages: Ages) -> Date {
+        cutoff(days: folder == "_diag" ? ages.log : ages.workspace, now: ages.now)
+    }
+
+    private func newestLog(_ names: [String], in directory: Int32) -> String? {
+        names.filter(isDiagnosticLog).compactMap { name -> (String, Date)? in
+            guard let info = metadata(RunnerDirectoryFiles.info(name, in: directory)), !info.directory else { return nil }
+            return (name, info.modified)
+        }.max { $0.1 < $1.1 }?.0
+    }
+
+    private func isBuildCache(_ path: [String]) -> Bool {
+        guard let workspace = path.first, !workspace.hasPrefix("_"), isWorkspace(workspace) else { return false }
+        return (path.count == 2 && path[1] == "SPMCache") || (path.count == 3 && path[1] == "DerivedData")
     }
 
     private func validatedRoot(_ runner: ManagedStorageRunner) throws -> URL {
@@ -185,9 +264,12 @@ public actor WorkspaceCleanerActor {
                          cachePath: [String]?, caches: inout [(path: [String], info: FileMetadata)]) throws -> FileMetadata? {
         try Task.checkCancellation()
         budget -= 1
+        measuredEntries += 1
         guard budget >= 0, depth <= 64 else { throw CocoaError(.fileReadTooLarge) }
         guard let attributes = RunnerDirectoryFiles.info(name, in: directory),
               var info = metadata(attributes) else { return nil }
+        // A mounted volume can hold files that no runner created. Leave the item that contains it alone.
+        guard attributes.st_dev == RunnerDirectoryFiles.info(of: directory)?.st_dev else { throw POSIXError(.EXDEV) }
         if info.directory {
             let childDirectory = RunnerDirectoryFiles.openChild(name, in: directory)
             guard childDirectory >= 0 else { return nil }
@@ -204,9 +286,7 @@ public actor WorkspaceCleanerActor {
                 }
             }
         }
-        if let cachePath, info.directory,
-           (cachePath.count == 2 && cachePath[1] == "SPMCache") ||
-           (cachePath.count == 3 && cachePath[1] == "DerivedData") {
+        if let cachePath, info.directory, isBuildCache(cachePath) {
             caches.append((cachePath, info))
         }
         return info

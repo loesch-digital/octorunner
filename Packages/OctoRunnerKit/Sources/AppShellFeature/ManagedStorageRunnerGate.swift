@@ -34,8 +34,8 @@ final class ManagedStorageRunnerGate: StorageRunnerStateChecking {
               matches.count == 1, let model = matches.first, !model.isImportedLocal,
               let path = model.rootDirectoryPath,
               LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: URL(fileURLWithPath: path)) == LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: runner.root),
-              model.serviceLabel == runner.serviceLabel,
-              model.serviceLabel == RunnerServiceLabel.forRunner(named: model.name) else { return false }
+              // Older entries store the label with capitals. The service always uses the normalized one.
+              runner.serviceLabel == RunnerServiceLabel.forRunner(named: model.name) else { return false }
         return true
     }
 }

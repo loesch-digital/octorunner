@@ -31,6 +31,10 @@ public struct StorageSettingsTab: View {
                     Text(snapshot.observedAt, format: .dateTime.year().month().day().hour().minute())
                         .font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 }
+                if maintenance.snapshot?.incompleteRunnerIDs.isEmpty == false {
+                    Text("Some runner folders could not be measured completely. Cleanup leaves them unchanged.", bundle: .module)
+                        .font(.callout).foregroundStyle(OctoTheme.warningOrange).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Button { analyze() } label: { Text("Analyze storage", bundle: .module) }
                         .accessibilityLabel(Text("Analyze storage", bundle: .module))
@@ -61,7 +65,7 @@ public struct StorageSettingsTab: View {
                     LabeledContent { Text(report.skippedCount, format: .number) } label: { Text("Items skipped", bundle: .module) }
                 }
             }
-            SettingsCard("Cleanup policy", symbol: "slider.horizontal.3", subtitle: "Automatic cleanup checks every ten minutes while OctoRunner is open.") {
+            SettingsCard("Cleanup policy", symbol: "slider.horizontal.3", subtitle: "Automatic cleanup checks once an hour while OctoRunner is open. It can clean only stopped runners, not runners with a loaded LaunchAgent.") {
                 Picker(selection: $preferences.storagePolicy.pruningMode) {
                     Text("Manual only", bundle: .module).tag(WorkspacePruningMode.manual)
                     Text("Remove old data automatically", bundle: .module).tag(WorkspacePruningMode.olderThanDays)

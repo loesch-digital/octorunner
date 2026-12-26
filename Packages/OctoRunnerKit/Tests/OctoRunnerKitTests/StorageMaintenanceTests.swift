@@ -1,7 +1,8 @@
 import CoreModels
 import Foundation
-import RunnerEngine
+@testable import RunnerEngine
 import SwiftData
+import TelemetryKit
 import Testing
 @testable import AppShellFeature
 
@@ -34,7 +35,7 @@ struct StorageMaintenanceTests {
         #expect(controller.snapshot?.logicalBytesByCategory.isEmpty == true)
     }
 
-    @Test("A missing runner root stops cleanup, clears the preview and records a failure audit")
+    @Test("A missing runner root is reported as not measured and nothing is removed")
     func missingRoot() async throws {
         let fixture = try StorageFixture(now: .now)
         defer { fixture.remove() }
@@ -47,11 +48,42 @@ struct StorageMaintenanceTests {
         await controller.refresh(in: container.mainContext)
         try FileManager.default.removeItem(at: fixture.root)
         await controller.clean(in: container.mainContext)
-        #expect(controller.failed && controller.snapshot == nil)
-        let entries = try container.mainContext.fetch(FetchDescriptor<AuditLogEntity>())
-        #expect(entries.contains { $0.title == "Storage cleanup failed" })
+        #expect(controller.lastReport?.removedCount == 0 && controller.lastReport?.skippedCount == 2)
         await controller.refresh(in: container.mainContext)
-        #expect(controller.failed && !controller.isBusy)
+        #expect(controller.snapshot?.incompleteRunnerIDs == [fixture.runner.id])
+        #expect(!controller.failed && !controller.isBusy)
+    }
+
+    @Test("Automatic cleanup neither measures nor records anything for running runners or while space is sufficient",
+          arguments: [WorkspacePruningMode.olderThanDays, .lowDiskSpace])
+    func automaticCleanupIsIdle(mode: WorkspacePruningMode) async throws {
+        let fixture = try StorageFixture(now: .now)
+        defer { fixture.remove() }
+        let preferences = AppPreferencesStore(defaults: try TestDefaults.make())
+        preferences.storagePolicy.pruningMode = mode
+        let cleaner = WorkspaceCleanerActor(baseRunnersDirectory: fixture.base)
+        let controller = StorageMaintenanceController(preferences: preferences, cleaner: cleaner,
+            stateChecker: StorageFixedChecker(stopped: mode == .lowDiskSpace), capacity: PlentifulVolume())
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        container.mainContext.insert(RunnerEntity(id: fixture.runner.id, name: "fixture", scopeUrl: URL(string: "https://github.com/example/repo")!, workDirectory: fixture.root.appending(path: "_work")))
+        await controller.cleanAutomatically(in: container.mainContext)
+        #expect(await cleaner.measuredEntries == 0)
+        #expect(controller.snapshot == nil && controller.lastReport == nil)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<AuditLogEntity>()) == 0)
+    }
+
+    @Test("Automatic cleanup cleans a stopped runner")
+    func automaticCleanupRemoves() async throws {
+        let fixture = try StorageFixture(now: .now)
+        defer { fixture.remove() }
+        let preferences = AppPreferencesStore(defaults: try TestDefaults.make())
+        preferences.storagePolicy.pruningMode = .olderThanDays
+        let controller = StorageMaintenanceController(preferences: preferences,
+            cleaner: WorkspaceCleanerActor(baseRunnersDirectory: fixture.base), stateChecker: StorageFixedChecker(stopped: true))
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        container.mainContext.insert(RunnerEntity(id: fixture.runner.id, name: "fixture", scopeUrl: URL(string: "https://github.com/example/repo")!, workDirectory: fixture.root.appending(path: "_work")))
+        await controller.cleanAutomatically(in: container.mainContext)
+        #expect(controller.lastReport?.removedCount == 2)
     }
 
     @Test("Interrupted cleanup leaves a durable attempt audit and invalidates its old preview")
@@ -92,4 +124,13 @@ private actor StorageCancelAfterRemovalChecker: StorageRunnerStateChecking {
 
 private actor StorageAlwaysStoppedChecker: StorageRunnerStateChecking {
     func isStopped(_ runner: ManagedStorageRunner) -> Bool { true }
+}
+
+private struct StorageFixedChecker: StorageRunnerStateChecking {
+    let stopped: Bool
+    func isStopped(_ runner: ManagedStorageRunner) async throws -> Bool { stopped }
+}
+
+private struct PlentifulVolume: VolumeCapacitySampling {
+    func sample() async -> VolumeCapacitySnapshot? { VolumeCapacitySnapshot(availableBytes: .max, totalBytes: .max) }
 }
