@@ -13,7 +13,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
     public let labels: [String]
     public let runnerVersion: String
     public let launchdLabel: String?
-    public let pid: Int32?
     public let remoteID: Int64?
     public let remoteGroupID: Int64?
     public let remoteGroupName: String?
@@ -28,7 +27,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
         labels: [String],
         runnerVersion: String,
         launchdLabel: String?,
-        pid: Int32?,
         remoteID: Int64? = nil,
         remoteGroupID: Int64? = nil,
         remoteGroupName: String? = nil,
@@ -42,7 +40,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
         self.labels = labels
         self.runnerVersion = runnerVersion
         self.launchdLabel = launchdLabel
-        self.pid = pid
         self.remoteID = remoteID
         self.remoteGroupID = remoteGroupID
         self.remoteGroupName = remoteGroupName
@@ -306,7 +303,6 @@ public actor RunnerProvisionerActor {
                         labels: labels,
                         runnerVersion: version,
                         launchdLabel: service.label,
-                        pid: service.pid,
                         remoteID: registered.agentId,
                         remoteGroupID: scopeType == .organization ? registered.poolId.map(Int64.init) : nil,
                         remoteGroupName: scopeType == .organization ? registered.poolName : nil,
@@ -373,9 +369,8 @@ public actor RunnerProvisionerActor {
 
     private static func registerBackgroundService(enabled: Bool, instanceName: String, instanceRoot: URL,
         configuration: RunnerLaunchConfiguration, verifyAccountSelection: @MainActor @Sendable () throws -> Void
-    ) async -> (label: String?, pid: Int32?, failed: Bool) {
+    ) async -> (label: String?, failed: Bool) {
         var launchdLabel: String?
-        var launchedPID: Int32?
         var launchAgentFailed = false
 
         if enabled {
@@ -392,14 +387,14 @@ public actor RunnerProvisionerActor {
                     launch: configuration
                 )
                 launchdLabel = label
-                launchedPID = try await Self.bootstrapLaunchAgent(plistURL: plistURL)
+                try await Self.bootstrapLaunchAgent(plistURL: plistURL)
             } catch {
                 // The registration has already completed. Keep its identity so
                 // the user can retry startup without registering again.
                 launchAgentFailed = true
             }
         }
-        return (launchdLabel, launchedPID, launchAgentFailed)
+        return (launchdLabel, launchAgentFailed)
     }
 
     static func createInstanceDirectory(name: String, in base: URL) throws -> URL {
@@ -486,7 +481,7 @@ public actor RunnerProvisionerActor {
         }
     }
 
-    static func bootstrapLaunchAgent(plistURL: URL, executableURL: URL = URL(fileURLWithPath: "/bin/launchctl")) async throws -> Int32? {
+    static func bootstrapLaunchAgent(plistURL: URL, executableURL: URL = URL(fileURLWithPath: "/bin/launchctl")) async throws {
         let uid = getuid()
         let bootstrap = Process()
         bootstrap.executableURL = executableURL
@@ -498,7 +493,6 @@ public actor RunnerProvisionerActor {
         guard status == 0 else {
             throw RunnerEngineError.launchAgentRegistrationFailed(status, "The service was not registered. Registration output was omitted.")
         }
-        return nil
     }
 
 }

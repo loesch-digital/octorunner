@@ -75,8 +75,6 @@ public enum OctoTheme {
     public static let badgeTintOpacity = 0.08
 
     // Terminal Colors
-    public static let terminalBackground = Color(red: 0.094, green: 0.094, blue: 0.094) // #181818
-    public static let terminalForeground = Color(red: 0.890, green: 0.898, blue: 0.918) // #E3E5EA
 
     public static func statusColor(for status: RunnerStatus) -> Color {
         switch status {

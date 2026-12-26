@@ -13,8 +13,8 @@ struct RunnerSupervisorDrainTests {
         try await supervisor.start(runnerID: config.runnerID)
         await supervisor.updateActivity(runnerID: config.runnerID, generation: try #require(await backend.starts.last).generation, activity: .busy)
         await #expect(throws: RunnerSupervisionError.runnerBusy) { try await supervisor.stop(runnerID: config.runnerID) }
-        try await supervisor.requestDrain(runnerID: config.runnerID, now: .zero, timeout: .seconds(10))
-        await supervisor.evaluateDrains(now: .seconds(10))
+        try await supervisor.requestDrain(runnerID: config.runnerID, timeout: .milliseconds(5))
+        try await waitUntilDrainEnds(supervisor, config.runnerID)
         #expect(await supervisor.snapshot(runnerID: config.runnerID)?.phase == .drainTimedOut)
         #expect(await backend.stops.isEmpty)
         try await supervisor.forceStop(runnerID: config.runnerID)
@@ -30,7 +30,7 @@ struct RunnerSupervisorDrainTests {
         try await supervisor.configure(config)
         try await supervisor.start(runnerID: config.runnerID)
         await supervisor.updateActivity(runnerID: config.runnerID, generation: try #require(await backend.starts.last).generation, activity: .busy)
-        try await supervisor.requestDrain(runnerID: config.runnerID, now: .zero, timeout: .seconds(10))
+        try await supervisor.requestDrain(runnerID: config.runnerID, timeout: .seconds(10))
         await supervisor.updateActivity(runnerID: config.runnerID, generation: try #require(await backend.starts.last).generation, activity: .idle)
         #expect(await supervisor.snapshot(runnerID: config.runnerID)?.phase == .stopped)
         #expect(await backend.stops.first?.force == false)
@@ -45,11 +45,7 @@ struct RunnerSupervisorDrainTests {
         try await supervisor.start(runnerID: config.runnerID)
         try await supervisor.requestDrain(runnerID: config.runnerID, timeout: .milliseconds(5))
 
-        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
-        while await supervisor.snapshot(runnerID: config.runnerID)?.phase == .draining,
-              ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntilDrainEnds(supervisor, config.runnerID)
         #expect(await supervisor.snapshot(runnerID: config.runnerID)?.phase == .drainTimedOut)
         #expect(await backend.stops.isEmpty)
     }
@@ -72,5 +68,12 @@ struct RunnerSupervisorDrainTests {
         #expect(await backend.stops.isEmpty)
         await supervisor.updateActivity(runnerID: config.runnerID, generation: handle.generation, activity: .idle)
         #expect(await supervisor.snapshot(runnerID: config.runnerID)?.phase == .stopped)
+    }
+}
+
+func waitUntilDrainEnds(_ supervisor: RunnerSupervisorActor, _ runnerID: UUID) async throws {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+    while await supervisor.snapshot(runnerID: runnerID)?.phase == .draining, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
     }
 }

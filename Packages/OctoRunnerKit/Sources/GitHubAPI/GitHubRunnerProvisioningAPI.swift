@@ -16,10 +16,6 @@ public struct GitHubRepositorySummaryDTO: Codable, Sendable, Equatable, Identifi
         case htmlUrl = "html_url"
         case isPrivate = "private"
     }
-
-    public var ownerLogin: String {
-        String(fullName.split(separator: "/").first ?? "")
-    }
 }
 
 public struct GitHubOrganizationSummaryDTO: Codable, Sendable, Equatable, Identifiable {
@@ -238,12 +234,7 @@ public actor GitHubRunnerProvisioningClient {
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw GitHubProvisioningError.missingAuthToken
         }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.httpMethod = method
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        var request = URLRequest(gitHubAPI: url, token: token, method: method)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body

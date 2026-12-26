@@ -55,12 +55,7 @@ public actor GitHubActionsClient {
         guard let initial = URL(string: "https://api.github.com\(path)?per_page=100&page=1\(status)") else { throw GitHubActionsError.invalidRepository }
         let url = page ?? initial
         try validate(url, path: path, runningOnly: runningOnly)
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        request.httpMethod = "GET"
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let request = URLRequest(gitHubAPI: url, token: token, timeout: 30)
         let response = try await transport.send(request)
         try Task.checkCancellation()
         let rate = GitHubRateLimitSnapshot(response: response)

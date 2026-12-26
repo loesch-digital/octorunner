@@ -109,8 +109,8 @@ struct RunnerSupervisorOwnershipTests {
         let supervisor = RunnerSupervisorActor(processes: backend)
         let handle = try await started(supervisor, backend)
         await supervisor.updateActivity(runnerID: handle.runnerID, generation: handle.generation, activity: .busy)
-        try await supervisor.requestDrain(runnerID: handle.runnerID, now: .zero, timeout: .seconds(10))
-        await supervisor.evaluateDrains(now: .seconds(20))
+        try await supervisor.requestDrain(runnerID: handle.runnerID, timeout: .milliseconds(5))
+        try await waitUntilDrainEnds(supervisor, handle.runnerID)
         await supervisor.updateActivity(runnerID: handle.runnerID, generation: handle.generation, activity: .idle)
         try await supervisor.shutdownForQuit()
         #expect(await supervisor.resumeAfterAbortedQuit().isEmpty)
@@ -156,7 +156,6 @@ struct RunnerSupervisorOwnershipTests {
         let handle = try await started(supervisor, backend)
         await supervisor.updateActivity(runnerID: handle.runnerID, generation: handle.generation, activity: .busy)
         try await supervisor.requestDrain(runnerID: handle.runnerID)
-        await supervisor.evaluateDrains(now: .seconds(86_400))
         #expect(await supervisor.snapshot(runnerID: handle.runnerID)?.phase == .draining)
         busy.withLock { $0 = false }
         polls.continuation.yield(())

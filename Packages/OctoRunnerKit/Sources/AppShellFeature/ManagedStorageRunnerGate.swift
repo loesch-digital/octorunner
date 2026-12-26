@@ -11,7 +11,7 @@ final class ManagedStorageRunnerGate: StorageRunnerStateChecking {
     private let services: any RunnerServiceStateReading
     private let isAuthorized: @MainActor @Sendable () -> Bool
 
-    init(context: ModelContext, sampler: any RunnerProcessSampling = RunnerProcessSampler(), services: any RunnerServiceStateReading = RunnerSupervisorActor(), isAuthorized: @escaping @MainActor @Sendable () -> Bool = { true }) {
+    init(context: ModelContext, sampler: any RunnerProcessSampling = RunnerProcessSampler(), services: any RunnerServiceStateReading = LaunchAgentServiceStateReader(), isAuthorized: @escaping @MainActor @Sendable () -> Bool = { true }) {
         self.context = context; self.sampler = sampler; self.services = services
         self.isAuthorized = isAuthorized
     }

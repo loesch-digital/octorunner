@@ -141,12 +141,7 @@ public actor GitHubRunnerSyncActor {
     private func get(_ path: String, token: String, eTag: String? = nil) async throws -> GitHubActionsHTTPResponse? {
         try Task.checkCancellation()
         guard let url = URL(string: "https://api.github.com/\(path)") else { return nil }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
-        request.httpMethod = "GET"
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        var request = URLRequest(gitHubAPI: url, token: token, timeout: 12)
         request.setValue(eTag, forHTTPHeaderField: "If-None-Match")
         do {
             let response = try await transport.send(request)

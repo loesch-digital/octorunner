@@ -1,8 +1,7 @@
 import CoreModels
 import Foundation
-import ServiceManagement
 
-public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReading {
+public actor RunnerSupervisorActor {
     private struct Runtime {
         var configuration: ManagedRunnerConfiguration
         var generation: UUID?
@@ -666,7 +665,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
 
     /// Stops the runner as soon as it is idle. Without a timeout it waits until then or until the drain is cancelled.
     public func requestDrain(runnerID: UUID, timeout: Duration? = nil) async throws {
-        try await requestDrain(runnerID: runnerID, now: nil, timeout: timeout)
+        try await beginDrain(runnerID: runnerID, timeout: timeout)
         if [.draining, .stopped].contains(runners[runnerID]?.phase) { wantedChanged(runnerID, false) }
     }
 
@@ -681,14 +680,14 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         wantedChanged(runnerID, true)
     }
 
-    func requestDrain(runnerID: UUID, now: Duration?, timeout: Duration?) async throws {
+    private func beginDrain(runnerID: UUID, timeout: Duration?) async throws {
         guard let runtime = runners[runnerID], runtime.configuration.mode == .direct else { throw RunnerSupervisionError.notManaged }
         guard runtime.phase != .starting, runtime.phase != .stopping, runtime.phase != .draining else {
             throw RunnerSupervisionError.operationInProgress
         }
         guard runtime.handle != nil else { return }
         if let timeout, timeout <= .zero { throw RunnerSupervisionError.invalidConfiguration }
-        let deadline = timeout.map { (now ?? origin.duration(to: .now)) + $0 }
+        let deadline = timeout.map { origin.duration(to: .now) + $0 }
         runners[runnerID]?.deadline = deadline
         runners[runnerID]?.phase = .draining
         drainTimers.removeValue(forKey: runnerID)?.cancel()
@@ -700,7 +699,7 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
                     guard await self?.stopDrainedRunner(runnerID) == false else { return }
                 }
             }
-        } else if now == nil, let deadline {
+        } else if let deadline {
             let wakeUp = origin.advanced(by: deadline)
             drainTimers[runnerID] = Task { [weak self] in
                 do { try await ContinuousClock().sleep(until: wakeUp) }
@@ -723,12 +722,6 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
         return runners[runnerID]?.phase != .draining
     }
 
-    func evaluateDrains(now: Duration) {
-        for (id, runtime) in runners where runtime.phase == .draining {
-            if let deadline = runtime.deadline, deadline <= now { expireDrain(runnerID: id, deadline: deadline) }
-        }
-    }
-
     private func expireDrain(runnerID: UUID, deadline: Duration) {
         guard runners[runnerID]?.phase == .draining, runners[runnerID]?.deadline == deadline else { return }
         runners[runnerID]?.phase = .drainTimedOut
@@ -741,28 +734,5 @@ public actor RunnerSupervisorActor: LoginItemServicing, RunnerServiceStateReadin
     }
     private func finishStart(_ generation: UUID, result: Result<Void, any Error>) {
         for continuation in startingWaiters.removeValue(forKey: generation) ?? [] { continuation.resume(with: result) }
-    }
-
-
-    public nonisolated func isUnloaded(label: String) async throws -> Bool {
-        try await LaunchAgentServiceStateReader().isUnloaded(label: label)
-    }
-
-    public func status() -> LoginItemState {
-        switch SMAppService.mainApp.status {
-        case .enabled: .enabled
-        case .requiresApproval: .requiresApproval
-        case .notRegistered: .disabled
-        case .notFound: .unavailable
-        @unknown default: .unavailable
-        }
-    }
-
-    public func setEnabled(_ enabled: Bool) async throws {
-        if enabled {
-            try SMAppService.mainApp.register()
-        } else {
-            try await SMAppService.mainApp.unregister()
-        }
     }
 }

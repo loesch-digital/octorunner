@@ -125,16 +125,15 @@ struct GitHubAPITests {
         let repoJSON = """
         {
           "id": 9001,
-          "name": "itemflux-ios-app",
-          "full_name": "loesch-digital/itemflux-ios-app",
-          "html_url": "https://github.com/loesch-digital/itemflux-ios-app",
+          "name": "example-app",
+          "full_name": "loesch-digital/example-app",
+          "html_url": "https://github.com/loesch-digital/example-app",
           "private": true
         }
         """.data(using: .utf8)!
         let repo = try JSONDecoder().decode(GitHubRepositorySummaryDTO.self, from: repoJSON)
-        #expect(repo.fullName == "loesch-digital/itemflux-ios-app")
+        #expect(repo.fullName == "loesch-digital/example-app")
         #expect(repo.isPrivate == true)
-        #expect(repo.ownerLogin == "loesch-digital")
 
         let orgJSON = """
         {

@@ -30,7 +30,7 @@ public final class AppServices {
 
     public init(
         preferences: AppPreferencesStore = AppPreferencesStore(),
-        loginService: (any LoginItemServicing)? = nil,
+        loginService: any LoginItemServicing = SystemLoginItemService(),
         notificationClient: any AppNotificationClient = SystemNotificationClient()
     ) {
         self.preferences = preferences
@@ -59,7 +59,7 @@ public final class AppServices {
             return processes[root] != nil
         }
         storageMaintenance = StorageMaintenanceController(preferences: preferences, supervisor: supervisor)
-        integration = AppIntegrationController(preferences: preferences, loginService: loginService ?? supervisor)
+        integration = AppIntegrationController(preferences: preferences, loginService: loginService)
         notifications = AppNotificationsController(preferences: preferences, client: notificationClient)
         healthMonitor = RunnerHealthMonitor(notifications: notifications, sampler: sampler, preferences: preferences,
             supervisor: supervisor, publishesRecoveryEvents: true)

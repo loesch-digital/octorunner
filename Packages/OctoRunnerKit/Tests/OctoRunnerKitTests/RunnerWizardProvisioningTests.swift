@@ -81,7 +81,7 @@ struct RunnerWizardProvisioningTests {
         let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: engine)
         vm.selectedScope = .personalMultiRepo
         vm.selectedRepositoryFullNames = ["first/build", "middle/build", "third/build"]
-        vm.baseNamePrefix = "itemflux"
+        vm.baseNamePrefix = "mac-build"
         vm.instanceCount = 1
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         let context = container.mainContext
@@ -89,7 +89,7 @@ struct RunnerWizardProvisioningTests {
         #expect(await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7",
             modelContext: context))
         let saved = try context.fetch(FetchDescriptor<RunnerEntity>())
-        #expect(Set(saved.map(\.name)) == ["itemflux-1-first_build", "itemflux-1-third_build"])
+        #expect(Set(saved.map(\.name)) == ["mac-build-1-first_build", "mac-build-1-third_build"])
         #expect(Set(saved.map(\.scopeUrlString)) == ["https://github.com/first/build", "https://github.com/third/build"])
         #expect(saved.allSatisfy { $0.scopeType == .repository && $0.githubRunnerId == 1234 })
         #expect(await engine.calls == 3)
@@ -487,7 +487,7 @@ private actor WizardProvisioner: RunnerProvisioning {
         if let progress { await onStatusUpdate(progress) }
         if calls == 1, let gate { await gate.enter() }
         if scopeURL.path() == failedScope { throw GitHubProvisioningError.httpError(403, "fixture") }
-        return .init(runners: [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, pid: nil, remoteID: 1234)],
+        return .init(runners: [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, remoteID: 1234)],
             firstFailure: instanceNames.count > 1 ? GitHubProvisioningError.httpError(403, "fixture") : nil)
     }
 }
