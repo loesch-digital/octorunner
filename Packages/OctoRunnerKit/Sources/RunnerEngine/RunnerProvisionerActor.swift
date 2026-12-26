@@ -219,7 +219,7 @@ public actor RunnerProvisionerActor {
         runnerGroup: GitHubRunnerGroupDTO? = nil,
         verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void = { try Task.checkCancellation() },
         onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void
-    ) async throws -> [ProvisionedRunnerSummary] {
+    ) async throws -> RunnerProvisioningResult {
         let (archiveURL, version) = try await prepareRunnerArchive(instanceNames: instanceNames, scopeType: scopeType,
             scopeURL: scopeURL, runnerGroup: runnerGroup, accessToken: accessToken,
             verifyAccountSelection: verifyAccountSelection, onStatusUpdate: onStatusUpdate)
@@ -326,7 +326,7 @@ public actor RunnerProvisionerActor {
             }
             try Task.checkCancellation()
             if provisioned.isEmpty, let firstFailure { throw firstFailure }
-            return provisioned.sorted { $0.name < $1.name }
+            return .init(runners: provisioned.sorted { $0.name < $1.name }, firstFailure: firstFailure)
         }
     }
 

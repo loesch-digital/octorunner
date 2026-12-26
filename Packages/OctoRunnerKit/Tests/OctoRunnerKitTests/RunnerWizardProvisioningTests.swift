@@ -1,4 +1,4 @@
-import AppShellFeature
+@testable import AppShellFeature
 import CoreModels
 import Foundation
 import GitHubAPI
@@ -94,7 +94,7 @@ struct RunnerWizardProvisioningTests {
         #expect(saved.allSatisfy { $0.scopeType == .repository && $0.githubRunnerId == 1234 })
         #expect(await engine.calls == 3)
         #expect(vm.provisioningCompleted)
-        #expect(vm.errorMessage != nil)
+        #expect(vm.errorMessage?.localized(locale: Locale(identifier: "en")).contains("Check permissions for this runner target") == true)
     }
 
     @Test("The pool wizard requires an explicit GitHub target")
@@ -213,7 +213,7 @@ struct RunnerWizardProvisioningTests {
             modelContext: context))
         #expect(try context.fetchCount(FetchDescriptor<RunnerEntity>()) == 1)
         #expect(vm.provisioningCompleted)
-        #expect(vm.errorMessage != nil)
+        #expect(vm.errorMessage?.localized(locale: Locale(identifier: "en")).contains("Check permissions for this runner target") == true)
     }
 
     @Test("Manual Multi-Repo input reports invalid entries before any runner is registered")
@@ -480,14 +480,15 @@ private actor WizardProvisioner: RunnerProvisioning {
         self.progress = progress
         self.failedScope = failedScope
     }
-    func provisionRunners(instanceNames: [String], scopeType: RunnerScopeType, scopeURL: URL, labels: [String], registerLaunchAgent: Bool, accessToken: String, configuration: RunnerLaunchConfiguration, runnerGroup: GitHubRunnerGroupDTO?, verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void, onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void) async throws -> [ProvisionedRunnerSummary] {
+    func provisionRunners(instanceNames: [String], scopeType: RunnerScopeType, scopeURL: URL, labels: [String], registerLaunchAgent: Bool, accessToken: String, configuration: RunnerLaunchConfiguration, runnerGroup: GitHubRunnerGroupDTO?, verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void, onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void) async throws -> RunnerProvisioningResult {
         try await verifyAccountSelection()
         calls += 1
         request = Request(names: instanceNames, scope: scopeType, labels: labels, configuration: configuration, runnerGroup: runnerGroup)
         if let progress { await onStatusUpdate(progress) }
         if calls == 1, let gate { await gate.enter() }
         if scopeURL.path() == failedScope { throw GitHubProvisioningError.httpError(403, "fixture") }
-        return [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, pid: nil, remoteID: 1234)]
+        return .init(runners: [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, pid: nil, remoteID: 1234)],
+            firstFailure: instanceNames.count > 1 ? GitHubProvisioningError.httpError(403, "fixture") : nil)
     }
 }
 

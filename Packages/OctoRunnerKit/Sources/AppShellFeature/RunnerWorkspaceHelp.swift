@@ -24,7 +24,7 @@ struct RunnerWorkspaceHelp: View {
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                Text("New runners get a private work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.", bundle: .module)
+                Text("New runners get their own work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.", bundle: .module)
                 Text("Clean only your own build subfolders after all consumers finish. Keep the runner's work folder and RUNNER_WORKSPACE in place until the job and its post-steps finish. Removing SourcePackages clears its cache. Configure simulators and global Xcode caches separately.", bundle: .module)
                 Text("RUNNER_WORKSPACE is set by the GitHub runner implementation but is currently absent from GitHub's variables reference. This example requires it and stops if it is missing.", bundle: .module)
                 Link(destination: URL(string: "https://docs.github.com/en/actions/reference/workflows-and-actions/variables")!) {

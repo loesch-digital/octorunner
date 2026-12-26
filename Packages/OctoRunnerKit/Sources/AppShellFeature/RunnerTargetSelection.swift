@@ -1,5 +1,6 @@
 import CoreModels
 import DesignSystem
+import GitHubAPI
 import SwiftUI
 
 struct RunnerTargetSelection: View {
@@ -18,7 +19,7 @@ struct RunnerTargetSelection: View {
                     ProgressView().controlSize(.small)
                 } else if vm.selectedScope == .personalMultiRepo && !vm.repositories.isEmpty {
                     HStack(spacing: 8) {
-                        Button(AppLocalization.string("Select All", locale: locale), action: vm.selectAllRepositories)
+                        Button(AppLocalization.string("Select All Private", locale: locale), action: vm.selectAllPrivateRepositories)
                             .buttonStyle(.borderless)
                             .font(.system(size: 11))
                         Button(AppLocalization.string("Clear", locale: locale), action: vm.deselectAllRepositories)
@@ -36,7 +37,9 @@ struct RunnerTargetSelection: View {
                             Text("Choose a Repository", bundle: .module).tag("")
                         }
                         ForEach(vm.repositories) { repo in
-                            Text(repo.fullName + (repo.isPrivate ? AppLocalization.string("Private repository suffix", locale: locale) : ""))
+                            Text(repo.fullName + (repo.isPrivate
+                                ? AppLocalization.string("Private repository suffix", locale: locale)
+                                : AppLocalization.string("Public repository suffix", locale: locale)))
                                 .tag(repo.fullName)
                         }
                     }
@@ -51,6 +54,15 @@ struct RunnerTargetSelection: View {
             case .organization:
                 organizationControls
             }
+
+            if let hint = vm.targetHint {
+                Text(hint.localized(locale: locale))
+                    .font(.callout)
+                    .foregroundStyle(OctoTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let open = vm.repositoriesOpenToOthers
+            PublicRepositoryWarning(publicNames: open.isPublic, unknownNames: open.unknown)
         }
         .padding(12)
         .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
@@ -76,14 +88,12 @@ struct RunnerTargetSelection: View {
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .help(repo.fullName)
-                                if repo.isPrivate {
-                                    Text(AppLocalization.string("PRIVATE", locale: locale))
-                                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(OctoTheme.secondaryText)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 3))
-                                }
+                                Text(visibility(of: repo))
+                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(repo.isPrivate ? OctoTheme.secondaryText : OctoTheme.warningOrange)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(repo.isPrivate ? OctoTheme.surfaceHigh : OctoTheme.surface, in: .rect(cornerRadius: 3))
                                 Spacer()
                             }
                             .padding(.horizontal, 8)
@@ -91,8 +101,9 @@ struct RunnerTargetSelection: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Repository \(repo.fullName)")
-                        .accessibilityValue(isChecked ? AppLocalization.string("Selected", locale: locale) : AppLocalization.string("Not selected", locale: locale))
+                        .accessibilityLabel(AppLocalization.string("Repository \(repo.fullName)", locale: locale))
+                        .accessibilityValue(visibility(of: repo) + ", " + (isChecked
+                            ? AppLocalization.string("Selected", locale: locale) : AppLocalization.string("Not selected", locale: locale)))
                         .accessibilityHint(AppLocalization.string("Toggles this repository in the runner setup", locale: locale))
                     }
                 }
@@ -147,6 +158,10 @@ struct RunnerTargetSelection: View {
                     .foregroundStyle(OctoTheme.secondaryText)
             }
         }
+    }
+
+    private func visibility(of repository: GitHubRepositorySummaryDTO) -> String {
+        AppLocalization.string(repository.isPrivate ? "PRIVATE" : "PUBLIC", locale: locale)
     }
 
     private func targetSectionTitle(for scope: RunnerScopeType) -> String {

@@ -1,6 +1,486 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "New runners get their own work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Neue Runner erhalten einen eigenen Arbeitsordner unter ~/Library/OctoRunnerWorkspaces. Verwende die Variablen oben in Workflows und Skripten. Spätere Jobs auf demselben Runner können Build-Ordner wiederverwenden. Ergänze GITHUB_RUN_ID und GITHUB_RUN_ATTEMPT für getrennte Ergebnisse pro Versuch."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "New runners get their own work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt."
+            }
+          }
+        }
+      },
+      "GitHub requires a unique name for each runner. The Base Prefix (e.g. 'mac-runner') is combined with the instance number ('mac-runner-1', 'mac-runner-2'). Each instance has its own work folder, so several jobs can run at the same time. All runners share your user account: the folders do not protect repositories from each other. Two or more instances form a local pool named after the repository.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "GitHub benötigt für jeden Runner einen eindeutigen Namen. Das Präfix (z. B. „mac-runner“) wird mit der Instanznummer kombiniert („mac-runner-1“, „mac-runner-2“). Jede Instanz hat einen eigenen Arbeitsordner, damit mehrere Jobs gleichzeitig laufen können. Alle Runner nutzen dein Benutzerkonto: Die Ordner schützen Repositories nicht voreinander. Ab zwei Instanzen entsteht ein lokaler Pool mit dem Namen des Repositorys."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "GitHub requires a unique name for each runner. The Base Prefix (e.g. 'mac-runner') is combined with the instance number ('mac-runner-1', 'mac-runner-2'). Each instance has its own work folder, so several jobs can run at the same time. All runners share your user account: the folders do not protect repositories from each other. Two or more instances form a local pool named after the repository."
+            }
+          }
+        }
+      },
+      "Organization: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Organisation: Registriert Runner auf Organisationsebene, damit freigegebene Repositories der Organisation sie gemeinsam nutzen können."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Organization: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner."
+            }
+          }
+        }
+      },
+      "Select one repository, several repositories, or an organization": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ein Repository, mehrere Repositories oder eine Organisation auswählen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Select one repository, several repositories, or an organization"
+            }
+          }
+        }
+      },
+      "Create and start runners: %lld": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Runner erstellen und starten: %lld"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Create and start runners: %lld"
+            }
+          }
+        }
+      },
+      "The update could not be installed.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Das Update konnte nicht installiert werden."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The update could not be installed."
+            }
+          }
+        }
+      },
+      "The latest release on GitHub has no download for this Mac.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die neueste Version auf GitHub enthält keinen Download für diesen Mac."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The latest release on GitHub has no download for this Mac."
+            }
+          }
+        }
+      },
+      "GitHub did not return the latest release. Try again later.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "GitHub hat die neueste Version nicht geliefert. Versuche es später erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "GitHub did not return the latest release. Try again later."
+            }
+          }
+        }
+      },
+      "The macOS Keychain could not be used (error %lld).": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der macOS-Schlüsselbund konnte nicht verwendet werden (Fehler %lld)."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The macOS Keychain could not be used (error %lld)."
+            }
+          }
+        }
+      },
+      "The saved GitHub credentials cannot be read. Sign in to GitHub again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die gespeicherten GitHub-Zugangsdaten sind nicht lesbar. Melde dich erneut bei GitHub an."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The saved GitHub credentials cannot be read. Sign in to GitHub again."
+            }
+          }
+        }
+      },
+      "The macOS Keychain is locked. Unlock your Mac and try again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der macOS-Schlüsselbund ist gesperrt. Entsperre deinen Mac und versuche es erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The macOS Keychain is locked. Unlock your Mac and try again."
+            }
+          }
+        }
+      },
+      "The runner download from GitHub could not be verified, so it was not used. Try again later.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Runner-Download von GitHub konnte nicht geprüft werden und wurde deshalb nicht verwendet. Versuche es später erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The runner download from GitHub could not be verified, so it was not used. Try again later."
+            }
+          }
+        }
+      },
+      "A runner folder with this name already exists on this Mac. Choose another name.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Auf diesem Mac gibt es bereits einen Runner-Ordner mit diesem Namen. Wähle einen anderen Namen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "A runner folder with this name already exists on this Mac. Choose another name."
+            }
+          }
+        }
+      },
+      "GitHub's setup script failed (exit code %lld). Check on GitHub whether a runner with this name already exists, then choose another name or try again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Das Einrichtungsskript von GitHub ist fehlgeschlagen (Exitcode %lld). Prüfe auf GitHub, ob es schon einen Runner mit diesem Namen gibt. Wähle dann einen anderen Namen oder versuche es erneut."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "GitHub's setup script failed (exit code %lld). Check on GitHub whether a runner with this name already exists, then choose another name or try again."
+            }
+          }
+        }
+      },
+      "Enter the repository as owner/repo or paste its GitHub address.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Gib das Repository als owner/repo ein oder füge seine GitHub-Adresse ein."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Enter the repository as owner/repo or paste its GitHub address."
+            }
+          }
+        }
+      },
+      "Choose a repository or enter it as owner/repo.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wähle ein Repository oder gib es als owner/repo ein."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Choose a repository or enter it as owner/repo."
+            }
+          }
+        }
+      },
+      "Enter only the name of the organization, for example loesch-digital.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Gib nur den Namen der Organisation ein, zum Beispiel loesch-digital."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Enter only the name of the organization, for example loesch-digital."
+            }
+          }
+        }
+      },
+      "Choose an organization or enter its name.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wähle eine Organisation oder gib ihren Namen ein."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Choose an organization or enter its name."
+            }
+          }
+        }
+      },
+      "Pull requests from other people could run code on this Mac with your user account.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Pull Requests von anderen könnten auf diesem Mac mit deinem Benutzerkonto Code ausführen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Pull requests from other people could run code on this Mac with your user account."
+            }
+          }
+        }
+      },
+      "Create Anyway": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Trotzdem erstellen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Create Anyway"
+            }
+          }
+        }
+      },
+      "Create runners for a public repository?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Runner für ein öffentliches Repository erstellen?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Create runners for a public repository?"
+            }
+          }
+        }
+      },
+      "Security advice from GitHub": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sicherheitshinweise von GitHub"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Security advice from GitHub"
+            }
+          }
+        }
+      },
+      "Anyone can open a pull request for a public repository. Its workflow can then run code on this Mac with your user account and read your files. GitHub advises against self-hosted runners for public repositories.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "In einem öffentlichen Repository kann jeder einen Pull Request öffnen. Dessen Workflow kann dann auf diesem Mac mit deinem Benutzerkonto Code ausführen und deine Dateien lesen. GitHub rät von eigenen Runnern für öffentliche Repositories ab."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Anyone can open a pull request for a public repository. Its workflow can then run code on this Mac with your user account and read your files. GitHub advises against self-hosted runners for public repositories."
+            }
+          }
+        }
+      },
+      "Not in your list, so possibly public: %@": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Nicht in deiner Liste, daher möglicherweise öffentlich: %@"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Not in your list, so possibly public: %@"
+            }
+          }
+        }
+      },
+      "Public: %@": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Öffentlich: %@"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Public: %@"
+            }
+          }
+        }
+      },
+      "Remove label %@": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Label %@ entfernen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Remove label %@"
+            }
+          }
+        }
+      },
+      "Repository %@": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Repository %@"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Repository %@"
+            }
+          }
+        }
+      },
+      "PUBLIC": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "ÖFFENTLICH"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "PUBLIC"
+            }
+          }
+        }
+      },
+      "Public repository suffix": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " (Öffentlich)"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " (Public)"
+            }
+          }
+        }
+      },
+      "Select All Private": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Alle privaten auswählen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Select All Private"
+            }
+          }
+        }
+      },
       "The local runner records could not be saved. Check the free disk space and try again.": {
         "localizations": {
           "de": {
@@ -7594,23 +8074,6 @@
         }
       }
     },
-    "New runners get a private work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New runners get a private work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Runner erhalten einen privaten Arbeitsordner unter ~/Library/OctoRunnerWorkspaces. Verwende die Variablen oben in Workflows und Skripten. Spätere Jobs auf demselben Runner können Build-Ordner wiederverwenden. Ergänze GITHUB_RUN_ID und GITHUB_RUN_ATTEMPT für getrennte Ergebnisse pro Versuch."
-          }
-        }
-      }
-    },
     "Clean only your own build subfolders after all consumers finish. Keep the runner's work folder and RUNNER_WORKSPACE in place until the job and its post-steps finish. Removing SourcePackages clears its cache. Configure simulators and global Xcode caches separately.": {
       "extractionState": "manual",
       "localizations": {
@@ -12056,23 +12519,6 @@
         }
       }
     },
-    "Organization Pool": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organization Pool"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organisations-Pool"
-          }
-        }
-      }
-    },
     "Runner registration scope": {
       "extractionState": "manual",
       "localizations": {
@@ -12086,23 +12532,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrierungsbereich des Runners"
-          }
-        }
-      }
-    },
-    "Select one repository, multiple personal repositories, or an organization pool": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select one repository, multiple personal repositories, or an organization pool"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Repository, mehrere persönliche Repositories oder einen Organisations-Pool auswählen"
           }
         }
       }
@@ -12311,23 +12740,6 @@
         }
       }
     },
-    "GitHub requires a unique name for each runner. The Base Prefix (e.g. 'mac-runner') is combined with the instance number ('mac-runner-1', 'mac-runner-2'). Each instance gets its own isolated '_work' folder so multiple CI jobs can run in parallel.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub requires a unique name for each runner. The Base Prefix (e.g. 'mac-runner') is combined with the instance number ('mac-runner-1', 'mac-runner-2'). Each instance gets its own isolated '_work' folder so multiple CI jobs can run in parallel."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub benötigt für jeden Runner einen eindeutigen Namen. Das Präfix (z. B. „mac-runner“) wird mit der Instanznummer kombiniert („mac-runner-1“, „mac-runner-2“). Jede Instanz erhält einen eigenen „_work“-Ordner für parallele CI-Jobs."
-          }
-        }
-      }
-    },
     "Base Runner Prefix": {
       "extractionState": "manual",
       "localizations": {
@@ -12494,23 +12906,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Persönliches Konto: GitHub unterstützt hier keine organisationsweiten Runner. Wähle mehrere Repositories aus, um Runner für alle in einem Schritt einzurichten."
-          }
-        }
-      }
-    },
-    "Organization Pool: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organization Pool: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organisations-Pool: Registriert Runner auf Organisationsebene, damit freigegebene Repositories der Organisation sie gemeinsam nutzen können."
           }
         }
       }
@@ -14810,23 +15205,6 @@
         }
       }
     },
-    "Create and start %lld runners": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create and start %lld runners"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Runner erstellen und starten"
-          }
-        }
-      }
-    },
     "Update Available: OctoRunner v%@": {
       "extractionState": "manual",
       "localizations": {
@@ -15490,23 +15868,6 @@
         }
       }
     },
-    "config.sh exited with code %lld: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "config.sh exited with code %lld: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "config.sh wurde mit Exitcode %lld beendet: %@"
-          }
-        }
-      }
-    },
     "launchctl exited with code %lld: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -15554,23 +15915,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Runner braucht einen privaten Arbeitsordner ohne Leerzeichen unter ~/Library/OctoRunnerWorkspaces."
-          }
-        }
-      }
-    },
-    "A managed runner directory already exists. Choose another name to preserve the existing runner.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A managed runner directory already exists. Choose another name to preserve the existing runner."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es gibt bereits einen verwalteten Runner-Ordner. Wähle einen anderen Namen, um den vorhandenen Runner zu erhalten."
           }
         }
       }

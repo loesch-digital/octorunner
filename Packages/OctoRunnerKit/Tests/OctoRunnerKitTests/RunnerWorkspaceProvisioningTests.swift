@@ -38,7 +38,7 @@ struct RunnerWorkspaceProvisioningTests {
             instanceNames: ["Runner with spaces"], scopeType: .repository,
             scopeURL: URL(string: "https://github.com/example/repo")!, labels: [],
             registerLaunchAgent: false, accessToken: "fixture-token", onStatusUpdate: { _ in }
-        )
+        ).runners
         let summary = try #require(summaries.first)
         #expect(summary.rootDirectory.lastPathComponent == "Runner with spaces")
         #expect(summary.workDirectory.deletingLastPathComponent().pathComponents == workspaceBase.pathComponents)

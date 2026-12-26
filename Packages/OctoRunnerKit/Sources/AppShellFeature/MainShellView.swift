@@ -560,7 +560,7 @@ public struct MainShellView: View {
             return true
         } catch {
             if manual {
-                updateStatusMessage = (AppLocalization.string("Update check failed: \(error.localizedDescription)", locale: locale), true)
+                updateStatusMessage = (AppLocalization.string("Update check failed: \(AppErrorMessage.failure(error).localized(locale: locale))", locale: locale), true)
             }
             return false
         }

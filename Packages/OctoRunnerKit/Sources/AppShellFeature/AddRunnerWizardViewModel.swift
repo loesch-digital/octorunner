@@ -63,9 +63,13 @@ public final class AddRunnerWizardViewModel {
         "self-hosted",
         "macos",
         "arm64",
-        "apple-silicon",
-        "xcode-27"
+        "apple-silicon"
     ]
+    /// Names in use on this Mac: stored runners and existing runner folders.
+    public var takenNames: Set<String> = [] {
+        didSet { takenServiceNames = Set(takenNames.map(RunnerServiceLabel.forRunner(named:))) }
+    }
+    private var takenServiceNames: Set<String> = []
     public var customLabelInput: String = ""
     public var registerLaunchAgent: Bool = true
 
@@ -84,19 +88,22 @@ public final class AddRunnerWizardViewModel {
     private let vault: KeychainVaultActor
     private let supervisor: RunnerSupervisorActor
     private let runnerSync: GitHubRunnerSyncActor
+    private let runnersDirectory: URL
 
     public init(
         provisioningClient: any RunnerTargetLoading = GitHubRunnerProvisioningClient(),
         provisionerActor: any RunnerProvisioning = RunnerProvisionerActor(),
         vault: KeychainVaultActor = KeychainVaultActor(),
         supervisor: RunnerSupervisorActor = RunnerSupervisorActor(),
-        runnerSync: GitHubRunnerSyncActor = GitHubRunnerSyncActor()
+        runnerSync: GitHubRunnerSyncActor = GitHubRunnerSyncActor(),
+        runnersDirectory: URL = AppIdentity.managedRunnersDirectory
     ) {
         self.provisioningClient = provisioningClient
         self.provisionerActor = provisionerActor
         self.vault = vault
         self.supervisor = supervisor
         self.runnerSync = runnerSync
+        self.runnersDirectory = runnersDirectory
     }
 
     public var previewInstanceNames: [String] {
@@ -104,15 +111,25 @@ public final class AddRunnerWizardViewModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: " ", with: "-")
         let prefix = cleanedPrefix.isEmpty ? "mac-runner" : cleanedPrefix
-        let clampedCount = max(1, min(8, instanceCount))
-        if clampedCount == 1 {
-            return ["\(prefix)-1"]
+        let targets = resolvedTargetSummaries
+        let free = (1...).lazy.map { "\(prefix)-\($0)" }.filter { name in
+            let names = targets.count > 1
+                ? targets.flatMap { Self.instanceNames([name], owner: $0.owner, repository: $0.repo) } : [name]
+            return names.allSatisfy { !self.takenServiceNames.contains(RunnerServiceLabel.forRunner(named: $0)) }
         }
-        return (1...clampedCount).map { "\(prefix)-\($0)" }
+        return Array(free.prefix(clampedInstanceCount))
     }
 
+    /// A folder without a stored runner still blocks its name.
+    func runnerFolderNames() async -> Set<String> {
+        let folder = runnersDirectory
+        return await Task.detached { Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []) }.value
+    }
+
+    private var clampedInstanceCount: Int { max(1, min(8, instanceCount)) }
+
     public var plannedRunnerCount: Int {
-        resolvedTargetSummaries.count * previewInstanceNames.count
+        resolvedTargetSummaries.count * clampedInstanceCount
     }
 
     var plannedNameExamples: [String] {
@@ -136,7 +153,7 @@ public final class AddRunnerWizardViewModel {
         case .personalMultiRepo:
             return "Personal Multi-Repo: Since GitHub personal accounts don't have org-wide runners, select multiple repositories below and OctoRunner will provision runners for all of them in one step."
         case .organization:
-            return "Organization Pool: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner."
+            return "Organization: Registers runner instance(s) once at the GitHub Organization level so all repositories in that organization can share the runner."
         }
     }
 
@@ -148,8 +165,38 @@ public final class AddRunnerWizardViewModel {
         }
     }
 
-    public func selectAllRepositories() {
-        selectedRepositoryFullNames = Set(repositories.map(\.fullName))
+    /// Public repositories are left out: anyone could get code onto this Mac through a pull request.
+    public func selectAllPrivateRepositories() {
+        selectedRepositoryFullNames.formUnion(repositories.filter(\.isPrivate).map(\.fullName))
+    }
+
+    /// Selected repositories that are public, or typed by hand and not in the list, so their visibility is unknown.
+    var repositoriesOpenToOthers: (isPublic: [String], unknown: [String]) {
+        let names = resolvedTargetSummaries.compactMap { target in target.repo.map { "\(target.owner)/\($0)" } }
+        guard !names.isEmpty else { return ([], []) }
+        let isPrivate = Dictionary(repositories.map { ($0.fullName.lowercased(), $0.isPrivate) }, uniquingKeysWith: { first, _ in first })
+        return (names.filter { isPrivate[$0.lowercased()] == false }, names.filter { isPrivate[$0.lowercased()] == nil })
+    }
+
+    /// Why no runner, or not every entered one, can be created.
+    var targetHint: AppErrorMessage? {
+        let manual = manualTargetInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if selectedScope == .personalMultiRepo, let invalidTarget { return Self.invalidEntry(invalidTarget) }
+        guard !isLoadingTargets, resolvedTargetSummaries.isEmpty else { return nil }
+        return switch (selectedScope, manual.isEmpty) {
+        case (.organization, true): .key("Choose an organization or enter its name.")
+        case (.organization, false): .key("Enter only the name of the organization, for example loesch-digital.")
+        case (_, true): .key("Choose a repository or enter it as owner/repo.")
+        case (_, false): .key("Enter the repository as owner/repo or paste its GitHub address.")
+        }
+    }
+
+    private var invalidTarget: String? {
+        manualRepositoryEntries.first { Self.parseRepoTarget($0) == nil }
+    }
+
+    private static func invalidEntry(_ entry: String) -> AppErrorMessage {
+        .key("Enter repositories as owner/repo. Invalid entry: \(entry).")
     }
 
     public func deselectAllRepositories() {
@@ -232,10 +279,11 @@ public final class AddRunnerWizardViewModel {
             }
             guard selectDefaults else { return }
 
-            if selectedRepositoryFullName.isEmpty, let firstRepo = fetchedRepos.first {
+            let firstPrivate = fetchedRepos.first(where: \.isPrivate)
+            if selectedRepositoryFullName.isEmpty, let firstRepo = firstPrivate {
                 selectedRepositoryFullName = firstRepo.fullName
             }
-            if selectedRepositoryFullNames.isEmpty, let firstRepo = fetchedRepos.first {
+            if selectedRepositoryFullNames.isEmpty, let firstRepo = firstPrivate {
                 selectedRepositoryFullNames.insert(firstRepo.fullName)
             }
             if selectedOrganizationLogin.isEmpty, let firstOrg = fetchedOrgs.first {
@@ -311,7 +359,7 @@ public final class AddRunnerWizardViewModel {
             return targets
 
         case .organization:
-            let org = manual.isEmpty ? selectedOrganizationLogin : manual
+            let org = manual.isEmpty ? selectedOrganizationLogin : Self.withoutGitHubAddress(manual)
             guard let url = URL(string: "https://github.com/\(org)"),
                   let target = try? GitHubRunnerProvisioningClient.parseOwnerAndRepo(from: url), target.repo == nil else {
                 return []
@@ -331,13 +379,20 @@ public final class AddRunnerWizardViewModel {
     }
 
     private static func parseRepoTarget(_ fullName: String) -> (owner: String, repo: String?, scopeURL: URL)? {
-        let trimmed = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: "https://github.com/\(trimmed)"),
+        let path = withoutGitHubAddress(fullName.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let url = URL(string: "https://github.com/\(path)"),
               let target = try? GitHubRunnerProvisioningClient.parseOwnerAndRepo(from: url), let repository = target.repo,
               let canonicalURL = URL(string: "https://github.com/\(target.owner)/\(repository)") else {
             return nil
         }
         return (owner: target.owner, repo: repository, scopeURL: canonicalURL)
+    }
+
+    /// People paste the address of the page or the one from the clone button.
+    private static func withoutGitHubAddress(_ input: String) -> String {
+        guard let prefix = input.prefixMatch(of: /https:\/\/(www\.)?github\.com\//.ignoresCase()) else { return input }
+        let path = String(input[prefix.range.upperBound...])
+        return path.hasSuffix(".git") ? String(path.dropLast(4)) : path
     }
 
     public func provisionAndPersistRunners(
@@ -370,6 +425,7 @@ public final class AddRunnerWizardViewModel {
             try Task.checkCancellation()
             var directRunners: [ManagedRunnerConfiguration] = []
             var failedTargets: [String] = []
+            var firstFailure: (any Error)?
             var startFailures: [String] = []
             var serviceInstallFailures: [String] = []
             var savedCount = 0
@@ -391,7 +447,7 @@ public final class AddRunnerWizardViewModel {
 
                 let provisionedList: [ProvisionedRunnerSummary]
                 do {
-                    provisionedList = try await provisionerActor.provisionRunners(
+                    let result = try await provisionerActor.provisionRunners(
                         instanceNames: namesForTarget, scopeType: scope, scopeURL: target.scopeURL, labels: labels,
                         registerLaunchAgent: launchAgent, accessToken: token, configuration: configuration, runnerGroup: group,
                         verifyAccountSelection: verifyAccountSelection
@@ -400,6 +456,8 @@ public final class AddRunnerWizardViewModel {
                         self?.provisioningProgressMessage = message
                         if case .registeringInstances = message { self?.canCancelProvisioning = false }
                     }
+                    provisionedList = result.runners
+                    firstFailure = firstFailure ?? result.firstFailure
                 } catch is CancellationError {
                     try Task.checkCancellation()
                     break
@@ -408,6 +466,7 @@ public final class AddRunnerWizardViewModel {
                     return false
                 } catch {
                     guard targets.count > 1 else { throw error }
+                    firstFailure = firstFailure ?? error
                     failedTargets.append(target.scopeURL.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
                     continue
                 }
@@ -438,7 +497,8 @@ public final class AddRunnerWizardViewModel {
             if poolWasRemoved {
                 errorMessage = .key("The local pool was removed during setup. Saved registrations: \(savedCount).")
             } else if !failedTargets.isEmpty {
-                errorMessage = .key("Runner setup incomplete for \(failedTargets.joined(separator: ", ")). Saved registrations: \(savedCount).")
+                errorMessage = .key("Runner setup incomplete for \(failedTargets.joined(separator: ", ")). Saved registrations: \(savedCount).",
+                                    reason: firstFailure)
             } else if !serviceInstallFailures.isEmpty {
                 errorMessage = .key("The background service could not be installed for \(serviceInstallFailures.joined(separator: ", ")). Start these runners manually from Runner Settings.")
             } else if !startFailures.isEmpty {
@@ -461,9 +521,8 @@ public final class AddRunnerWizardViewModel {
             errorMessage = .key("Please sign in with GitHub before provisioning a runner.")
             return nil
         }
-        if selectedScope == .personalMultiRepo,
-           let invalidTarget = manualRepositoryEntries.first(where: { Self.parseRepoTarget($0) == nil }) {
-            errorMessage = .key("Enter repositories as owner/repo. Invalid entry: \(invalidTarget).")
+        if selectedScope == .personalMultiRepo, let invalidTarget {
+            errorMessage = Self.invalidEntry(invalidTarget)
             return nil
         }
         let targets = resolvedTargetSummaries
