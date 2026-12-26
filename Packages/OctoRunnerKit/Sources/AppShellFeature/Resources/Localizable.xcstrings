@@ -1,6 +1,54 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "OctoRunner could not check whether a job is running. Try again shortly.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "OctoRunner konnte nicht prüfen, ob ein Job läuft. Versuche es gleich noch einmal."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "OctoRunner could not check whether a job is running. Try again shortly."
+            }
+          }
+        }
+      },
+      "Check Again": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Erneut prüfen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Check Again"
+            }
+          }
+        }
+      },
+      "OctoRunner could not check whether a job is running. Check again before you remove the service or the registration.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "OctoRunner konnte nicht prüfen, ob ein Job läuft. Prüfe erneut, bevor du den Dienst oder die Registrierung entfernst."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "OctoRunner could not check whether a job is running. Check again before you remove the service or the registration."
+            }
+          }
+        }
+      },
       "The service could not be stopped. Check its current status.": {
         "localizations": {
           "de": {
@@ -1847,16 +1895,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Jobs auf diesem Runner können beim Fortfahren abgebrochen werden."
-          }
-        }
-      }
-    },
-    "If a job is running, continuing could interrupt it.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Falls gerade ein Job läuft, kann er beim Fortfahren abgebrochen werden."
           }
         }
       }

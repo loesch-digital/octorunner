@@ -36,7 +36,7 @@ struct RunnerRemovalSheet: View {
     var body: some View {
         RunnerRemovalDialog(name: operations.name, scope: displayScope, paths: paths, available: available,
             selection: selection, activity: activity, loading: loading, applying: applying,
-            completed: workflow.completed, failure: failure, toggle: setSelected, cancel: { dismiss() }, confirm: submit)
+            completed: workflow.completed, failure: failure, toggle: setSelected, cancel: { dismiss() }, confirm: submit, checkAgain: checkAgain)
         .interactiveDismissDisabled(applying)
         .task {
             async let reviewedActivity = try? operations.activity()
@@ -57,6 +57,16 @@ struct RunnerRemovalSheet: View {
         guard !applying, !workflow.completed.contains(action) else { return }
         if selected { selection.insert(action) }
         else { selection.remove(action) }
+    }
+
+    private func checkAgain() {
+        guard !loading, !applying else { return }
+        loading = true
+        failure = nil
+        Task {
+            activity = await (try? operations.activity()) ?? .unknown
+            loading = false
+        }
     }
 
     private func inspectPaths() async -> RunnerRemovalStorage.Paths? {
@@ -106,7 +116,9 @@ struct RunnerRemovalSheet: View {
             key = "The active GitHub account has changed. Review the runner with that account before removing it."
         case RunnerRemovalError.githubStatusUnavailable:
             key = "GitHub could not verify this runner. Check the account and runner permissions and try again."
-        case RunnerRemovalError.jobIdentityUnavailable, RunnerSupervisionError.activityUnknown:
+        case RunnerSupervisionError.activityUnknown:
+            key = "OctoRunner could not check whether a job is running. Try again shortly."
+        case RunnerRemovalError.jobIdentityUnavailable:
             key = "The running job could not be verified. Wait for it to finish and try again."
         case RunnerRemovalError.directServiceRunning:
             key = "Select the local service option or stop this runner before removing it."

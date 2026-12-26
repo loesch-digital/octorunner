@@ -5,6 +5,15 @@ import Testing
 
 @MainActor
 struct RunnerRemovalDialogTests {
+    @Test("An unknown activity asks for a new check instead of offering a step that must fail")
+    func unknownActivity() {
+        #expect(RunnerRemovalDialog.needsNewCheck(activity: .unknown, pending: [.service]))
+        #expect(RunnerRemovalDialog.needsNewCheck(activity: .unknown, pending: [.github, .files]))
+        #expect(!RunnerRemovalDialog.needsNewCheck(activity: .unknown, pending: []))
+        #expect(!RunnerRemovalDialog.needsNewCheck(activity: .busy([]), pending: [.service]))
+        #expect(!RunnerRemovalDialog.needsNewCheck(activity: .idle, pending: [.service]))
+    }
+
     @Test func rendersBusyRunnerInGerman() throws {
         let job = RunnerRemovalJob(id: "orlet#42", repository: "loesch-digital/orlet-ios-app", workflow: "CI", name: "Build & Unit-Tests")
         let view = RunnerRemovalDialog(

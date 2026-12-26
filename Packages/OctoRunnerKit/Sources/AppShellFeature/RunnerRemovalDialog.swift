@@ -24,9 +24,16 @@ struct RunnerRemovalDialog: View {
     let toggle: (RunnerRemovalAction, Bool) -> Void
     let cancel: () -> Void
     let confirm: () -> Void
+    var checkAgain: () -> Void = {}
 
     private var pending: Set<RunnerRemovalAction> { selection.subtracting(completed) }
     private var warnsAboutActivity: Bool { !pending.isEmpty && activity.requiresConfirmation }
+    /// The service and the registration are never removed while a job cannot be ruled out, so do not offer it.
+    private var needsNewCheck: Bool { Self.needsNewCheck(activity: activity, pending: pending) }
+
+    static func needsNewCheck(activity: RunnerRemovalActivity, pending: Set<RunnerRemovalAction>) -> Bool {
+        activity == .unknown && !pending.isDisjoint(with: [.service, .github])
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -62,6 +69,7 @@ struct RunnerRemovalDialog: View {
             Divider()
             footer
         }
+        .announces(failure)
         .padding(20)
         .frame(width: 520, alignment: .leading)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -109,7 +117,7 @@ struct RunnerRemovalDialog: View {
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             Text(text(activity == .unknown
-                ? "If a job is running, continuing could interrupt it."
+                ? "OctoRunner could not check whether a job is running. Check again before you remove the service or the registration."
                 : "Continuing may interrupt the jobs assigned to this runner."))
                 .font(.callout)
             if case .busy(let jobs, _) = activity, !jobs.isEmpty {
@@ -149,10 +157,16 @@ struct RunnerRemovalDialog: View {
             Button(text(warnsAboutActivity ? "Back" : "Cancel"), role: .cancel, action: cancel)
                 .keyboardShortcut(.cancelAction)
                 .disabled(applying)
-            Button(text(confirmTitle), role: .destructive, action: confirm)
-                .buttonStyle(.borderedProminent)
-                .tint(warnsAboutActivity ? .red : .accentColor)
-                .disabled(applying || (loading && !pending.isEmpty))
+            if needsNewCheck {
+                Button(text("Check Again"), action: checkAgain)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(applying || loading)
+            } else {
+                Button(text(confirmTitle), role: .destructive, action: confirm)
+                    .buttonStyle(.borderedProminent)
+                    .tint(warnsAboutActivity ? .red : .accentColor)
+                    .disabled(applying || (loading && !pending.isEmpty))
+            }
         }
     }
 
