@@ -17,7 +17,7 @@ NSHostingView tests and reviewed renders cover empty views and 80 accounts with 
 - Open Settings from the main window. Then press `⌘,` and open the Auth tab again.
 - Connect two test accounts, switch the selection, and verify that Jobs and the wizard use the selected account. Signing in again as the same identity replaces its credentials. Signing in under another identity adds a separate account.
 - Start PAT or device sign-in, cancel it, and reopen it. Verify that no late success message appears and the accounts and selection remain intact.
-- Choose **Disconnect account…**, cancel, then confirm disconnection for a test account. Verify that the other account and running runner services remain available.
+- Choose **Sign Out…** in Settings and **Sign Out** in the account menu of the sidebar, cancel, then confirm for a test account. Verify that the other account and running runner services remain available.
 - If OAuth scope headers are missing, verify that permissions are shown as unknown. Verify that the view exposes no token values or guessed expiration dates.
 
 At this milestone, interactive acceptance and the remaining Step 5 features were still open, particularly storage, full telemetry, and the audit UI.

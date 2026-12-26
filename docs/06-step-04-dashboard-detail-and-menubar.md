@@ -16,7 +16,7 @@ Step 4 (`v0.4.0`) implements the views for day-to-day runner management.
 ### Features and SwiftUI implementation (`swiftui-pro` and `swiftdata-pro`)
 
 1. **Sidebar (`NavigationSplitView` source list)**
-   - Filter categories with live badges include **All Runners**, **Active Daemons**, **Failed / Faulted**, **Queue & Workpools**, and **launchd Settings**.
+   - Filter categories with live badges include **All Runners**, **Active Runners**, **Failed / Faulted**, **Queue & Workpools**, and **launchd Settings**.
    - The view uses safe `#Predicate<RunnerEntity>` filters and `@Query` directly.
    - The bottom of the sidebar contains **Documentation**, **Environment Specs**, and **+ Register Runner**, which opens the Step 3 wizard.
 2. **Summary cards**

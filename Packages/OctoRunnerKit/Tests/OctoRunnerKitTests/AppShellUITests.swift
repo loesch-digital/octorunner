@@ -154,12 +154,14 @@ struct AppShellUITests {
         let container = try Self.makePreviewContainer()
         let wizard = AddRunnerWizardViewModel()
         wizard.selectedScope = .repository
-        wizard.manualTargetInput = "build-example/mobile"
+        wizard.repositories = try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: Data(
+            #"[{"id":1,"name":"mobile","full_name":"build-example/mobile","html_url":"https://github.com/build-example/mobile","private":true}]"#.utf8))
+        wizard.selectedRepositoryFullName = "build-example/mobile"
         wizard.instanceCount = 2
         wizard.baseNamePrefix = "mac-studio"
         let wizardView = AddRunnerWizardSheet(viewModel: wizard)
             .environment(AppPreferencesStore(defaults: try TestDefaults.make())).modelContainer(container)
-        try await capture(wizardView, size: CGSize(width: 820, height: 720), to: output.appending(path: "wizard.png"))
+        try await capture(wizardView, size: CGSize(width: 820, height: 830), to: output.appending(path: "wizard.png"))
 
         let folder = FileManager.default.temporaryDirectory.appending(path: "OctoDocumentation-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }

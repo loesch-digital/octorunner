@@ -99,4 +99,6 @@ OCTORUNNER_POOL_EDITOR_SCREENSHOT="$PWD/docs/assets/app-screens/runner-pools.png
   swift test --package-path Packages/OctoRunnerKit --no-parallel --filter DashboardScreenshotTests
 ```
 
+The wizard picture comes from `AppShellUITests`: set `OCTORUNNER_DOC_CAPTURE_DIR` to a new folder, run the test `captureRunnerScreens`, and copy `wizard.png` to `docs/assets/app-screens/runner-setup.png` and, as WebP, to `website/assets/runner-setup.webp`.
+
 Review the images and commit them with the change. The README and GitHub Pages share those PNGs. GitHub Pages redeploys when either changes. To preview the published layout locally, run `python3 scripts/stage-website.py <new-output-directory>` and serve that directory.
