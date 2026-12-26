@@ -1,3 +1,4 @@
+import CoreModels
 import Darwin
 import Foundation
 import GitHubAPI
@@ -88,10 +89,26 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
               configured.ownerAndRepo?.owner.lowercased() == plan.source.configuration.ownerAndRepo?.owner.lowercased(),
               configured.ownerAndRepo?.repo?.lowercased() == plan.source.configuration.ownerAndRepo?.repo?.lowercased(),
               configured.workFolder == workFolder else { throw RunnerMigrationError.runnerIdentityMismatch }
+        self.workDirectory = workDirectory
+        return configured.agentId
+    }
+
+    func verifyRegistration(newRemoteID: Int64) async throws {
+        for delay in [Duration.seconds(2), .seconds(5)] {
+            do { return try await checkRegistration(newRemoteID) }
+            catch let error as RunnerMigrationError { throw error }
+            catch is CancellationError { throw CancellationError() }
+            catch { try await Task.sleep(for: delay) }
+        }
+        try await checkRegistration(newRemoteID)
+    }
+
+    private func checkRegistration(_ newRemoteID: Int64) async throws {
+        let configured = try RunnerMigrationSource.inspect(plan.destination).configuration
         let oauth = try await provisioning.readToken(for: plan.request.accountKey)
         let expectedLabels = RunnerMigrationPreflight.arm64MacLabels.union(plan.customLabels.map { $0.lowercased() })
         guard let remote = try await github.runner(for: configured, token: oauth),
-              remote.id == configured.agentId, remote.name == plan.runnerName,
+              remote.id == configured.agentId, remote.id == newRemoteID, remote.name == plan.runnerName,
               remote.status == "offline", !remote.busy,
               Set(remote.labelNames.map { $0.lowercased() }) == expectedLabels else {
             throw RunnerMigrationError.runnerIdentityMismatch
@@ -105,8 +122,6 @@ actor RunnerProvisioningMigrationOperations: RunnerMigrationOperations {
                 throw RunnerMigrationError.groupChanged
             }
         }
-        self.workDirectory = workDirectory
-        return remote.id
     }
 
     func commit(newRemoteID: Int64) async throws {

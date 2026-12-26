@@ -70,9 +70,13 @@ public final class AddRunnerWizardViewModel {
     public var registerLaunchAgent: Bool = true
 
     public var isLoadingTargets: Bool = false
+    /// The lists are incomplete, and loading them again can help.
+    public private(set) var hasTargetLoadFailed = false
     public var isProvisioning: Bool = false
     public private(set) var provisioningCompleted = false
     public var provisioningProgressMessage: RunnerProvisioningProgress?
+    /// Until the first registration a cancelled setup leaves nothing behind. After that it would lose finished runners.
+    public private(set) var canCancelProvisioning = false
     public var errorMessage: AppErrorMessage?
 
     private let provisioningClient: any RunnerTargetLoading
@@ -197,6 +201,10 @@ public final class AddRunnerWizardViewModel {
         }
         targetAccount = account
         isLoadingTargets = false
+        if hasTargetLoadFailed {
+            hasTargetLoadFailed = false
+            errorMessage = nil
+        }
         guard let account else { return }
         isLoadingTargets = true
         defer {
@@ -209,11 +217,19 @@ public final class AddRunnerWizardViewModel {
             async let reposTask = provisioningClient.fetchUserRepositories(token: token)
             async let orgsTask = provisioningClient.fetchUserOrganizations(token: token)
 
-            let fetchedRepos = (try? await reposTask) ?? []
-            let fetchedOrgs = (try? await orgsTask) ?? []
+            var failure: (any Error)?
+            var fetchedRepos = repositories
+            var fetchedOrgs = organizations
+            do { fetchedRepos = try await reposTask } catch { failure = error }
+            do { fetchedOrgs = try await orgsTask } catch { failure = failure ?? error }
             guard isCurrentTargetLoad(requestID, account: account) else { return }
+            // A list that could not be read keeps its earlier entries: empty would mean that there are none.
             self.repositories = fetchedRepos
             self.organizations = fetchedOrgs
+            if let failure {
+                errorMessage = .failure(failure)
+                hasTargetLoadFailed = true
+            }
             guard selectDefaults else { return }
 
             if selectedRepositoryFullName.isEmpty, let firstRepo = fetchedRepos.first {
@@ -228,6 +244,7 @@ public final class AddRunnerWizardViewModel {
         } catch {
             guard isCurrentTargetLoad(requestID, account: account) else { return }
             self.errorMessage = .failure(error)
+            hasTargetLoadFailed = true
         }
     }
 
@@ -341,7 +358,9 @@ public final class AddRunnerWizardViewModel {
         let launchAgent = registerLaunchAgent
 
         isProvisioning = true
+        canCancelProvisioning = true
         defer {
+            canCancelProvisioning = false
             isProvisioning = false
             provisioningProgressMessage = nil
         }
@@ -379,6 +398,7 @@ public final class AddRunnerWizardViewModel {
                     ) { [weak self] message in
                         guard !Task.isCancelled else { return }
                         self?.provisioningProgressMessage = message
+                        if case .registeringInstances = message { self?.canCancelProvisioning = false }
                     }
                 } catch is CancellationError {
                     try Task.checkCancellation()

@@ -94,15 +94,28 @@ public actor GitHubRunnerProvisioningClient {
     }
 
     public func fetchUserRepositories(token: String) async throws -> [GitHubRepositorySummaryDTO] {
-        let url = URL(string: "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET").data
-        return try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: data)
+        try await fetchList("user/repos?affiliation=owner,collaborator,organization_member&sort=updated", token: token)
     }
 
     public func fetchUserOrganizations(token: String) async throws -> [GitHubOrganizationSummaryDTO] {
-        let url = URL(string: "https://api.github.com/user/orgs?per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET").data
-        return try JSONDecoder().decode([GitHubOrganizationSummaryDTO].self, from: data)
+        try await fetchList("user/orgs?", token: token)
+    }
+
+    /// Up to 1,000 entries, newest first. Targets beyond that can still be typed.
+    private func fetchList<Item: Decodable & Identifiable>(_ path: String, token: String) async throws -> [Item] where Item.ID == Int64 {
+        let pageSize = 100
+        var items: [Item] = []
+        var seen: Set<Int64> = []
+        for page in 1...10 {
+            let separator = path.hasSuffix("?") ? "" : "&"
+            let url = URL(string: "https://api.github.com/\(path)\(separator)per_page=\(pageSize)&page=\(page)")!
+            let data = try await sendRequest(url: url, token: token, method: "GET").data
+            let received = try JSONDecoder().decode([Item].self, from: data)
+            // An entry can move to the next page while the list is read.
+            items += received.filter { seen.insert($0.id).inserted }
+            guard received.count == pageSize else { break }
+        }
+        return items
     }
 
     public func fetchArm64RunnerDownload(

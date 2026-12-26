@@ -39,6 +39,12 @@ public struct AddRunnerWizardSheet: View {
                     RunnerWorkspaceHelp()
                     launchAgentSection(bindableVM: bindableVM)
                     RunnerProvisioningFeedback(progress: viewModel.provisioningProgressMessage, errorMessage: viewModel.errorMessage)
+                    if viewModel.hasTargetLoadFailed {
+                        Button(AppLocalization.string("Try Again", locale: locale), systemImage: "arrow.clockwise") {
+                            Task { await viewModel.loadGitHubTargets(forAccountKey: accountKey, selectDefaults: pool == nil) }
+                        }
+                        .disabled(viewModel.isLoadingTargets || viewModel.isProvisioning)
+                    }
                 }
                 .padding(.vertical, 2)
             }
@@ -244,9 +250,10 @@ public struct AddRunnerWizardSheet: View {
     private var footerActions: some View {
         HStack {
             Button(AppLocalization.string(viewModel.provisioningCompleted ? "Done" : "Cancel", locale: locale)) {
+                provisioningTask?.cancel()
                 dismiss()
             }
-            .disabled(viewModel.isProvisioning)
+            .disabled(viewModel.isProvisioning && !viewModel.canCancelProvisioning)
 
             Spacer()
 

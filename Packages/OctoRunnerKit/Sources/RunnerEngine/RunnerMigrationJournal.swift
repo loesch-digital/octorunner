@@ -43,6 +43,22 @@ public struct RunnerMigrationRecovery: Codable, Equatable, Sendable {
              workspaceStagingID: workspaceStagingID ?? self.workspaceStagingID)
     }
 
+    /// Nothing in the new folder can be a registration, so removing it loses nothing. The original folder stays.
+    public var isDiscardable: Bool {
+        guard newRemoteID == nil else { return false }
+        switch stage {
+        case .preparing: return version == nil
+        case .registering:
+            // config.sh failed before it saved an identity.
+            guard let artifact, (try? Artifact.read(at: destination)) == artifact else { return false }
+            return [".runner", ".credentials"].allSatisfy { name in
+                var info = stat()
+                return lstat(destination.appending(path: name).path, &info) == -1 && errno == ENOENT
+            }
+        case .registered, .starting, .committing: return false
+        }
+    }
+
     struct Artifact: Codable, Equatable, Sendable {
         let device: dev_t
         let inode: ino_t

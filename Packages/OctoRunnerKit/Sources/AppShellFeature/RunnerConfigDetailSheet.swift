@@ -106,7 +106,7 @@ public struct RunnerConfigDetailSheet: View {
         .sheet(isPresented: $isShowingRecovery) {
             RunnerMigrationRecoveryView(
                 recovery: pendingRecovery, error: errorMessage, isWorking: isMigrating,
-                discard: pendingRecovery?.stage == .preparing ? { runRecovery(discard: true) } : nil,
+                discard: pendingRecovery?.isDiscardable == true ? { runRecovery(discard: true) } : nil,
                 retry: canRetryMigrationStartup ? { runRecovery(discard: false) } : nil
             )
         }
