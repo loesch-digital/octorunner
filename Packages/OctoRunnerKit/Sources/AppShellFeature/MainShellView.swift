@@ -13,6 +13,7 @@ public struct MainShellView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(RunnerRemoteSyncMonitor.self) private var remoteSync: RunnerRemoteSyncMonitor?
+    @Environment(RunnerHealthMonitor.self) private var health: RunnerHealthMonitor?
     @Environment(AppPreferencesStore.self) private var preferences: AppPreferencesStore?
     @Environment(\.usesDashboardSampleData) private var usesDashboardSampleData
     #if DEBUG
@@ -37,7 +38,8 @@ public struct MainShellView: View {
     @State private var showsRunningWorkflows = false
     @State private var searchText: String = ""
     @State private var groupsDashboardRunners: Bool
-    @State private var hostSnapshot: HostTelemetrySnapshot?
+    @State private var hostSampler = DashboardHostSampler()
+    @State private var isWindowVisible = true
     @State private var isShowingAuditLog = false
     @State private var isShowingAuthSheet: Bool = false
     @State private var showsRunnerPools = false
@@ -56,10 +58,11 @@ public struct MainShellView: View {
     @State private var activeConsoleRunner: RunnerEntity?
     @State private var runnerForRemoval: RunnerEntity?
 
-    private let telemetryActor = HostTelemetryActor()
-    private let updaterActor = AppUpdaterActor()
-    private let discoveryActor = LocalRunnerDiscoveryActor()
-    private let migrationProvisioner = RunnerProvisionerActor()
+    // Stateless services. As instance properties, each evaluation of the parent would build new network sessions.
+    private static let updaterActor = AppUpdaterActor()
+    private static let discoveryActor = LocalRunnerDiscoveryActor()
+    private static let migrationProvisioner = RunnerProvisionerActor()
+    private static let historyLoader = GitHubWorkflowHistoryLoader(includesActiveRuns: true)
     private let jobResults: LocalJobResults
     private let supervisor: RunnerSupervisorActor
     private let launchAgents: RunnerLaunchAgentInspector?
@@ -149,17 +152,14 @@ public struct MainShellView: View {
             }
             await syncLocalRunners(manual: false)
             guard !Task.isCancelled else { return }
-            await checkForAppUpdates(manual: false)
+            // The dashboard can stay open for weeks, and the first check after a login often has no network yet.
+            await Self.repeatUpdateCheck { await checkForAppUpdates(manual: false) }
         }
-        .task {
+        .background(WindowVisibilityReader(isVisible: $isWindowVisible))
+        .environment(\.isWindowVisible, isWindowVisible)
+        .task(id: isWindowVisible) {
             guard runsDashboardServices else { return }
-            while !Task.isCancelled {
-                let snapshot = await telemetryActor.currentSnapshot()
-                guard !Task.isCancelled else { return }
-                hostSnapshot = snapshot
-                do { try await Task.sleep(for: .seconds(2)) }
-                catch { return }
-            }
+            await hostSampler.run(isVisible: isWindowVisible)
         }
     }
 
@@ -243,14 +243,14 @@ public struct MainShellView: View {
         #if DEBUG
         if let workflowUITestFixture { return workflowUITestFixture }
         #endif
-        return GitHubWorkflowHistoryLoader(includesActiveRuns: true)
+        return Self.historyLoader
     }
 
     private func refreshSidebarHistory(_ request: WorkflowHistoryRequest?) async {
         guard !Task.isCancelled, let request else { return }
         let model = WorkflowHistoryViewModel(loader: sidebarHistoryLoader, rateBudget: historyRateBudget, acceptResponse: { sidebarHistoryRequest == request })
         while !Task.isCancelled, sidebarHistoryRequest == request {
-            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences)
+            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences, loadsEntries: false)
             guard !Task.isCancelled, model.error != .authenticationRequired else { return }
             let delay = max(Double(request.refreshInterval), model.retryNotBefore?.timeIntervalSinceNow ?? 0)
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
@@ -318,7 +318,7 @@ public struct MainShellView: View {
                         statusBanner(dashboardStatusMessage) { self.dashboardStatusMessage = nil }
                     }
 
-                    DashboardHostMetrics(runnerCount: runners.count, activeRunnerCount: activeRunnerCount, hostDisplay: hostDisplay)
+                    DashboardHostMetricsSection(sampler: hostSampler, runnerCount: runners.count, activeRunnerCount: activeRunnerCount)
                     DashboardRunnerPool(
                         runners: filteredRunners, registeredCount: runners.count, section: selectedSection ?? .allRunners,
                         searchText: searchText, jobResults: jobResults, isSyncingRunners: isSyncingRunners,
@@ -336,14 +336,10 @@ public struct MainShellView: View {
 
             Divider()
 
-            DashboardStatusBar(engineIndicatorColor: engineIndicatorColor, engineStatusText: engineStatusText, hostDisplay: hostDisplay)
+            DashboardStatusBarSection(sampler: hostSampler, engineIndicatorColor: engineIndicatorColor, engineStatusText: engineStatusText)
         }
         .background(OctoTheme.surfaceLowest)
         .searchable(text: $searchText, prompt: AppLocalization.string("Search runners, labels...", locale: locale))
-    }
-
-    private var hostDisplay: HostTelemetryDisplay {
-        HostTelemetryDisplay(snapshot: hostSnapshot, locale: locale)
     }
 
     private func runnerRow(_ runner: RunnerEntity, usage: RunnerResourceUsage?) -> some View {
@@ -364,6 +360,7 @@ public struct MainShellView: View {
             },
             remove: { runnerForRemoval = runner })
         row.resourceUsage = usage
+        row.isStatusUnknown = isStatusUnknown
         row.currentJobControl = DashboardRunnerJobControl(results: jobResults, runnerID: runner.id, isRunning: runner.status == .busy,
             observationMaxAge: historyObservationMaxAge) { job in
             guard runner.status == .busy else { return }
@@ -388,7 +385,7 @@ public struct MainShellView: View {
         guard !Task.isCancelled else { return }
         let discovered: [DiscoveredLocalRunner]
         do {
-            discovered = try await discoveryActor.discoverAllLocalRunners(additionalDirectories: extraDirs)
+            discovered = try await Self.discoveryActor.discoverAllLocalRunners(additionalDirectories: extraDirs)
         } catch {
             if manual, !Task.isCancelled {
                 dashboardStatusMessage = AppLocalization.string("Local runner processes could not be checked.", locale: locale)
@@ -398,7 +395,7 @@ public struct MainShellView: View {
         guard !Task.isCancelled else { return }
         let protectedPaths: Set<String>
         do {
-            protectedPaths = try await migrationProvisioner.migrationProtectedPaths()
+            protectedPaths = try await Self.migrationProvisioner.migrationProtectedPaths()
         } catch {
             guard !Task.isCancelled else { return }
             if manual {
@@ -408,13 +405,42 @@ public struct MainShellView: View {
         }
         guard !Task.isCancelled else { return }
         let explicitPaths = Set(extraDirs.map(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for:)))
-        let count = LocalRunnerImportStore.upsert(discovered, into: modelContext,
-            excludingPaths: protectedPaths, explicitPaths: explicitPaths)
+        let managedModes = await managedModes(of: discovered)
+        guard !Task.isCancelled else { return }
+        let count: Int
+        do {
+            count = try LocalRunnerImportStore.upsert(discovered, into: modelContext,
+                excludingPaths: protectedPaths, explicitPaths: explicitPaths, managedModes: managedModes)
+        } catch {
+            dashboardStatusMessage = AppLocalization.string(
+                "The local runner records could not be saved. Check the free disk space and try again.", locale: locale)
+            return
+        }
         if manual {
             dashboardStatusMessage = count > 0
                 ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)
                 : AppLocalization.string("No local runner records were updated.", locale: locale)
         }
+    }
+
+    /// OctoRunner created every folder directly below its managed root. Without a record, for example after a crash
+    /// during setup, such a runner is still its own and not an imported one.
+    private func managedModes(of discovered: [DiscoveredLocalRunner]) async -> [String: RunnerExecutionMode] {
+        guard let launchAgents else { return [:] }
+        let base = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: AppIdentity.managedRunnersDirectory)
+        var modes: [String: RunnerExecutionMode] = [:]
+        for item in discovered {
+            let path = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: item.rootDirectory)
+            guard LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: item.rootDirectory.deletingLastPathComponent()) == base else { continue }
+            let target = RunnerLaunchAgentTarget(name: item.config.agentName, rootDirectory: item.rootDirectory,
+                label: RunnerServiceLabel.forRunner(named: item.config.agentName))
+            switch try? await launchAgents.inspect(target).definition {
+            case .verified: modes[path] = .launchAgent
+            case .missing: modes[path] = .direct
+            case .invalid, .unverified, nil: break
+            }
+        }
+        return modes
     }
 
     private func importRunnerFolderViaOpenPanel() {
@@ -439,8 +465,10 @@ public struct MainShellView: View {
         }
     }
 
+    private var isStatusUnknown: Bool { health?.isStatusUnknown == true }
+
     private var activeRunnerCount: Int {
-        runners.count(where: { $0.status == .idle || $0.status == .busy })
+        isStatusUnknown ? 0 : runners.count(where: { $0.status == .idle || $0.status == .busy })
     }
 
     private var faultedRunnerCount: Int {
@@ -458,6 +486,7 @@ public struct MainShellView: View {
     }
 
     private var engineStatusText: String {
+        if isStatusUnknown { return RunnerFleetHealth.unknown.localizedTitle(locale: locale) }
         if faultedRunnerCount > 0 {
             return AppLocalization.string("Runner status: \(faultedRunnerCount) with errors", locale: locale)
         }
@@ -498,8 +527,18 @@ public struct MainShellView: View {
         }
     }
 
-    private func checkForAppUpdates(manual: Bool) async {
-        guard !isCheckingForUpdates, !isInstallingUpdate else { return }
+    static func repeatUpdateCheck(sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+                                  check: () async -> Bool) async {
+        while !Task.isCancelled {
+            let succeeded = await check()
+            do { try await sleep(succeeded ? .seconds(86_400) : .seconds(900)) } catch { return }
+        }
+    }
+
+    /// Returns whether GitHub answered.
+    @discardableResult
+    private func checkForAppUpdates(manual: Bool) async -> Bool {
+        guard !isCheckingForUpdates, !isInstallingUpdate else { return true }
         isCheckingForUpdates = true
         updateStatusMessage = nil
         defer { isCheckingForUpdates = false }
@@ -509,19 +548,21 @@ public struct MainShellView: View {
             if let fixture = workflowUITestFixture {
                 info = try fixture.checkForAppUpdate()
             } else {
-                info = try await updaterActor.checkForUpdates()
+                info = try await Self.updaterActor.checkForUpdates()
             }
             #else
-            info = try await updaterActor.checkForUpdates()
+            info = try await Self.updaterActor.checkForUpdates()
             #endif
             updateInfo = info
             if manual && !info.isUpdateAvailable {
                 updateStatusMessage = (AppLocalization.string("OctoRunner v\(info.currentVersion) is up to date.", locale: locale), false)
             }
+            return true
         } catch {
             if manual {
                 updateStatusMessage = (AppLocalization.string("Update check failed: \(error.localizedDescription)", locale: locale), true)
             }
+            return false
         }
     }
 
@@ -535,7 +576,7 @@ public struct MainShellView: View {
         defer { isInstallingUpdate = false }
         try? AppAuditEvent.updateStarted.record(in: modelContext)
         do {
-            let staged = try await updaterActor.downloadAndStageUpdate(from: zipURL, expectedVersion: update.latestVersion)
+            let staged = try await Self.updaterActor.downloadAndStageUpdate(from: zipURL, expectedVersion: update.latestVersion)
             do {
                 try Task.checkCancellation()
                 try AppUpdateHandoff.schedule(staged)

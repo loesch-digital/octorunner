@@ -25,7 +25,7 @@ struct FilesystemModelPathTests {
             workDirectory: secondRoot.appending(path: "_work"), runnerVersion: nil, listenerPID: nil,
             isWorkerActive: false)
 
-        LocalRunnerImportStore.upsert([other], into: context)
+        try LocalRunnerImportStore.upsert([other], into: context)
 
         #expect(try context.fetchCount(FetchDescriptor<RunnerEntity>()) == 2)
         #expect(first.scopeUrlString == firstScope.absoluteString)
@@ -48,13 +48,13 @@ struct FilesystemModelPathTests {
         }
         let removed = runner(42)
         LocalRunnerImportStore.rememberRemoval(root: root, configuration: removed.config, preferences: preferences)
-        #expect(LocalRunnerImportStore.upsert([removed], into: context, preferences: preferences) == 0)
-        #expect(LocalRunnerImportStore.upsert([runner(43)], into: context, preferences: preferences) == 1)
+        #expect(try LocalRunnerImportStore.upsert([removed], into: context, preferences: preferences) == 0)
+        #expect(try LocalRunnerImportStore.upsert([runner(43)], into: context, preferences: preferences) == 1)
         let empty = try OctoRunnerPersistence.makeInMemoryContainer()
         let explicit = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: root)
-        #expect(LocalRunnerImportStore.upsert([removed], into: empty.mainContext,
+        #expect(try LocalRunnerImportStore.upsert([removed], into: empty.mainContext,
             explicitPaths: [explicit], preferences: preferences) == 1)
-        #expect(LocalRunnerImportStore.upsert([removed], into: empty.mainContext, preferences: preferences) == 1)
+        #expect(try LocalRunnerImportStore.upsert([removed], into: empty.mainContext, preferences: preferences) == 1)
     }
 
     private static var retainedContainers: [ModelContainer] = []
@@ -75,7 +75,7 @@ struct FilesystemModelPathTests {
             config: .init(agentId: 42, agentName: runner.name, gitHubUrl: scope),
             workDirectory: otherRoot.appending(path: "_work"), runnerVersion: nil, listenerPID: 123, isWorkerActive: false)
 
-        LocalRunnerImportStore.upsert([discovered], into: context)
+        try LocalRunnerImportStore.upsert([discovered], into: context)
         let rows = try context.fetch(FetchDescriptor<RunnerEntity>())
         #expect(runner.executionMode == mode)
         #expect(runner.rootDirectoryPath == expectedRoot.path)
@@ -100,13 +100,13 @@ struct FilesystemModelPathTests {
         let discovered = DiscoveredLocalRunner(rootDirectory: URL(fileURLWithPath: root),
             config: LocalDotRunnerConfig(agentId: 42, agentName: "Runner", gitHubUrl: try #require(URL(string: "https://github.com/example/repo")), workFolder: "_work"),
             workDirectory: URL(fileURLWithPath: root + "/_work"), runnerVersion: nil, listenerPID: nil, isWorkerActive: false)
-        LocalRunnerImportStore.upsert([discovered], into: container.mainContext)
+        try LocalRunnerImportStore.upsert([discovered], into: container.mainContext)
         let runner = try #require(container.mainContext.fetch(FetchDescriptor<RunnerEntity>()).first)
         #expect(runner.rootDirectoryPath == root)
         #expect(runner.workDirectoryPath == root + "/_work")
         runner.rootDirectoryPath = "/tmp/100%2520literal/Runner%20Fleet"
         runner.workDirectoryPath = "/tmp/100%2520literal/Runner%20Fleet/_work"
-        LocalRunnerImportStore.upsert([discovered], into: container.mainContext)
+        try LocalRunnerImportStore.upsert([discovered], into: container.mainContext)
         #expect(runner.rootDirectoryPath == root)
         #expect(runner.workDirectoryPath == root + "/_work")
         #expect(try container.mainContext.fetchCount(FetchDescriptor<RunnerEntity>()) == 1)
@@ -134,7 +134,7 @@ struct FilesystemModelPathTests {
         )
 
         // First sync imports the runner
-        let importedCount = LocalRunnerImportStore.upsert([discovered], into: context)
+        let importedCount = try LocalRunnerImportStore.upsert([discovered], into: context)
         #expect(importedCount == 1)
 
         var allRunners = try context.fetch(FetchDescriptor<RunnerEntity>())
@@ -147,7 +147,7 @@ struct FilesystemModelPathTests {
         // Second sync updates in-place (no duplicate created)
         var busyDiscovered = discovered
         busyDiscovered.localStatus = .busy
-        let secondCount = LocalRunnerImportStore.upsert([busyDiscovered], into: context)
+        let secondCount = try LocalRunnerImportStore.upsert([busyDiscovered], into: context)
         #expect(secondCount == 1)
 
         allRunners = try context.fetch(FetchDescriptor<RunnerEntity>())

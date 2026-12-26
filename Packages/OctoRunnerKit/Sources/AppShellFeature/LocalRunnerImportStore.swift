@@ -41,9 +41,11 @@ enum LocalRunnerImportStore {
         into modelContext: ModelContext,
         excludingPaths: Set<String> = [],
         explicitPaths: Set<String> = [],
-        preferences: UserDefaults = .standard
-    ) -> Int {
-        guard var existingRunners = try? modelContext.fetch(FetchDescriptor<RunnerEntity>()) else { return 0 }
+        preferences: UserDefaults = .standard,
+        managedModes: [String: RunnerExecutionMode] = [:],
+        save: (ModelContext) throws -> Void = { try $0.save() }
+    ) throws -> Int {
+        var existingRunners = try modelContext.fetch(FetchDescriptor<RunnerEntity>())
         var importedOrUpdated = 0
         let removed = removed(in: preferences)
         var reimported: Set<Registration> = []
@@ -83,6 +85,10 @@ enum LocalRunnerImportStore {
                 return runner.githubRunnerId == item.config.agentId && sameScope(runner)
             }
             if let existing = pathMatch ?? legacyMatch {
+                if existing.isImportedLocal, let mode = managedModes[path] {
+                    existing.isImportedLocal = false
+                    existing.executionMode = mode
+                }
                 existing.githubRunnerId = item.config.agentId
                 existing.name = item.config.agentName
                 existing.scopeType = item.config.inferredScopeType
@@ -93,7 +99,7 @@ enum LocalRunnerImportStore {
                 }
                 existing.workDirectoryPath = item.workDirectory.path(percentEncoded: false)
                 existing.rootDirectoryPath = item.rootDirectory.path(percentEncoded: false)
-                existing.runnerVersion = item.runnerVersion
+                existing.runnerVersion = item.runnerVersion ?? existing.runnerVersion
                 existing.pid = item.listenerPID ?? item.workerPID
                 existing.status = item.localStatus
                 existing.lastHeartbeat = .now
@@ -107,8 +113,9 @@ enum LocalRunnerImportStore {
                     workDirectory: item.workDirectory,
                     rootDirectoryPath: item.rootDirectory.path(percentEncoded: false),
                     runnerVersion: item.runnerVersion,
-                    isImportedLocal: true,
-                    pid: item.listenerPID ?? item.workerPID
+                    isImportedLocal: managedModes[path] == nil,
+                    pid: item.listenerPID ?? item.workerPID,
+                    executionMode: managedModes[path]
                 )
                 entity.githubRunnerId = item.config.agentId
                 if entity.scopeType == .organization {
@@ -132,10 +139,8 @@ enum LocalRunnerImportStore {
             importedOrUpdated += 1
         }
 
-        do {
-            try modelContext.save()
-            if !reimported.isEmpty { remember(removed.subtracting(reimported), in: preferences) }
-        } catch { return 0 }
+        try save(modelContext)
+        if !reimported.isEmpty { remember(removed.subtracting(reimported), in: preferences) }
         return importedOrUpdated
     }
 }

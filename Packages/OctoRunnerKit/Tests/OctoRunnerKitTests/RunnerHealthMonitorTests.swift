@@ -34,7 +34,7 @@ struct RunnerHealthMonitorTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(await supervisor.snapshot(runnerID: id)?.lastExitStatus == 7)
-        let notifications = AppNotificationsController(preferences: AppPreferencesStore(), client: HealthNotificationClient())
+        let notifications = AppNotificationsController(preferences: AppPreferencesStore(defaults: try TestDefaults.make()), client: HealthNotificationClient())
         let monitor = RunnerHealthMonitor(notifications: notifications, sampler: HealthProcessSampler(), supervisor: supervisor)
         await monitor.refresh(in: context)
         #expect(runner.status == .faulted)
@@ -56,7 +56,7 @@ struct RunnerHealthMonitorTests {
         try await supervisor.start(runnerID: id)
         let pid = try #require(await supervisor.snapshot(runnerID: id)?.pid)
         do {
-            let notifications = AppNotificationsController(preferences: AppPreferencesStore(), client: HealthNotificationClient())
+            let notifications = AppNotificationsController(preferences: AppPreferencesStore(defaults: try TestDefaults.make()), client: HealthNotificationClient())
             let sampler = HealthProcessSampler()
             let monitor = RunnerHealthMonitor(notifications: notifications, sampler: sampler, supervisor: supervisor)
             await sampler.set([runnerRoot.path: RunnerProcessPresence(listenerPID: pid)])

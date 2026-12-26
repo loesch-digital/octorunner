@@ -77,6 +77,10 @@ public struct MenuBarStatusView: View {
 
     // MARK: - Runners List
 
+    private func currentStatus(of runner: RunnerEntity) -> RunnerStatus? {
+        monitor?.isStatusUnknown == true ? nil : runner.status
+    }
+
     private func workpoolRunnersSection(results: LocalJobResults) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(AppLocalization.string("LOCAL WORKPOOL RUNNERS", locale: locale))
@@ -99,7 +103,7 @@ public struct MenuBarStatusView: View {
                                         Text(runner.name)
                                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                             .lineLimit(1)
-                                        if let pid = runner.pid {
+                                        if monitor?.isStatusUnknown != true, let pid = runner.pid {
                                             Text("PID \(String(pid))")
                                                 .font(.system(size: 10, design: .monospaced))
                                                 .foregroundStyle(.secondary)
@@ -113,7 +117,7 @@ public struct MenuBarStatusView: View {
 
                                 Spacer()
 
-                                RunnerStatusBadge(status: runner.status)
+                                RunnerCurrentStatus(status: currentStatus(of: runner))
                             }
                             Divider()
                             RunnerLastJobView(entry: results.latestByRunner[runner.id])
@@ -122,7 +126,7 @@ public struct MenuBarStatusView: View {
                             .background(OctoTheme.surface, in: .rect(cornerRadius: 7))
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Runner \(runner.name)")
-                            .accessibilityValue("\(runner.status.localizedBadgeTitle(locale: locale)), \(runner.scopeUrlString)")
+                            .accessibilityValue("\(currentStatus(of: runner)?.localizedBadgeTitle(locale: locale) ?? RunnerFleetHealth.unknown.localizedTitle(locale: locale)), \(runner.scopeUrlString)")
                         }
                     }
             }

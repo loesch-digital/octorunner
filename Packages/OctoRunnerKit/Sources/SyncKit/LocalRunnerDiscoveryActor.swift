@@ -58,7 +58,7 @@ public actor LocalRunnerDiscoveryActor {
         var candidateDirs: [URL] = [home.appending(path: "actions-runner", directoryHint: .isDirectory)]
 
         // Also scan ~/.octorunner/runners/* if present
-        for relativePath in [".octorunner/runners", "Library/Application Support/io.octorunner.macos/runners"] {
+        for relativePath in [".octorunner/runners", AppIdentity.managedRunnersPath] {
             let managedRunnersDir = home.appending(path: relativePath, directoryHint: .isDirectory)
             guard RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: managedRunnersDir, homeDirectory: home) else { continue }
             if let children = try? FileManager.default.contentsOfDirectory(
@@ -93,7 +93,7 @@ public actor LocalRunnerDiscoveryActor {
 
     private static func detectRunnerVersion(in directoryURL: URL) -> String? {
         let binSymlink = directoryURL.appending(path: "bin")
-        if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: binSymlink.path()) {
+        if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: binSymlink.path(percentEncoded: false)) {
             let lastComponent = URL(fileURLWithPath: destination).lastPathComponent
             if lastComponent.hasPrefix("bin.") {
                 return String(lastComponent.dropFirst(4))

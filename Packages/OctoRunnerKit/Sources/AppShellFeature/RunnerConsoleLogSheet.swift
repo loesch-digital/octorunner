@@ -18,6 +18,7 @@ public enum RunnerConsoleLogTab: String, CaseIterable, Identifiable, Sendable {
 public struct RunnerConsoleLogSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
+    @Environment(RunnerHealthMonitor.self) private var health: RunnerHealthMonitor?
     public let runner: RunnerEntity
 
     @State private var selectedTab: RunnerConsoleLogTab = .liveJobOutput
@@ -257,7 +258,7 @@ public struct RunnerConsoleLogSheet: View {
             envRow(AppLocalization.string("GitHub Agent ID", locale: locale), runner.githubRunnerId.map { String($0) } ?? AppLocalization.string("Unregistered", locale: locale))
             envRow(AppLocalization.string("Listener PID", locale: locale), runner.pid.map { String($0) } ?? AppLocalization.string("Not running", locale: locale))
             envRow(AppLocalization.string("Current Status", locale: locale), runner.status.localizedBadgeTitle(locale: locale))
-            envRow(AppLocalization.string("Last Heartbeat", locale: locale), runner.lastHeartbeat.formatted(date: .abbreviated, time: .standard))
+            envRow(AppLocalization.string("Last Heartbeat", locale: locale), (health?.lastObserved(runner.id) ?? runner.lastHeartbeat).formatted(date: .abbreviated, time: .standard))
         } label: {
             Text("Runner Diagnostic Summary", bundle: .module)
         }

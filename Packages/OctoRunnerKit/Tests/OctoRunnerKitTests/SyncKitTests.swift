@@ -1,6 +1,6 @@
 import CoreModels
 import Foundation
-import SyncKit
+@testable import SyncKit
 import Testing
 
 @Suite("SyncKit — Local Runner Discovery & GitHub Reconciliation Tests")
@@ -9,7 +9,7 @@ struct SyncKitTests {
     func backgroundLogAccessPolicy() {
         let home = URL(fileURLWithPath: "/tmp/OctoRunnerPolicyHome", isDirectory: true).resolvingSymlinksInPath()
         #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner/_diag/Runner.log"), homeDirectory: home))
-        #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "Library/Application Support/io.octorunner.macos/runners/one/_diag"), homeDirectory: home))
+        #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: AppIdentity.managedRunnersPath + "/one/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "Documents/actions-runner/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner-other/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner/../Documents/_diag"), homeDirectory: home))
@@ -23,7 +23,7 @@ struct SyncKitTests {
         defer { try? FileManager.default.removeItem(at: home) }
         let paths = ["actions-runner", ".octorunner/runners/managed", "Documents/apps/actions-runner",
                      "Documents/actions-runner", "Desktop/external-runner",
-                     "Library/Application Support/io.octorunner.macos/runners/current-managed"]
+                     AppIdentity.managedRunnersPath + "/current-managed"]
         for (index, path) in paths.enumerated() {
             let directory = home.appending(path: path, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -121,7 +121,7 @@ struct SyncKitTests {
     @Test("Runner refresh recognizes a busy runner under Application Support")
     func discoversRunningProcessWithSpaces() async throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "runner-discovery-\(UUID())")
-        let root = home.appending(path: "Library/Application Support/io.octorunner.macos/runners/fixture")
+        let root = home.appending(path: AppIdentity.managedRunnersPath + "/fixture")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let config = LocalDotRunnerConfig(agentId: 1, agentName: "fixture",
@@ -209,6 +209,6 @@ private struct DiscoveryProcessSample: RunnerProcessSampling {
     let output: String
 
     func sample() throws -> [String: RunnerProcessPresence] {
-        try RunnerProcessSampler.parseExecutableTable(output)
+        RunnerProcessSampler.presence(of: processTable(output))
     }
 }
