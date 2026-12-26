@@ -46,7 +46,7 @@ struct DashboardSidebar: View {
                                     if active > 0 {
                                         Text(active, format: .number)
                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(.secondary) // follows the selected row
                                             .accessibilityLabel(Text("Running workflows: \(active)", bundle: .module))
                                     }
                                 }
@@ -54,7 +54,7 @@ struct DashboardSidebar: View {
                             } else if section != .launchdSettings && section != .hostTelemetry {
                               Text("\(runnerCount(for: section))")
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondary) // follows the selected row
                             }
                         }
                         .padding(.vertical, 5)
@@ -89,7 +89,7 @@ struct DashboardSidebar: View {
         HStack {
             Text(usesDashboardSampleData ? "OctoRunner" : "OctoRunner v\(AppUpdaterActor.currentBundleVersion)")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             Spacer()
             Circle()
                 .fill(engineIndicatorColor)
@@ -146,7 +146,7 @@ struct DashboardSidebar: View {
                         .foregroundStyle(.primary)
                     Text(AppLocalization.string("Connect OAuth or PAT", locale: locale))
                         .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                 }
                 Spacer()
             }
@@ -235,7 +235,7 @@ struct DashboardSidebar: View {
 
         Text(AppLocalization.string("Scopes: \(account.scopes.isEmpty ? AppLocalization.string("Not reported by token; permissions checked when used", locale: locale) : account.scopes.joined(separator: ", "))", locale: locale))
             .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(OctoTheme.secondaryText)
     }
 
     private func runnerCount(for section: SidebarSection) -> Int {

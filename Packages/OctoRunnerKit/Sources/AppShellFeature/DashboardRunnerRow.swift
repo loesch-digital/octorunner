@@ -38,7 +38,7 @@ public struct DashboardRunnerRow: View {
                         .help(runner.name)
                     Text(runner.scopeUrlString)
                         .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(runner.scopeUrlString)
@@ -95,7 +95,7 @@ public struct DashboardRunnerRow: View {
             if !runner.labels.isEmpty {
                 Text(runner.labels.joined(separator: " · "))
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(runner.labels.joined(separator: ", "))
@@ -132,7 +132,7 @@ struct RunnerCurrentStatus: View {
         if let status {
             RunnerStatusBadge(status: status)
         } else {
-            Text(RunnerFleetHealth.unknown.localizedTitle(locale: locale)).font(.caption).foregroundStyle(.secondary)
+            Text(RunnerFleetHealth.unknown.localizedTitle(locale: locale)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
         }
     }
 }

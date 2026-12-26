@@ -73,7 +73,7 @@ struct RunnerProcessControls: View {
                     Text(AppLocalization.string("Uptime", locale: locale))
                     Text(startedAt, style: .timer).monospacedDigit()
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             }
             if let leftover {
                 Text(AppLocalization.string(leftover == .busy
@@ -84,7 +84,7 @@ struct RunnerProcessControls: View {
                     .fixedSize(horizontal: false, vertical: true)
             } else if snapshot?.phase == .draining {
                 Text(AppLocalization.string("Waiting for the runner to become idle.", locale: locale))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             } else if snapshot?.phase == .drainTimedOut {
                 Text(AppLocalization.string("The wait ended. The runner is still active.", locale: locale))
                     .foregroundStyle(OctoTheme.warningOrange)

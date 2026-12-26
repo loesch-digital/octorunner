@@ -20,7 +20,7 @@ struct DashboardUpdateBanner: View {
                     .font(.system(size: 13, weight: .bold))
                 Text(AppLocalization.string("You are running v\(update.currentVersion). Click 'Install & Relaunch' to update automatically.", locale: locale))
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
 
             Spacer()
@@ -40,7 +40,7 @@ struct DashboardUpdateBanner: View {
                 .font(.system(size: 12, weight: .semibold))
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .disabled(isInstallingUpdate)
         }
         .padding(14)

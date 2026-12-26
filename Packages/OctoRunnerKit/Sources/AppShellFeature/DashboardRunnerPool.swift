@@ -47,7 +47,7 @@ struct DashboardRunnerPool<Row: View>: View {
                 }
                 Text("Instances: \(runners.count)", bundle: .module)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
 
             if runners.isEmpty {
@@ -92,7 +92,7 @@ struct DashboardRunnerPool<Row: View>: View {
             }
             Text("Instances: \(group.runners.count)", bundle: .module)
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             Spacer()
             if let id = group.id {
                 Menu {

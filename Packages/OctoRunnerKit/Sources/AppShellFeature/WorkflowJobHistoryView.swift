@@ -158,7 +158,7 @@ public struct WorkflowJobHistoryView: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 Text("Recent runs refresh while OctoRunner is active. Add the repositories you want to follow for organization runners.", bundle: .module)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 HStack {
                     TextField(text: $repositoryInput) { Text("owner/repository or GitHub URL", bundle: .module) }
                         .textFieldStyle(.roundedBorder)

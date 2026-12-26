@@ -15,7 +15,7 @@ struct RunnerLabelEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(AppLocalization.string("Assigned Labels (Matched by Workflow 'runs-on:')", locale: locale))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             if let review {
                 Button { showReview(review) } label: {
@@ -45,7 +45,7 @@ struct RunnerLabelEditor: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(OctoTheme.secondaryText)
                             }
                             .buttonStyle(.plain)
                         }

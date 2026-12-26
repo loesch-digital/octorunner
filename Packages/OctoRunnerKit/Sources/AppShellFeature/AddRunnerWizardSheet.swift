@@ -80,7 +80,7 @@ public struct AddRunnerWizardSheet: View {
                 Text(pool.map { AppLocalization.string("Local pool: \($0.name)", locale: locale) }
                     ?? AppLocalization.string("Configure target scope, parallel runner instances, labels & automatic background start.", locale: locale))
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
             Spacer()
         }
@@ -94,7 +94,7 @@ public struct AddRunnerWizardSheet: View {
                 .padding(.top, 1)
             Text(text)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(8)
@@ -107,7 +107,7 @@ public struct AddRunnerWizardSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(AppLocalization.string("1. Runner Registration Scope", locale: locale))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             Picker(AppLocalization.string("Scope", locale: locale), selection: $vm.selectedScope) {
                 Text(AppLocalization.string("Single Repository", locale: locale)).tag(RunnerScopeType.repository)
@@ -129,7 +129,7 @@ public struct AddRunnerWizardSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(AppLocalization.string("3. Base Runner Prefix & Parallel Instance Count", locale: locale))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             infoCallout(
                 AppLocalization.string("GitHub requires a unique name for each runner. The Base Prefix (e.g. 'mac-runner') is combined with the instance number ('mac-runner-1', 'mac-runner-2'). Each instance gets its own isolated '_work' folder so multiple CI jobs can run in parallel.", locale: locale)
@@ -139,7 +139,7 @@ public struct AddRunnerWizardSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(AppLocalization.string("Base Runner Prefix", locale: locale))
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                     TextField("mac-runner", text: $vm.baseNamePrefix)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
@@ -154,7 +154,7 @@ public struct AddRunnerWizardSheet: View {
                             .font(.system(size: 13, weight: .bold, design: .monospaced))
                         Text(AppLocalization.string("Separate work folders", locale: locale))
                             .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OctoTheme.secondaryText)
                     }
                 }
             }
@@ -182,7 +182,7 @@ public struct AddRunnerWizardSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(AppLocalization.string("4. Runner Labels (Workflow 'runs-on' Matching)", locale: locale))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             infoCallout(
                 AppLocalization.string("GitHub Actions workflows use 'runs-on: [self-hosted, macos, arm64]' to route jobs to matching runners. Click any label below to toggle it or add custom capability tags (like 'fastlane').", locale: locale)
@@ -205,7 +205,7 @@ public struct AddRunnerWizardSheet: View {
                             .padding(.vertical, 5)
                             .foregroundStyle(isSelected ? .white : .primary)
                             .background(
-                                isSelected ? OctoTheme.accentBlue : OctoTheme.surfaceHigh,
+                                isSelected ? OctoTheme.accentFill : OctoTheme.surfaceHigh,
                                 in: .rect(cornerRadius: 6)
                             )
                         }
@@ -239,7 +239,7 @@ public struct AddRunnerWizardSheet: View {
                     .font(.system(size: 12, weight: .semibold))
                 Text("Installs a runner LaunchAgent that starts at login. The restart policy and PATH come from Settings.", bundle: .module)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
         }
         .toggleStyle(.switch)
@@ -286,7 +286,7 @@ public struct AddRunnerWizardSheet: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .disabled(viewModel.isProvisioning || viewModel.provisioningCompleted || viewModel.plannedRunnerCount == 0)
             .accessibilityLabel(AppLocalization.string("Create and start \(viewModel.plannedRunnerCount) runners", locale: locale))
             .accessibilityHint(AppLocalization.string("Creates the selected number of instances for every selected target", locale: locale))

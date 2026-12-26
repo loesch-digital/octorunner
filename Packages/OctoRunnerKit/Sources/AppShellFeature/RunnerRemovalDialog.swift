@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 struct RunnerRemovalPaths {
@@ -48,14 +49,14 @@ struct RunnerRemovalDialog: View {
                 if pending.isEmpty && completed.isEmpty {
                     Text(text("Only the OctoRunner list entry will be removed."))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                 }
             }
             if warnsAboutActivity { activityWarning }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.circle")
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(OctoTheme.errorRed)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
@@ -70,13 +71,13 @@ struct RunnerRemovalDialog: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "trash")
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
                 .frame(width: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(text("Remove Runner")).font(.headline).accessibilityAddTraits(.isHeader)
                 Text(name).font(.body.weight(.medium)).textSelection(.enabled)
-                Text(scope).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(scope).font(.caption).foregroundStyle(OctoTheme.secondaryText).textSelection(.enabled)
             }
         }
     }
@@ -84,7 +85,7 @@ struct RunnerRemovalDialog: View {
     private func path(_ title: String.LocalizationValue, value: String, bytes: Int64?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(text(title)).foregroundStyle(.secondary)
+                Text(text(title)).foregroundStyle(OctoTheme.secondaryText)
                 if let bytes {
                     Text(bytes.formatted(.byteCount(style: .file).locale(locale))).monospacedDigit()
                 }
@@ -131,7 +132,7 @@ struct RunnerRemovalDialog: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(job.name).font(.callout.weight(.medium))
                     Text([job.repository, job.workflow].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
             }

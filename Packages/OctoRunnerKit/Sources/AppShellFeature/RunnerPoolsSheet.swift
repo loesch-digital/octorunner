@@ -41,7 +41,7 @@ struct RunnerPoolsSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Edit Runner Pools", bundle: .module).font(.title2.bold())
             Text("Organize runners from different repositories into local pools.", bundle: .module)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             HStack(alignment: .top, spacing: 16) {
                 poolList
                 Divider()
@@ -59,7 +59,7 @@ struct RunnerPoolsSheet: View {
             HStack {
                 if saveFailed {
                     Text("The pool change could not be saved.", bundle: .module)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(OctoTheme.errorRed)
                 }
                 Spacer()
                 Button { dismiss() } label: { Text("Done", bundle: .module) }
@@ -138,7 +138,7 @@ struct RunnerPoolsSheet: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(runner.name)
-                            Text(scopeDisplay(runner)).font(.caption).foregroundStyle(.secondary)
+                            Text(scopeDisplay(runner)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                         }
                         Spacer()
                         Button {

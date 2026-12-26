@@ -36,7 +36,7 @@ struct WorkflowRunHistoryRow: View {
                 Spacer(minLength: 8)
                 Text(String(entry.commitSHA.prefix(7))).help(entry.commitSHA)
                 Text("#\(String(entry.githubRunID))")
-            }.font(.caption.monospaced()).foregroundStyle(.secondary)
+            }.font(.caption.monospaced()).foregroundStyle(OctoTheme.secondaryText)
             HStack {
                 Text("Duration", bundle: .module)
                 elapsedDuration(entry)
@@ -54,11 +54,11 @@ struct WorkflowRunHistoryRow: View {
                 HStack {
                     Text("Observed", bundle: .module)
                     Text(observed, format: .dateTime.hour().minute().second())
-                }.font(.caption).foregroundStyle(.secondary)
+                }.font(.caption).foregroundStyle(OctoTheme.secondaryText)
             }
             DisclosureGroup {
                 if jobs.isEmpty {
-                    Text("No job details loaded", bundle: .module).font(.caption).foregroundStyle(.secondary)
+                    Text("No job details loaded", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(jobs) { job in
@@ -71,7 +71,7 @@ struct WorkflowRunHistoryRow: View {
                                     Text(job.runnerName ?? "—").lineLimit(1).truncationMode(.middle).help(job.runnerName ?? "—")
                                     Spacer()
                                     elapsedDuration(job)
-                                }.font(.caption).foregroundStyle(.secondary)
+                                }.font(.caption).foregroundStyle(OctoTheme.secondaryText)
                             }
                         }
                     }.padding(.top, 6)
@@ -102,7 +102,7 @@ struct WorkflowRunHistoryRow: View {
         case "xmark.circle.fill": OctoTheme.errorRed
         case "play.circle.fill": OctoTheme.accentBlue
         case "clock": OctoTheme.warningOrange
-        default: .secondary
+        default: OctoTheme.secondaryText
         }
     }
 }

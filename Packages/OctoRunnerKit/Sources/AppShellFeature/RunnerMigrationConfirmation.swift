@@ -48,7 +48,7 @@ struct RunnerMigrationConfirmation: View {
                     .accessibilityHint(Text("Closes the review without changing the runner.", bundle: .module))
                 Button(action: onConfirm) { Text("Replace GitHub Registration", bundle: .module) }
                     .buttonStyle(.borderedProminent)
-                    .tint(OctoTheme.accentBlue)
+                    .tint(OctoTheme.accentFill)
                     .accessibilityHint(Text("Registers the prepared installation with GitHub.", bundle: .module))
             }
         }

@@ -17,7 +17,7 @@ struct AuthAccountRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: "@\(account.login)").font(.headline).lineLimit(1).help(account.login)
                     if let name = account.displayName, !name.isEmpty {
-                        Text(verbatim: name).foregroundStyle(.secondary).lineLimit(1).help(name)
+                        Text(verbatim: name).foregroundStyle(OctoTheme.secondaryText).lineLimit(1).help(name)
                     }
                     if account.keychainAccountKey.isEmpty {
                         Label { Text("Reauthentication required", bundle: .module) } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -49,7 +49,7 @@ struct AuthAccountRow: View {
                 Text("Last reported OAuth scopes", bundle: .module).font(.subheadline.weight(.semibold))
                 if account.scopes.isEmpty {
                     Text("GitHub did not report OAuth scopes. Fine-grained token permissions are checked by each API operation.", bundle: .module)
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.caption).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)
                 } else {
                     let scopes = Array(Set(account.scopes)).sorted().joined(separator: ", ")
                     Text(verbatim: scopes).font(.caption.monospaced()).lineLimit(3).help(scopes).textSelection(.enabled)

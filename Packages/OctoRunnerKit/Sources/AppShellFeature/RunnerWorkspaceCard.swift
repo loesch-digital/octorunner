@@ -30,7 +30,7 @@ struct RunnerWorkspaceCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             HStack {
                 Text(path)
                     .font(.system(size: 11, design: .monospaced))

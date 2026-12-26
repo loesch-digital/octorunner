@@ -12,7 +12,7 @@ struct RunnerTargetSelection: View {
             HStack {
                 Text(targetSectionTitle(for: vm.selectedScope))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                 Spacer()
                 if vm.isLoadingTargets {
                     ProgressView().controlSize(.small)
@@ -69,7 +69,7 @@ struct RunnerTargetSelection: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: isChecked ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(isChecked ? OctoTheme.accentBlue : .secondary)
+                                    .foregroundStyle(isChecked ? OctoTheme.accentBlue : OctoTheme.secondaryText)
                                 Text(repo.fullName)
                                     .font(.system(size: 12, design: .monospaced))
                                     .foregroundStyle(.primary)
@@ -79,7 +79,7 @@ struct RunnerTargetSelection: View {
                                 if repo.isPrivate {
                                     Text(AppLocalization.string("PRIVATE", locale: locale))
                                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(OctoTheme.secondaryText)
                                         .padding(.horizontal, 4)
                                         .padding(.vertical, 1)
                                         .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 3))

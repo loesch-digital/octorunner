@@ -191,12 +191,12 @@ public struct RunnerConfigDetailSheet: View {
                             .foregroundStyle(OctoTheme.accentBlue)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
-                            .background(OctoTheme.surfaceHighest, in: .rect(cornerRadius: 4))
+                            .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 4))
                     }
                 }
                 Text(AppLocalization.string("GitHub Runner ID: \(runner.githubRunnerId.map(String.init) ?? AppLocalization.string("Local", locale: locale)) • Scope: \(runner.scopeUrlString)", locale: locale))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
             Spacer()
         }
@@ -211,7 +211,7 @@ public struct RunnerConfigDetailSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(AppLocalization.string("Runner Name", locale: locale))
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                     Text(runner.name)
                         .font(.system(size: 12, design: .monospaced))
                         .padding(8)
@@ -222,10 +222,10 @@ public struct RunnerConfigDetailSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(AppLocalization.string("Process / Background Status", locale: locale))
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                     Text(runner.pid.map { AppLocalization.string("Active (PID \(String($0)))", locale: locale) } ?? AppLocalization.string("Standby / Offline", locale: locale))
                         .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(runner.pid != nil ? OctoTheme.onlineGreen : .secondary)
+                        .foregroundStyle(runner.pid != nil ? OctoTheme.onlineGreen : OctoTheme.secondaryText)
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(OctoTheme.surfaceLow, in: .rect(cornerRadius: 6))
@@ -289,7 +289,7 @@ public struct RunnerConfigDetailSheet: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .accessibilityHint(Text("Reviews the custom labels before replacing them on GitHub.", bundle: .module))
             .disabled(!canEditLabels)
         }

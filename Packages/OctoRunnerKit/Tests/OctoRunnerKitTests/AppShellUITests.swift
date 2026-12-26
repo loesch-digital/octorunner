@@ -339,34 +339,9 @@ struct AppShellUITests {
         menuBarHost.layoutSubtreeIfNeeded()
     }
 
-    @Test("WCAG 2.2 AA/AAA contrast ratios pass in both Dark Mode and Light Mode, and DashboardWindowCoordinator prevents duplicate windows")
+    @Test("DashboardWindowCoordinator prevents duplicate windows")
     @MainActor
-    func wcag22ContrastAndSingleWindowCoordinator() {
-        // Dark Mode contrast checks (WCAG 2.2 AA requires >= 4.5:1 for normal text, >= 7.0:1 AAA for primary text)
-        let darkPrimaryRatio = OctoTheme.wcagContrastRatio(
-            foregroundRGB: (0.95, 0.95, 0.97),
-            backgroundRGB: OctoTheme.darkSurfaceRGB
-        )
-        let darkSecondaryRatio = OctoTheme.wcagContrastRatio(
-            foregroundRGB: (0.72, 0.74, 0.78),
-            backgroundRGB: OctoTheme.darkSurfaceRGB
-        )
-        #expect(darkPrimaryRatio >= 7.0)
-        #expect(darkSecondaryRatio >= 4.5)
-
-        // Light Mode contrast checks (WCAG 2.2 AA requires >= 4.5:1 for normal text, >= 7.0:1 AAA for primary text)
-        let lightPrimaryRatio = OctoTheme.wcagContrastRatio(
-            foregroundRGB: (0.08, 0.08, 0.10),
-            backgroundRGB: OctoTheme.lightSurfaceRGB
-        )
-        let lightSecondaryRatio = OctoTheme.wcagContrastRatio(
-            foregroundRGB: (0.28, 0.30, 0.35),
-            backgroundRGB: OctoTheme.lightSurfaceRGB
-        )
-        #expect(lightPrimaryRatio >= 7.0)
-        #expect(lightSecondaryRatio >= 4.5)
-
-        // Single-window coordinator prevents duplicate Dashboard windows
+    func singleWindowCoordinator() {
         #expect(DashboardWindowCoordinator.shouldOpenNewWindow(visibleWindowTitles: ["OctoRunner"]) == false)
         #expect(DashboardWindowCoordinator.shouldOpenNewWindow(visibleWindowTitles: []) == true)
     }

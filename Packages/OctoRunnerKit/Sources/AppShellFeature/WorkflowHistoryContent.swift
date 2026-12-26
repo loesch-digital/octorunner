@@ -48,7 +48,7 @@ public struct WorkflowHistoryContent: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Jobs & Workflow Runs", bundle: .module).font(.title2.bold())
-                        Text("Metrics describe the loaded history window", bundle: .module).font(.caption).foregroundStyle(.secondary)
+                        Text("Metrics describe the loaded history window", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                     }
                     Spacer(minLength: 8)
                     Button(action: refresh) {
@@ -77,7 +77,7 @@ public struct WorkflowHistoryContent: View {
                         Text(lastRefresh, format: .dateTime.hour().minute().second())
                         Spacer()
                         if let rateLimitRemaining { Text("API: \(rateLimitRemaining)") }
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 }
                 if rows.isEmpty {
                     ContentUnavailableView {
@@ -142,7 +142,7 @@ public struct WorkflowHistoryContent: View {
     private func percent(_ value: Double?) -> String { value?.formatted(.percent.precision(.fractionLength(1)).locale(locale)) ?? "—" }
     private func metric(_ title: String.LocalizationValue, value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(AppLocalization.string(title, locale: locale)).font(.caption).foregroundStyle(.secondary)
+            Text(AppLocalization.string(title, locale: locale)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
             Text(value).font(.title2.bold()).lineLimit(1)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(OctoTheme.surface, in: .rect(cornerRadius: 10))

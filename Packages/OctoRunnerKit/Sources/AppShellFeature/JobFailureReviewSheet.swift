@@ -13,7 +13,7 @@ struct JobFailureReviewSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Failed jobs", bundle: .module).font(.title2.bold())
-                Text(JobFailureNotice.title(failures.count, locale: locale)).foregroundStyle(.secondary)
+                Text(JobFailureNotice.title(failures.count, locale: locale)).foregroundStyle(OctoTheme.secondaryText)
             }
             .accessibilityAddTraits(.isHeader)
 
@@ -61,7 +61,7 @@ struct JobFailureReviewSheet: View {
                 Text(title).font(.headline)
                 Text("\(entry.workflowName) · \(entry.repository)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                 if let step = entry.steps?.first(where: { WorkflowStepPresentation(step: $0, locale: locale).symbol == "xmark.circle.fill" }) {
                     Text("Failed step: \(step.name)", bundle: .module).font(.caption)
                 } else {
@@ -74,7 +74,7 @@ struct JobFailureReviewSheet: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)

@@ -1,4 +1,5 @@
 import CoreModels
+import DesignSystem
 import GitHubAPI
 import SwiftData
 import SwiftUI
@@ -37,7 +38,7 @@ struct RunnerPoolLabelsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add GitHub Label to Pool", bundle: .module).font(.title2.bold())
             Text("Select the runners that should receive this label on GitHub.", bundle: .module)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             TextField(text: $draft) { Text("Label", bundle: .module) }
                 .disabled(request != nil)
             HStack {
@@ -51,7 +52,7 @@ struct RunnerPoolLabelsSheet: View {
                 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(runner.name)
-                        Text(runner.scopeUrlString).font(.caption).foregroundStyle(.secondary)
+                        Text(runner.scopeUrlString).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                         if let outcome = outcomes[runner.id] {
                             outcomeText(outcome).font(.caption)
                         }
@@ -86,10 +87,10 @@ struct RunnerPoolLabelsSheet: View {
 
     private func outcomeText(_ outcome: Outcome) -> Text {
         switch outcome {
-        case .added: Text("GitHub confirmed the new label.", bundle: .module).foregroundStyle(.green)
-        case .alreadyPresent: Text("This label is already on GitHub.", bundle: .module).foregroundStyle(.secondary)
-        case .localSaveFailed: Text("GitHub confirmed the label. The local update could not be saved.", bundle: .module).foregroundStyle(.orange)
-        case .unverified: Text("GitHub did not confirm the label. Refresh and retry.", bundle: .module).foregroundStyle(.orange)
+        case .added: Text("GitHub confirmed the new label.", bundle: .module).foregroundStyle(OctoTheme.onlineGreen)
+        case .alreadyPresent: Text("This label is already on GitHub.", bundle: .module).foregroundStyle(OctoTheme.secondaryText)
+        case .localSaveFailed: Text("GitHub confirmed the label. The local update could not be saved.", bundle: .module).foregroundStyle(OctoTheme.warningOrange)
+        case .unverified: Text("GitHub did not confirm the label. Refresh and retry.", bundle: .module).foregroundStyle(OctoTheme.warningOrange)
         }
     }
 

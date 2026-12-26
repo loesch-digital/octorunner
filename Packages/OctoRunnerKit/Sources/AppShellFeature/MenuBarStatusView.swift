@@ -64,7 +64,7 @@ public struct MenuBarStatusView: View {
                 let health = monitor?.health(at: context.date) ?? .unknown
                 Label(health.localizedTitle(locale: locale), systemImage: health.symbolName)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -85,12 +85,12 @@ public struct MenuBarStatusView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(AppLocalization.string("LOCAL WORKPOOL RUNNERS", locale: locale))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             if runners.isEmpty {
                 Text(AppLocalization.string("No local runners configured yet.", locale: locale))
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: 80)
                     .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
             } else {
@@ -106,12 +106,12 @@ public struct MenuBarStatusView: View {
                                         if monitor?.isStatusUnknown != true, let pid = runner.pid {
                                             Text("PID \(String(pid))")
                                                 .font(.system(size: 10, design: .monospaced))
-                                                .foregroundStyle(.secondary)
+                                                .foregroundStyle(OctoTheme.secondaryText)
                                         }
                                     }
                                     Text(runner.scopeUrlString)
                                         .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(OctoTheme.secondaryText)
                                         .lineLimit(1)
                                 }
 
@@ -139,7 +139,7 @@ public struct MenuBarStatusView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(AppLocalization.string("AUTOSTART & SYSTEM POLICIES", locale: locale))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             LoginItemSettingsControl()
                 .toggleStyle(.checkbox)
@@ -159,7 +159,7 @@ public struct MenuBarStatusView: View {
         HStack {
             Text("OctoRunner v\(AppUpdaterActor.currentBundleVersion)")
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             Spacer()
 

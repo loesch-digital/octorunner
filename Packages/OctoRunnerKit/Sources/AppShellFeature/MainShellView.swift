@@ -190,7 +190,7 @@ public struct MainShellView: View {
                 isShowingAddRunnerSheet = true
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
         }
     }
 
@@ -482,7 +482,7 @@ public struct MainShellView: View {
         if activeRunnerCount > 0 {
             return OctoTheme.onlineGreen
         }
-        return .secondary
+        return OctoTheme.secondaryText
     }
 
     private var engineStatusText: String {

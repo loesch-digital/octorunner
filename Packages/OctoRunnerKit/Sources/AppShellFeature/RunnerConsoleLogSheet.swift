@@ -97,12 +97,12 @@ public struct RunnerConsoleLogSheet: View {
                     if let pid = runner.pid {
                         Text("PID \(String(pid))")
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OctoTheme.secondaryText)
                     }
                     if let version = runner.runnerVersion {
                         Text("v\(version)")
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OctoTheme.secondaryText)
                     }
                 }
 
@@ -146,7 +146,7 @@ public struct RunnerConsoleLogSheet: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             }
         }
     }
@@ -269,7 +269,7 @@ public struct RunnerConsoleLogSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(line.timestampText)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
                 .frame(width: 76, alignment: .leading)
 
             Text(line.level.rawValue)
@@ -325,7 +325,7 @@ public struct RunnerConsoleLogSheet: View {
                 Spacer()
                 Button(AppLocalization.string("Done", locale: locale)) { dismiss() }
                     .buttonStyle(.borderedProminent)
-                    .tint(OctoTheme.accentBlue)
+                    .tint(OctoTheme.accentFill)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
