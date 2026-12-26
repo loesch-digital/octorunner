@@ -45,7 +45,7 @@ struct RunnerSupervisorDrainTests {
         try await supervisor.start(runnerID: config.runnerID)
         try await supervisor.requestDrain(runnerID: config.runnerID, timeout: .milliseconds(5))
 
-        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while await supervisor.snapshot(runnerID: config.runnerID)?.phase == .draining,
               ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))

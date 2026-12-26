@@ -42,7 +42,7 @@ struct CoreModelsTests {
         #expect(fetchedRunners.first?.status == .idle)
         #expect(fetchedRunners.first?.scopeType == .repository)
         #expect(fetchedRunners.first?.jobRuns.count == 1)
-        #expect(fetchedRunners.first?.serviceLabel == "io.octorunner.agent.mac-runner-test")
+        #expect(fetchedRunners.first?.serviceLabel == RunnerServiceLabel.forRunner(named: "mac-runner-test"))
         #expect(fetchedRunners.first?.rootDirectoryPath == "/tmp/octorunner-root")
         #expect(fetchedRunners.first?.runnerVersion == "2.338.2")
         #expect(fetchedRunners.first?.isImportedLocal == true)

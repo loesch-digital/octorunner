@@ -102,7 +102,7 @@ The module at `Packages/OctoRunnerKit/Sources/SecurityKit` follows `swift-securi
    - `kSecClass` uses `kSecClassGenericPassword`.
    - `kSecAttrService` uses `"io.octorunner.macos.github-oauth"` or `.github-pat`.
    - `kSecAttrAccount` uses the GitHub user ID or login.
-   - `kSecAttrAccessible` uses `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, which prevents tokens from leaving this Mac through iCloud Backup.
+   - `kSecAttrAccessible` uses `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, which only has an effect in the data protection keychain. See [Accounts and Credentials](13-accounts-and-credentials.md) for the storage of release builds.
 2. **Add or update**
 
    Call `SecItemAdd` first. On `errSecDuplicateItem`, immediately call `SecItemUpdate` to preserve the stored item while updating it.

@@ -7,7 +7,7 @@ import Testing
 struct KeychainDeletionTests {
     @Test("A queued cancelled save does not leave a credential behind")
     func cancelledSave() async throws {
-        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.macos.tests.\(UUID())")
+        let vault = InMemoryKeychain.vault()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             await #expect(throws: CancellationError.self) { try await vault.saveSecret("synthetic-fixture", account: "fixture") }
@@ -20,7 +20,7 @@ struct KeychainDeletionTests {
     @Test("Logout removes both modern and legacy copies of exactly one credential")
     func deletesBothCopies() async throws {
         let fixture = DeletionFixture(modern: errSecSuccess, legacy: errSecSuccess)
-        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", itemDeleter: fixture)
+        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", items: fixture)
         try await vault.deleteSecret(account: "fixture-user", category: "github-oauth")
         let calls = fixture.calls.withLock { $0 }
         #expect(calls.count == 2)
@@ -31,7 +31,7 @@ struct KeychainDeletionTests {
     @Test("Missing modern item or ad-hoc entitlement still clears the legacy copy", arguments: [errSecItemNotFound, errSecMissingEntitlement])
     func legacyFallback(status: OSStatus) async throws {
         let fixture = DeletionFixture(modern: status, legacy: errSecSuccess)
-        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", itemDeleter: fixture)
+        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", items: fixture)
         try await vault.deleteSecret(account: "fixture-user")
         #expect(fixture.calls.withLock { $0.count } == 2)
     }
@@ -40,7 +40,7 @@ struct KeychainDeletionTests {
     func errorsAreNotSuccess(modernFails: Bool) async {
         let fixture = DeletionFixture(modern: modernFails ? errSecInteractionNotAllowed : errSecSuccess,
             legacy: modernFails ? errSecSuccess : errSecAuthFailed)
-        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", itemDeleter: fixture)
+        let vault = KeychainVaultActor(servicePrefix: "synthetic-service", items: fixture)
         await #expect(throws: modernFails ? KeychainError.interactionNotAllowed : KeychainError.unexpectedStatus(errSecAuthFailed)) {
             try await vault.deleteSecret(account: "fixture-user")
         }
@@ -48,12 +48,15 @@ struct KeychainDeletionTests {
     }
 }
 
-private final class DeletionFixture: KeychainItemDeleting {
+private final class DeletionFixture: KeychainItemStoring {
     struct Call { let service: String; let account: String; let useDataProtection: Bool }
     let modern: OSStatus
     let legacy: OSStatus
     let calls = Mutex<[Call]>([])
     init(modern: OSStatus, legacy: OSStatus) { self.modern = modern; self.legacy = legacy }
+    func add(_ data: Data, service: String, account: String, useDataProtection: Bool) -> OSStatus { errSecNotAvailable }
+    func update(_ data: Data, service: String, account: String, useDataProtection: Bool) -> OSStatus { errSecNotAvailable }
+    func read(service: String, account: String, useDataProtection: Bool) -> (status: OSStatus, data: Data?) { (errSecNotAvailable, nil) }
     func delete(service: String, account: String, useDataProtection: Bool) -> OSStatus {
         calls.withLock { $0.append(Call(service: service, account: account, useDataProtection: useDataProtection)) }
         return useDataProtection ? modern : legacy

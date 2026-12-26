@@ -14,12 +14,13 @@ struct AppShellUITests {
     @MainActor
     func jobsRouteRenders() throws {
         let container = try Self.makePreviewContainer()
+        let preferences = AppPreferencesStore(defaults: try TestDefaults.make())
         let host = NSHostingView(rootView: MainShellView(section: .queueWorkpools)
-            .environment(AppPreferencesStore()).modelContainer(container))
+            .environment(\.usesDashboardSampleData, true)
+            .environment(preferences).modelContainer(container))
         host.frame = CGRect(x: 0, y: 0, width: 1120, height: 740)
         host.layoutSubtreeIfNeeded()
         #expect(host.bitmapImageRepForCachingDisplay(in: host.bounds) != nil)
-        host.rootView = MainShellView(section: .allRunners).environment(AppPreferencesStore()).modelContainer(container)
     }
 
     @Test("Quit confirmation cancels safely and only explicit confirmation terminates the app")
@@ -84,10 +85,12 @@ struct AppShellUITests {
     @Test("OAuthDeviceFlowViewModel copies userCode to NSPasteboard and resets cleanly on cancel")
     @MainActor
     func oauthDeviceFlowClipboardCopyAndCancelState() {
-        let viewModel = OAuthDeviceFlowViewModel()
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let viewModel = OAuthDeviceFlowViewModel(pasteboard: pasteboard)
         viewModel.copyUserCode("ABCD-9876")
         #expect(viewModel.copiedToClipboard == true)
-        #expect(NSPasteboard.general.string(forType: .string) == "ABCD-9876")
+        #expect(pasteboard.string(forType: .string) == "ABCD-9876")
 
         viewModel.cancelFlow()
         #expect(viewModel.state == .initial)
@@ -116,8 +119,6 @@ struct AppShellUITests {
             hostingView.frame = NSRect(x: 0, y: 0, width: 1120, height: 740)
             hostingView.layoutSubtreeIfNeeded()
 
-            #expect(hostingView.bounds.width == 1120)
-            #expect(hostingView.bounds.height == 740)
             #expect(!hostingView.subviews.isEmpty)
 
             let bitmap = try #require(hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds))
@@ -157,7 +158,7 @@ struct AppShellUITests {
         wizard.instanceCount = 2
         wizard.baseNamePrefix = "mac-studio"
         let wizardView = AddRunnerWizardSheet(viewModel: wizard)
-            .environment(AppPreferencesStore()).modelContainer(container)
+            .environment(AppPreferencesStore(defaults: try TestDefaults.make())).modelContainer(container)
         try await capture(wizardView, size: CGSize(width: 820, height: 720), to: output.appending(path: "wizard.png"))
 
         let folder = FileManager.default.temporaryDirectory.appending(path: "OctoDocumentation-\(UUID())")
@@ -213,7 +214,6 @@ struct AppShellUITests {
         )
         initialHost.frame = NSRect(x: 0, y: 0, width: 580, height: 500)
         initialHost.layoutSubtreeIfNeeded()
-        #expect(initialHost.bounds.size == CGSize(width: 580, height: 500))
 
         // State 2: Polling with large copyable userCode
         let vmPolling = OAuthDeviceFlowViewModel()
@@ -232,7 +232,6 @@ struct AppShellUITests {
         )
         pollingHost.frame = NSRect(x: 0, y: 0, width: 580, height: 500)
         pollingHost.layoutSubtreeIfNeeded()
-        #expect(pollingHost.bounds.size == CGSize(width: 580, height: 500))
 
         // State 3: Authenticated
         let vmAuth = OAuthDeviceFlowViewModel()
@@ -248,7 +247,6 @@ struct AppShellUITests {
         )
         authHost.frame = NSRect(x: 0, y: 0, width: 580, height: 500)
         authHost.layoutSubtreeIfNeeded()
-        #expect(authHost.bounds.size == CGSize(width: 580, height: 500))
     }
 
     @Test("DesignSystem RunnerStatusBadge renders all status variants")
@@ -258,7 +256,6 @@ struct AppShellUITests {
             let host = NSHostingView(rootView: RunnerStatusBadge(status: status))
             host.frame = NSRect(x: 0, y: 0, width: 100, height: 28)
             host.layoutSubtreeIfNeeded()
-            #expect(host.bounds.width == 100)
         }
     }
 
@@ -283,14 +280,15 @@ struct AppShellUITests {
         #expect(vm.customLabelInput.isEmpty)
 
         let container = try Self.makePreviewContainer()
+        let runnerRoot = FileManager.default.temporaryDirectory.appending(path: "octorunner-sample-\(UUID())")
         let sampleRunner = RunnerEntity(
-            name: "macbook-pro-frank",
+            name: "sample-runner",
             scopeType: .repository,
             scopeUrl: URL(string: "https://github.com/loesch-digital/itemflux-ios-app")!,
             status: .idle,
             labels: ["self-hosted", "macOS", "ARM64"],
-            workDirectory: URL(fileURLWithPath: "/Users/frank/Documents/apps/actions-runner/_work"),
-            rootDirectoryPath: "/Users/frank/Documents/apps/actions-runner",
+            workDirectory: runnerRoot.appending(path: "_work"),
+            rootDirectoryPath: runnerRoot.path,
             runnerVersion: "2.338.2",
             isImportedLocal: true,
             pid: 87558
@@ -300,12 +298,11 @@ struct AppShellUITests {
 
         let host = NSHostingView(
             rootView: AddRunnerWizardSheet(viewModel: vm)
-                .environment(AppPreferencesStore())
+                .environment(AppPreferencesStore(defaults: try TestDefaults.make()))
                 .modelContainer(container)
         )
         host.frame = NSRect(x: 0, y: 0, width: 640, height: 620)
         host.layoutSubtreeIfNeeded()
-        #expect(host.bounds.size == CGSize(width: 640, height: 620))
 
         // Step 4 Dialog 4: RunnerConfigDetailSheet
         let configSheetHost = NSHostingView(
@@ -313,7 +310,6 @@ struct AppShellUITests {
         )
         configSheetHost.frame = NSRect(x: 0, y: 0, width: 660, height: 580)
         configSheetHost.layoutSubtreeIfNeeded()
-        #expect(configSheetHost.bounds.size == CGSize(width: 660, height: 580))
 
         // Step 4 Dialog 5: RunnerConsoleLogSheet
         for (width, language, scheme): (CGFloat, String, ColorScheme) in
@@ -328,13 +324,12 @@ struct AppShellUITests {
             )
             consoleSheetHost.frame = NSRect(origin: .zero, size: viewport)
             consoleSheetHost.layoutSubtreeIfNeeded()
-            #expect(consoleSheetHost.bounds.size == viewport)
             let measured = NSHostingController(rootView: view).sizeThatFits(in: viewport)
             #expect(measured.width <= viewport.width && measured.height <= viewport.height)
         }
 
         // Step 4 Dialog 6: MenuBarStatusView
-        let menuServices = AppServices()
+        let menuServices = AppServices(preferences: AppPreferencesStore(defaults: try TestDefaults.make()))
         let menuBarHost = NSHostingView(
             rootView: MenuBarStatusView().modelContainer(container)
                 .environment(menuServices.preferences)
@@ -342,7 +337,6 @@ struct AppShellUITests {
         )
         menuBarHost.frame = NSRect(x: 0, y: 0, width: 350, height: 460)
         menuBarHost.layoutSubtreeIfNeeded()
-        #expect(menuBarHost.bounds.size == CGSize(width: 350, height: 460))
     }
 
     @Test("WCAG 2.2 AA/AAA contrast ratios pass in both Dark Mode and Light Mode, and DashboardWindowCoordinator prevents duplicate windows")

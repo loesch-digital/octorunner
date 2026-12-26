@@ -51,7 +51,7 @@ public actor RunnerLaunchAgentInspector {
          supervisor: RunnerSupervisorActor = RunnerSupervisorActor(),
          hasAnotherListener: @escaping @Sendable (URL) async throws -> Bool = { _ in false }) {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        self.managedRoot = managedRoot ?? home.appending(path: "Library/Application Support/io.octorunner.macos/runners")
+        self.managedRoot = managedRoot ?? home.appending(path: AppIdentity.managedRunnersPath)
         self.launchAgentsDirectory = launchAgentsDirectory ?? home.appending(path: "Library/LaunchAgents")
         let stagingRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
         self.stagingRoot = stagingRoot
@@ -259,7 +259,7 @@ public actor RunnerLaunchAgentInspector {
     }
 
     private static func validLabel(_ label: String) -> Bool {
-        label.hasPrefix("io.octorunner.agent.") && label.count > "io.octorunner.agent.".count
+        label.hasPrefix(AppIdentity.serviceLabelPrefix) && label.count > AppIdentity.serviceLabelPrefix.count
             && !label.contains("/") && !label.contains("\\")
             && label.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
     }

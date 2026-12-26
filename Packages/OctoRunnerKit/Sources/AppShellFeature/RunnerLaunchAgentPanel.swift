@@ -9,7 +9,7 @@ extension RunnerEntity {
     var launchAgentTarget: RunnerLaunchAgentTarget? {
         guard !isImportedLocal, executionMode != .direct, executionMode != .external,
               let rootDirectoryPath, rootDirectoryPath.hasPrefix("/"), !serviceLabel.isEmpty else { return nil }
-        let label = serviceLabel == "io.octorunner.agent.\(name)" ? RunnerServiceLabel.forRunner(named: name) : serviceLabel
+        let label = serviceLabel == AppIdentity.serviceLabelPrefix + name ? RunnerServiceLabel.forRunner(named: name) : serviceLabel
         return .init(name: name, rootDirectory: URL(filePath: rootDirectoryPath), label: label)
     }
 }

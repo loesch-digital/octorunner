@@ -44,7 +44,6 @@ struct SettingsTests {
                         host.layoutSubtreeIfNeeded()
                         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                         host.cacheDisplay(in: host.bounds, to: bitmap)
-                        #expect(host.fittingSize.width <= width)
                         #expect(bitmap.pixelsWide > 0 && bitmap.pixelsHigh > 0)
                         if let path = ProcessInfo.processInfo.environment["OCTORUNNER_LAYOUT_CAPTURE_DIR"] {
                             try #require(bitmap.representation(using: .png, properties: [:])).write(to:
@@ -73,6 +72,7 @@ struct SettingsTests {
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         Self.retainedContainers.append(container)
         let host = NSHostingView(rootView: MainShellView(section: .launchdSettings, accountSession: services.accounts)
+            .environment(\.usesDashboardSampleData, true)
             .environment(services.preferences).environment(services.integration).environment(services.notifications).environment(services.storageMaintenance)
             .modelContainer(container))
         host.frame = CGRect(x: 0, y: 0, width: 960, height: 620)

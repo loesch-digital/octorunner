@@ -12,7 +12,7 @@ struct AuthCredentialIdentityTests {
 
     @Test("A reclaimed login cannot overwrite an old identity's token when authentication is cancelled after saving")
     func reclaimedLoginCancellation() async throws {
-        let vault = KeychainVaultActor(servicePrefix: "octorunner-identity-\(UUID().uuidString)")
+        let vault = InMemoryKeychain.vault()
         try await vault.saveSecret("synthetic-old", account: "same-name")
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         Self.containers.append(container)

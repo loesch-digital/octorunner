@@ -12,9 +12,8 @@ You can test a development build or signed release before installing it through 
 
 Install the full current stable Xcode and XcodeGen. The November 11, 2026 check used Xcode 27.2 with Swift 6.4.2. See the [toolchain audit](09-pipeline-privacy-and-test-audit.md). XcodeGen also supports installation with Make and Swift Package Manager. [XcodeGen installation instructions](https://github.com/yonaskolb/XcodeGen#installing).
 
-1. Fully exit the installed OctoRunner app using **Quit**. Closing the dashboard leaves the app running.
-2. Check out the branch you want to test and record its commit using `git rev-parse HEAD`.
-3. In the repository, run the tests and generate the project.
+1. Check out the branch you want to test and record its commit using `git rev-parse HEAD`.
+2. In the repository, run the tests and generate the project.
 
    ```sh
    swift test --package-path Packages/OctoRunnerKit --no-parallel
@@ -23,13 +22,13 @@ Install the full current stable Xcode and XcodeGen. The November 11, 2026 check 
    xcodegen generate
    ```
 
-4. Open `OctoRunner.xcodeproj` in Xcode. Select the **OctoRunner** scheme, **My Mac** destination, and **Debug** run configuration.
-5. For a local run without a developer certificate, select **Sign to Run Locally** in the target’s **Signing & Capabilities** section if needed. Put persistent project settings in `project.yml` because `xcodegen generate` overwrites changes to the generated project.
-6. Press **⌘R** to build and run. Press **⌘.** to stop the debugger session. Separately test the normal Quit dialog through **Quit** in the app.
+3. Open `OctoRunner.xcodeproj` in Xcode. Select the **OctoRunner** scheme, **My Mac** destination, and **Debug** run configuration.
+4. For a local run without a developer certificate, select **Sign to Run Locally** in the target’s **Signing & Capabilities** section if needed. Put persistent project settings in `project.yml` because `xcodegen generate` overwrites changes to the generated project.
+5. Press **⌘R** to build and run. Press **⌘.** to stop the debugger session. Separately test the normal Quit dialog through **Quit** in the app.
 
 Xcode runs the app in place from its build directory. Match secrets and notarization are unnecessary for this local run. [Apple’s documentation on ad hoc signing for Sign to Run Locally](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
 
-**Debug and release builds share app data.** Both use the `io.octorunner.macos` bundle ID, SwiftData store, preferences, and Keychain service names. Runner actions and changes affect existing data. Use a separate macOS test account with its own test runners for an isolated run. The app has no sample data mode. The local signature may require separate Keychain or folder permissions, and the signed release needs its own permission checks.
+**Debug builds keep their own data.** `AppIdentity` and `project.yml` give them the bundle ID `io.octorunner.macos.debug` with its own SwiftData store, preferences, Keychain service, runner folders, workspaces (`~/Library/OctoRunnerWorkspaces-Debug`), and LaunchAgent labels. The Debug app and the unit tests leave an installed release and its runners alone. The UI tests start the Debug app. Sign in again in the Debug app. Changes on GitHub are real, so use a test repository. The Debug app still finds a runner in `~/actions-runner` and lists it as imported. Before macOS 27, monitoring after quitting is unavailable in Debug builds. The local signature may require separate Keychain or folder permissions, and the signed release needs its own permission checks.
 
 ### Build from Terminal
 
@@ -46,7 +45,7 @@ xcodebuild -project OctoRunner.xcodeproj \
   build
 ```
 
-Quit the installed app, then open `DerivedData/Development/Build/Products/Debug/OctoRunner.app` in Finder. Local ad hoc builds are for testing on the build Mac.
+Open `DerivedData/Development/Build/Products/Debug/OctoRunner.app` in Finder. Local ad hoc builds are for testing on the build Mac.
 
 ## 2. Run a signed release from GitHub
 

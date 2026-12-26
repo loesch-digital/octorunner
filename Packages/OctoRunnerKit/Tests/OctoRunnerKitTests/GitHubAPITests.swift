@@ -83,7 +83,7 @@ struct GitHubAPITests {
         #expect(GitHubOAuthActor.parseScopes(from: "").isEmpty)
 
         let actor = GitHubOAuthActor(
-            keychain: KeychainVaultActor(servicePrefix: "io.octorunner.macos.tests.\(UUID().uuidString)")
+            keychain: InMemoryKeychain.vault()
         )
         await #expect(throws: GitHubAuthError.invalidTokenOrUnauthorized) {
             try await actor.authenticateWithPersonalAccessToken("   ")

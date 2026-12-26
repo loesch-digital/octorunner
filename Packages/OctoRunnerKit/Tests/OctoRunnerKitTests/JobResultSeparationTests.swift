@@ -170,6 +170,8 @@ struct JobResultSeparationTests {
     @Test("Workflow polling preserves a new runner assignment when an older response arrives")
     func workflowHandoff() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         let context = container.mainContext
         let runner = fixtureRunner()
@@ -200,7 +202,7 @@ struct JobResultSeparationTests {
 
         func check(running: Int, queued: Int, completed: Int, activeJob: Int64?, lastJob: Int64?) throws {
             let entries = try context.fetch(FetchDescriptor<JobRunEntity>()).map(WorkflowHistoryEntry.init)
-            let metrics = WorkflowHistoryMetrics(entries: entries, now: now)
+            let metrics = WorkflowHistoryMetrics(entries: entries, now: now, calendar: utc)
             let results = LocalJobResults(entries: entries, runners: [runner], accountID: 7, reviewed: [], now: now)
             #expect(metrics.runningCount == running)
             #expect(metrics.queuedCount == queued)

@@ -1,3 +1,4 @@
+import CoreModels
 import CryptoKit
 import Darwin
 import Foundation
@@ -51,7 +52,7 @@ enum RunnerWorkspaceDirectory {
 
     static var base: URL {
         URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
-            .appending(path: "Library/OctoRunnerWorkspaces", directoryHint: .isDirectory)
+            .appending(path: "Library/\(AppIdentity.workspacesDirectoryName)", directoryHint: .isDirectory)
     }
 
     static func location(for instanceRoot: URL, in base: URL) -> URL {

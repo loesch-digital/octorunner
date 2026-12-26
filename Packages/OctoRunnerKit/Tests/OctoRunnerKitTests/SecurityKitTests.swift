@@ -1,12 +1,12 @@
 import Foundation
-import SecurityKit
+@testable import SecurityKit
 import Testing
 
 @Suite("SecurityKit & Keychain Vault Tests")
 struct SecurityKitTests {
     @Test("KeychainVaultActor add-or-update, read, and delete lifecycle")
     func keychainAddUpdateAndDeleteLifecycle() async throws {
-        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.macos.tests.\(UUID().uuidString)")
+        let vault = InMemoryKeychain.vault()
         let account = "test-user"
 
         let initial = try await vault.readSecret(account: account)
@@ -28,7 +28,7 @@ struct SecurityKitTests {
 
     @Test("KeychainVaultActor isolates multiple accounts under the same service prefix")
     func keychainMultipleAccountIsolation() async throws {
-        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.macos.tests.\(UUID().uuidString)")
+        let vault = InMemoryKeychain.vault()
 
         try await vault.saveSecret("token-alpha", account: "user-alpha")
         try await vault.saveSecret("token-beta", account: "user-beta")
@@ -41,6 +41,17 @@ struct SecurityKitTests {
         #expect(try await vault.readSecret(account: "user-beta") == "token-beta")
 
         try await vault.deleteSecret(account: "user-beta")
+    }
+
+    /// Hosted CI machines only: a developer's login keychain stays untouched.
+    @Test("The system Keychain supports the complete lifecycle", .enabled(if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"))
+    func systemKeychainLifecycle() async throws {
+        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.macos.tests.\(UUID().uuidString)")
+        try await vault.saveSecret("first", account: "test-user")
+        try await vault.saveSecret("second", account: "test-user")
+        #expect(try await vault.readSecret(account: "test-user") == "second")
+        try await vault.deleteSecret(account: "test-user")
+        #expect(try await vault.readSecret(account: "test-user") == nil)
     }
 
     @Test("KeychainError equatable conformance and OSStatus mapping")

@@ -32,30 +32,33 @@ struct DashboardScreenshotTests {
     }
 
     @Test("The public screenshot uses example runner resource readings")
-    func exportDashboard() throws {
+    func dashboardSampleReadings() throws {
         let usage = try #require(DashboardPreview.resourceUsage["mac-studio-1"])
         #expect(usage.cpuPercent == 164)
         #expect((usage.residentBytes ?? 0) > 0)
         #expect(DashboardPreview.resourceUsage["mac-mini-1"] == nil)
+    }
 
-        guard let output = ProcessInfo.processInfo.environment["OCTORUNNER_DASHBOARD_SCREENSHOT"] else { return }
+    @Test("The dashboard screenshot is exported on request", .enabled(if: DashboardScreenshotTests.isRequested("OCTORUNNER_DASHBOARD_SCREENSHOT")))
+    func exportDashboard() throws {
+        let output = try #require(ProcessInfo.processInfo.environment["OCTORUNNER_DASHBOARD_SCREENSHOT"])
         try export(DashboardPreview(container: DashboardPreview.makeContainer(), language: .english), to: output)
     }
 
-    @Test("The grouped dashboard renders with a cross-repository sample pool")
+    @Test("The grouped dashboard renders with a cross-repository sample pool", .enabled(if: DashboardScreenshotTests.isRequested("OCTORUNNER_POOLS_SCREENSHOT")))
     func exportGroupedDashboard() throws {
-        guard let output = ProcessInfo.processInfo.environment["OCTORUNNER_POOLS_SCREENSHOT"] else { return }
+        let output = try #require(ProcessInfo.processInfo.environment["OCTORUNNER_POOLS_SCREENSHOT"])
         let container = try DashboardPreview.makeContainer(withPools: true)
         let view = DashboardPreview(container: container, language: .german, groupsRunners: true)
         try export(view, to: output, size: CGSize(width: 1120, height: 840))
     }
 
-    @Test("The public pool screenshots use the dashboard and pool editor with synthetic data")
+    @Test("The public pool screenshots use the dashboard and pool editor with synthetic data",
+          .enabled(if: DashboardScreenshotTests.isRequested("OCTORUNNER_GROUPED_DASHBOARD_SCREENSHOT") || DashboardScreenshotTests.isRequested("OCTORUNNER_POOL_EDITOR_SCREENSHOT")))
     func exportPublicPoolScreenshots() throws {
         let environment = ProcessInfo.processInfo.environment
         let dashboardOutput = environment["OCTORUNNER_GROUPED_DASHBOARD_SCREENSHOT"]
         let editorOutput = environment["OCTORUNNER_POOL_EDITOR_SCREENSHOT"]
-        guard dashboardOutput != nil || editorOutput != nil else { return }
         let container = try DashboardPreview.makeContainer(withPools: true)
         if let dashboardOutput {
             let view = DashboardPreview(container: container, language: .english, groupsRunners: true)
@@ -69,6 +72,10 @@ struct DashboardScreenshotTests {
                 .modelContainer(container)
             try export(view, to: editorOutput, size: CGSize(width: 760, height: 480))
         }
+    }
+
+    private nonisolated static func isRequested(_ variable: String) -> Bool {
+        ProcessInfo.processInfo.environment[variable] != nil
     }
 
     private func export(_ content: some View, to output: String, size: CGSize = CGSize(width: 1120, height: 772)) throws {

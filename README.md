@@ -120,7 +120,7 @@ xcodegen generate
 open OctoRunner.xcodeproj
 ```
 
-The Debug app uses the same local data and Keychain namespace as the release app. Quit the installed app first and use a separate macOS test account when testing with disposable runners. [Development and acceptance](docs/10-development-and-acceptance.md) · [Architecture](docs/ARCHITECTURE.md) · [Interface design](docs/DESIGN.md)
+The Debug app has its own bundle ID, data, Keychain items, and runner folders, so it can run next to an installed release. [Development and acceptance](docs/10-development-and-acceptance.md) · [Architecture](docs/ARCHITECTURE.md) · [Interface design](docs/DESIGN.md)
 
 ```sh
 swift test --package-path Packages/OctoRunnerKit --no-parallel
