@@ -306,7 +306,13 @@ public struct RunnerConsoleLogSheet: View {
 
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        // Combining the texts would leave out the message, because its text can be selected.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spokenText(of: line))
+    }
+
+    static func spokenText(of line: RunnerLogLine) -> String {
+        "\(line.timestampText), \(line.level.rawValue), \(line.message)"
     }
 
     private func envRow(_ key: String, _ value: String) -> some View {

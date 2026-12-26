@@ -105,7 +105,8 @@ struct RunnerSyncStatusView: View {
         .font(.caption)
         .foregroundStyle(OctoTheme.secondaryText)
         .textSelection(.enabled)
-        .accessibilityElement(children: .combine)
+        // Selectable texts get lost when they are combined into one element.
+        .accessibilityElement(children: .contain)
     }
 
     private func formatted(_ date: Date) -> String {

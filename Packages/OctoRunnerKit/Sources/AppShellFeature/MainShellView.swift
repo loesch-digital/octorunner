@@ -102,7 +102,7 @@ public struct MainShellView: View {
             VStack(spacing: 0) {
                 // Above every section: the actions in the toolbar and the sidebar are always available.
                 if let dashboardStatusMessage {
-                    statusBanner(dashboardStatusMessage.message, isError: dashboardStatusMessage.isError) {
+                    DashboardStatusBanner(message: dashboardStatusMessage.message, isError: dashboardStatusMessage.isError) {
                         self.dashboardStatusMessage = nil
                     }
                     .padding([.top, .horizontal], 20)
@@ -294,7 +294,7 @@ public struct MainShellView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding([.top, .horizontal], 20)
         } else if let updateStatusMessage {
-            statusBanner(updateStatusMessage.message, isError: updateStatusMessage.isError) {
+            DashboardStatusBanner(message: updateStatusMessage.message, isError: updateStatusMessage.isError) {
                 self.updateStatusMessage = nil
             }
             .padding([.top, .horizontal], 20)
@@ -304,22 +304,6 @@ public struct MainShellView: View {
             }
             .padding([.top, .horizontal], 20)
         }
-    }
-
-    private func statusBanner(_ message: String, isError: Bool = false, dismiss: @escaping () -> Void) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
-                .foregroundStyle(isError ? OctoTheme.errorRed : OctoTheme.onlineGreen)
-            Text(message)
-                .font(.system(size: 12, weight: .medium))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button(AppLocalization.string("Dismiss", locale: locale), systemImage: "xmark", action: dismiss)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-        }
-        .padding(10)
-        .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
     }
 
     private var runnerDashboardContent: some View {

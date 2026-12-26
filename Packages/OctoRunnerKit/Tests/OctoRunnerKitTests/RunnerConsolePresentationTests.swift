@@ -59,4 +59,11 @@ struct RunnerConsolePresentationTests {
         buffer.append(framer.append(Data((lines.joined(separator: "\n") + "\n").utf8)))
         return buffer.snapshot
     }
+
+    @Test("VoiceOver reads time, level and message of a log line")
+    @MainActor
+    func spokenLine() {
+        let line = RunnerLogLine(id: 1, timestampText: "13:11:20", level: .info, message: "Fixture runner log line")
+        #expect(RunnerConsoleLogSheet.spokenText(of: line) == "13:11:20, INFO, Fixture runner log line")
+    }
 }
