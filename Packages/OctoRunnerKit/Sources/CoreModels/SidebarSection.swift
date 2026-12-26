@@ -15,7 +15,7 @@ public enum SidebarSection: String, CaseIterable, Sendable, Identifiable {
         case .allRunners:
             return "All Runners"
         case .activeDaemons:
-            return "Active Daemons"
+            return "Active Runners"
         case .failedFaulted:
             return "Failed / Faulted"
         case .queueWorkpools:

@@ -16,6 +16,7 @@ struct DashboardRunnerPool<Row: View>: View {
     let searchText: String
     let jobResults: LocalJobResults
     let isSyncingRunners: Bool
+    let addRunner: () -> Void
     let syncRunners: () -> Void
     @Binding var groupsRunners: Bool
     let importRunner: () -> Void
@@ -27,7 +28,7 @@ struct DashboardRunnerPool<Row: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             JobFailureNotice(results: jobResults)
             HStack {
-                Text("Registered Runner Pool", bundle: .module)
+                Text("Registered Runners", bundle: .module)
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 if supportsGrouping {
@@ -161,23 +162,30 @@ struct DashboardRunnerPool<Row: View>: View {
             ContentUnavailableView {
                 Label(AppLocalization.string("No Runners Registered Yet", locale: locale), systemImage: "server.rack")
             } description: {
-                Text("Click 'Sync Runners' to auto-import local runners or 'New Runner' to register a new instance.", bundle: .module)
+                Text("Choose 'New Runner' to set up your first runner. Sync or import if this Mac already has one.", bundle: .module)
             } actions: {
-                HStack(spacing: 10) {
-                    Button(AppLocalization.string("Sync Local & GitHub Runners", locale: locale), systemImage: "arrow.triangle.2.circlepath", action: syncRunners)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isSyncingRunners)
-
-                    Button(AppLocalization.string("Import Runner Folder…", locale: locale), systemImage: "folder.badge.plus", action: importRunner)
-                        .buttonStyle(.bordered)
-                        .disabled(isSyncingRunners)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { firstSteps }
+                    VStack(spacing: 10) { firstSteps }
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 200)
         }
     }
-}
 
+    @ViewBuilder
+    private var firstSteps: some View {
+        Button(AppLocalization.string("New Runner", locale: locale), systemImage: "plus", action: addRunner)
+            .buttonStyle(.borderedProminent)
+            .tint(OctoTheme.accentFill)
+        Button(AppLocalization.string("Sync Local & GitHub Runners", locale: locale), systemImage: "arrow.triangle.2.circlepath", action: syncRunners)
+            .buttonStyle(.bordered)
+            .disabled(isSyncingRunners)
+        Button(AppLocalization.string("Import Runner Folder…", locale: locale), systemImage: "folder.badge.plus", action: importRunner)
+            .buttonStyle(.bordered)
+            .disabled(isSyncingRunners)
+    }
+}
 
 struct RunnerDashboardGroup: Identifiable {
     let id: UUID?

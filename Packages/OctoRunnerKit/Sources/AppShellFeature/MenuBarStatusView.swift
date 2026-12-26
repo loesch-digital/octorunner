@@ -83,7 +83,7 @@ public struct MenuBarStatusView: View {
 
     private func workpoolRunnersSection(results: LocalJobResults) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(AppLocalization.string("LOCAL WORKPOOL RUNNERS", locale: locale))
+            Text(AppLocalization.string("LOCAL RUNNERS", locale: locale))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .foregroundStyle(OctoTheme.secondaryText)
 

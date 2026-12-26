@@ -40,7 +40,7 @@ struct InterfaceLocalizationTests {
         ("New Runner", "Neuer Runner"),
         ("Sync Runners", "Runner abgleichen"),
         ("Sign in with GitHub", "Mit GitHub anmelden"),
-        ("LOCAL WORKPOOL RUNNERS", "LOKALE RUNNER"),
+        ("LOCAL RUNNERS", "LOKALE RUNNER"),
         ("No local runners configured yet.", "Noch keine lokalen Runner eingerichtet."),
         ("General & Labels", "Allgemein & Labels"),
         ("Working Directory", "Arbeitsverzeichnis"),

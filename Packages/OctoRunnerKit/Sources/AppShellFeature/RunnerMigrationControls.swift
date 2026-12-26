@@ -47,7 +47,7 @@ struct RunnerMigrationControls: View {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.right.doc.on.clipboard")
                     .foregroundStyle(OctoTheme.accentBlue)
-                Text(AppLocalization.string("Migrate Imported Runner into OctoRunner Managed Pool", locale: locale))
+                Text(AppLocalization.string("Let OctoRunner Manage This Imported Runner", locale: locale))
                     .font(.system(size: 13, weight: .bold))
             }
 

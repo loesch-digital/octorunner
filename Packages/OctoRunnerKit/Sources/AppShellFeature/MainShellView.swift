@@ -50,7 +50,8 @@ public struct MainShellView: View {
     @State private var isCheckingForUpdates: Bool = false
     @State private var isInstallingUpdate: Bool = false
     @State private var updateStatusMessage: (message: String, isError: Bool)?
-    @State private var dashboardStatusMessage: String?
+    @State private var dashboardStatusMessage: (message: String, isError: Bool)?
+    @State private var signOutRequest: AccountDisconnectRequest?
     @State private var isShowingUpdateFailure = false
 
     @State private var activeConfigRunner: RunnerEntity?
@@ -91,18 +92,28 @@ public struct MainShellView: View {
                 selectedSection: $selectedSection, usesDashboardSampleData: usesDashboardSampleData,
                 registeredRunnerCount: runners.count, activeRunnerCount: activeRunnerCount, faultedRunnerCount: faultedRunnerCount,
                 jobResults: jobResults, historyObservationMaxAge: historyObservationMaxAge, historyRepositories: historyRepositories,
-                engineIndicatorColor: engineIndicatorColor, account: accounts.first(where: { $0.isActive }),
-                accountIsBusy: accountSession.isBusy, showAuthentication: { isShowingAuthSheet = true },
+                account: accounts.first(where: { $0.isActive }), accountIsBusy: accountSession.isBusy, showAuthentication: { isShowingAuthSheet = true },
                 syncRunners: { Task { await syncLocalRunners(manual: true) } },
-                checkForUpdates: { Task { await checkForAppUpdates(manual: true) } }, signOut: signOut
+                checkForUpdates: { Task { await checkForAppUpdates(manual: true) } },
+                signOut: { signOutRequest = AccountDisconnectRequest(id: $0.id, login: $0.login) }
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: 245, max: 285)
         } detail: {
             VStack(spacing: 0) {
+                // Above every section: the actions in the toolbar and the sidebar are always available.
+                if let dashboardStatusMessage {
+                    statusBanner(dashboardStatusMessage.message, isError: dashboardStatusMessage.isError) {
+                        self.dashboardStatusMessage = nil
+                    }
+                    .padding([.top, .horizontal], 20)
+                }
                 updatePresentation
                 detailContent
             }
+            .announces(dashboardStatusMessage?.message)
+            .announces(updateStatusMessage?.message)
         }
+        .confirmsSignOut($signOutRequest, signOut: signOut)
         .navigationTitle("OctoRunner")
         .onChange(of: selectedSection) {
             if selectedSection != .queueWorkpools {
@@ -301,6 +312,7 @@ public struct MainShellView: View {
                 .foregroundStyle(isError ? OctoTheme.errorRed : OctoTheme.onlineGreen)
             Text(message)
                 .font(.system(size: 12, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button(AppLocalization.string("Dismiss", locale: locale), systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
@@ -314,14 +326,11 @@ public struct MainShellView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let dashboardStatusMessage {
-                        statusBanner(dashboardStatusMessage) { self.dashboardStatusMessage = nil }
-                    }
-
                     DashboardHostMetricsSection(sampler: hostSampler, runnerCount: runners.count, activeRunnerCount: activeRunnerCount)
                     DashboardRunnerPool(
                         runners: filteredRunners, registeredCount: runners.count, section: selectedSection ?? .allRunners,
                         searchText: searchText, jobResults: jobResults, isSyncingRunners: isSyncingRunners,
+                        addRunner: { isShowingAddRunnerSheet = true },
                         syncRunners: { Task { await syncLocalRunners(manual: true) } },
                         groupsRunners: $groupsDashboardRunners, importRunner: importRunnerFolderViaOpenPanel,
                         editPools: { id in
@@ -388,7 +397,7 @@ public struct MainShellView: View {
             discovered = try await Self.discoveryActor.discoverAllLocalRunners(additionalDirectories: extraDirs)
         } catch {
             if manual, !Task.isCancelled {
-                dashboardStatusMessage = AppLocalization.string("Local runner processes could not be checked.", locale: locale)
+                dashboardStatusMessage = (AppLocalization.string("Local runner processes could not be checked.", locale: locale), true)
             }
             return
         }
@@ -399,7 +408,8 @@ public struct MainShellView: View {
         } catch {
             guard !Task.isCancelled else { return }
             if manual {
-                dashboardStatusMessage = AppLocalization.string("Runner sync paused because OctoRunner could not read the migration journal.", locale: locale)
+                dashboardStatusMessage = (AppLocalization.string(
+                    "Runner sync paused because OctoRunner could not read the migration journal.", locale: locale), true)
             }
             return
         }
@@ -412,15 +422,24 @@ public struct MainShellView: View {
             count = try LocalRunnerImportStore.upsert(discovered, into: modelContext,
                 excludingPaths: protectedPaths, explicitPaths: explicitPaths, managedModes: managedModes)
         } catch {
-            dashboardStatusMessage = AppLocalization.string(
-                "The local runner records could not be saved. Check the free disk space and try again.", locale: locale)
+            dashboardStatusMessage = (AppLocalization.string(
+                "The local runner records could not be saved. Check the free disk space and try again.", locale: locale), true)
             return
         }
         if manual {
-            dashboardStatusMessage = count > 0
-                ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)
-                : AppLocalization.string("No local runner records were updated.", locale: locale)
+            let found = Set(discovered.map { LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: $0.rootDirectory) })
+            dashboardStatusMessage = Self.syncResult(count: count, importedFolder: extraDirs.first, found: found, locale: locale)
         }
+    }
+
+    static func syncResult(count: Int, importedFolder: URL?, found: Set<String>, locale: Locale) -> (message: String, isError: Bool) {
+        // The scan also covers the usual folders, so other runners must not hide that the chosen folder was no runner.
+        if let importedFolder, !found.contains(LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: importedFolder)) {
+            return (AppLocalization.string("No runner was found in “\(importedFolder.lastPathComponent)”. Choose the folder that contains the file .runner.",
+                                           locale: locale), true)
+        }
+        return (count > 0 ? AppLocalization.string("Local runner records refreshed: \(count).", locale: locale)
+            : AppLocalization.string("No local runner records were updated.", locale: locale), false)
     }
 
     /// OctoRunner created every folder directly below its managed root. Without a record, for example after a crash
@@ -513,8 +532,7 @@ public struct MainShellView: View {
         }
     }
 
-    private func signOut(_ account: GitHubAccountEntity) {
-        let id = account.id
+    private func signOut(_ id: UUID) {
         guard !accountSession.isBusy else { return }
         accountTask = Task {
             let success = await accountSession.disconnect(accountID: id, in: modelContext)
@@ -522,7 +540,7 @@ public struct MainShellView: View {
             if success {
                 isShowingAuthSheet = true
             } else if let error = accountSession.error {
-                dashboardStatusMessage = error.localizedMessage(locale: locale)
+                dashboardStatusMessage = (error.localizedMessage(locale: locale), true)
             }
         }
     }

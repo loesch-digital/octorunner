@@ -10,7 +10,6 @@ public struct SecurityTokenSettingsTab: View {
     [GitHubAccountEntity]
   @State private var accountSession: AccountSessionController
   @State private var showingAuthentication = false
-  @State private var showingDisconnect = false
   @State private var disconnectRequest: AccountDisconnectRequest?
   @State private var actionError: String?
   @State private var disconnectTask: Task<Void, Never>?
@@ -36,7 +35,6 @@ public struct SecurityTokenSettingsTab: View {
             reauthenticate: { showingAuthentication = true },
             disconnect: {
               disconnectRequest = AccountDisconnectRequest(id: account.id, login: account.login)
-              showingDisconnect = true
             })
         }
       }
@@ -59,36 +57,14 @@ public struct SecurityTokenSettingsTab: View {
           "Token contents and expiration dates are not exposed here. Fine-grained PAT permissions depend on the resources you selected on GitHub.",
           bundle: .module)
         Text(
-          "Disconnect removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running.",
+          "Signing out removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running.",
           bundle: .module)
         .font(.callout).foregroundStyle(OctoTheme.secondaryText)
       }
     }
     .accessibilityIdentifier("auth-settings")
     .sheet(isPresented: $showingAuthentication) { OAuthDeviceFlowSheet() }
-    .confirmationDialog(
-      Text("Disconnect GitHub account?", bundle: .module), isPresented: $showingDisconnect,
-      titleVisibility: .visible, presenting: disconnectRequest
-    ) { request in
-      Button(role: .destructive) {
-        disconnect(request.id)
-      } label: {
-        Text("Remove local credentials", bundle: .module)
-      }
-      .accessibilityLabel(Text("Remove local credentials", bundle: .module))
-      .accessibilityHint(
-        Text(
-          "Removes the confirmed account and its local credentials. It does not revoke access on GitHub.",
-          bundle: .module))
-      Button(role: .cancel) {
-      } label: {
-        Text("Cancel", bundle: .module)
-      }
-    } message: { request in
-      Text(
-        "Local credentials for @\(request.login) will be removed. Runner services keep running; GitHub authorization is not revoked.",
-        bundle: .module)
-    }
+    .confirmsSignOut($disconnectRequest, signOut: disconnect)
     .onDisappear { disconnectTask?.cancel() }
   }
 

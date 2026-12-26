@@ -75,8 +75,8 @@ struct AuthAccountRow: View {
             .accessibilityLabel(Text("Re-authenticate", bundle: .module))
             .accessibilityValue(Text(verbatim: account.login))
             .accessibilityHint(Text("Sign in with the same GitHub identity to replace its credentials.", bundle: .module))
-        Button(role: .destructive, action: disconnect) { Text("Disconnect account…", bundle: .module) }
-            .accessibilityLabel(Text("Disconnect account…", bundle: .module))
+        Button(role: .destructive, action: disconnect) { Text("Sign Out…", bundle: .module) }
+            .accessibilityLabel(Text("Sign Out…", bundle: .module))
             .accessibilityValue(Text(verbatim: account.login))
             .accessibilityHint(Text("Asks before removing this account and its local credentials. Runner services keep running.", bundle: .module))
     }

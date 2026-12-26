@@ -15,7 +15,6 @@ struct DashboardSidebar: View {
     let jobResults: LocalJobResults
     let historyObservationMaxAge: TimeInterval
     let historyRepositories: Set<String>
-    let engineIndicatorColor: Color
     let account: GitHubAccountEntity?
     let accountIsBusy: Bool
     let showAuthentication: () -> Void
@@ -91,9 +90,6 @@ struct DashboardSidebar: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(OctoTheme.secondaryText)
             Spacer()
-            Circle()
-                .fill(engineIndicatorColor)
-                .frame(width: 6, height: 6)
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
@@ -205,7 +201,7 @@ struct DashboardSidebar: View {
                 isShowingAccountPopover = false
                 signOut(account)
             } label: {
-                Label(AppLocalization.string("Sign Out @\(account.login)", locale: locale), systemImage: "rectangle.portrait.and.arrow.right")
+                Label(AppLocalization.string("Sign Out @\(account.login)…", locale: locale), systemImage: "rectangle.portrait.and.arrow.right")
                     .foregroundStyle(OctoTheme.errorRed)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

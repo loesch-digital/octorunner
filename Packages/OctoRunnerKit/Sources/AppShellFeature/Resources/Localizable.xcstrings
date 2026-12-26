@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "Signing out removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Beim Abmelden entfernt OctoRunner nur lokale Zugangsdaten. Widerrufe Tokens oder OAuth-Freigaben separat in den GitHub-Einstellungen. Installierte Runner-Dienste laufen weiter."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Signing out removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running."
+            }
+          }
+        }
+      },
+      "Sign Out": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Abmelden"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sign Out"
+            }
+          }
+        }
+      },
+      "Sign out of GitHub?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Von GitHub abmelden?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sign out of GitHub?"
+            }
+          }
+        }
+      },
+      "Sign Out @%@…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "@%@ abmelden …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sign Out @%@…"
+            }
+          }
+        }
+      },
+      "Sign Out…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Abmelden …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sign Out…"
+            }
+          }
+        }
+      },
+      "No runner was found in “%@”. Choose the folder that contains the file .runner.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "In „%@“ wurde kein Runner gefunden. Wähle den Ordner, der die Datei .runner enthält."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "No runner was found in “%@”. Choose the folder that contains the file .runner."
+            }
+          }
+        }
+      },
+      "Choose 'New Runner' to set up your first runner. Sync or import if this Mac already has one.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Wähle „Neuer Runner“, um deinen ersten Runner einzurichten. Gleiche ab oder importiere, wenn dieser Mac schon einen hat."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Choose 'New Runner' to set up your first runner. Sync or import if this Mac already has one."
+            }
+          }
+        }
+      },
+      "Let OctoRunner Manage This Imported Runner": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Importierten Runner von OctoRunner verwalten lassen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Let OctoRunner Manage This Imported Runner"
+            }
+          }
+        }
+      },
+      "LOCAL RUNNERS": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "LOKALE RUNNER"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "LOCAL RUNNERS"
+            }
+          }
+        }
+      },
+      "Registered Runners": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Registrierte Runner"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Registered Runners"
+            }
+          }
+        }
+      },
+      "Active Runners": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Aktive Runner"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Active Runners"
+            }
+          }
+        }
+      },
       "OctoRunner could not check whether a job is running. Try again shortly.": {
         "localizations": {
           "de": {
@@ -7747,22 +7923,6 @@
         }
       }
     },
-    "Disconnect account…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disconnect account…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account trennen …"
-          }
-        }
-      }
-    },
     "Asks before removing this account and its local credentials. Runner services keep running.": {
       "localizations": {
         "en": {
@@ -7935,54 +8095,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sicherheit der Zugangsdaten"
-          }
-        }
-      }
-    },
-    "Disconnect removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disconnect removes local credentials only. Revoke a token or OAuth authorization separately in GitHub Settings. Installed runner services keep running."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Trennen entfernt nur lokale Zugangsdaten. Widerrufe Tokens oder OAuth-Freigaben separat in den GitHub-Einstellungen. Installierte Runner-Dienste laufen weiter."
-          }
-        }
-      }
-    },
-    "Disconnect GitHub account?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disconnect GitHub account?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub-Account trennen?"
-          }
-        }
-      }
-    },
-    "Remove local credentials": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove local credentials"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lokale Zugangsdaten entfernen"
           }
         }
       }
@@ -12378,23 +12490,6 @@
         }
       }
     },
-    "Registered Runner Pool": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registered Runner Pool"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrierte Runner"
-          }
-        }
-      }
-    },
     "No Runners Registered Yet": {
       "extractionState": "manual",
       "localizations": {
@@ -12408,23 +12503,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noch keine Runner registriert"
-          }
-        }
-      }
-    },
-    "Click 'Sync Runners' to auto-import local runners or 'New Runner' to register a new instance.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click 'Sync Runners' to auto-import local runners or 'New Runner' to register a new instance."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klicke auf „Runner abgleichen“, um lokale Runner zu importieren, oder auf „Neuer Runner“, um eine Instanz zu registrieren."
           }
         }
       }
@@ -12561,23 +12639,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runner: Bereitschaft (0 aktive Runner)"
-          }
-        }
-      }
-    },
-    "Active Daemons": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Active Daemons"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktive Runner"
           }
         }
       }
@@ -13343,23 +13404,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "_work öffnen"
-          }
-        }
-      }
-    },
-    "Migrate Imported Runner into OctoRunner Managed Pool": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Migrate Imported Runner into OctoRunner Managed Pool"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importierten Runner in die OctoRunner-Verwaltung migrieren"
           }
         }
       }
@@ -14261,23 +14305,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bringt das vorhandene OctoRunner-Dashboard in den Vordergrund"
-          }
-        }
-      }
-    },
-    "LOCAL WORKPOOL RUNNERS": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LOCAL WORKPOOL RUNNERS"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LOKALE RUNNER"
           }
         }
       }
@@ -15536,23 +15563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nach Updates suchen (v%@)"
-          }
-        }
-      }
-    },
-    "Sign Out @%@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign Out @%@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "@%@ abmelden"
           }
         }
       }
