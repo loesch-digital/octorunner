@@ -56,7 +56,7 @@ Runners are independent of the app: they stay registered with GitHub, keep runni
 3. In **Settings → Autostart & Background**, turn off **Launch at macOS login** and **Monitor local runners after quitting**.
 4. Quit OctoRunner and run `brew uninstall --cask octorunner`, or move the app to the Trash.
 
-If you uninstalled the app first, install it again and follow these steps. To delete what is left after that, remove these items in your Library folder: `Application Support/io.octorunner.macos`, `Application Support/io.octorunner.macos-update`, `OctoRunnerWorkspaces`, `Caches/io.octorunner.macos`, and `Preferences/io.octorunner.macos.plist`.
+If you uninstalled the app first, install it again and follow these steps. To delete what is left after that, run `brew uninstall --zap --cask octorunner`, which also stops all background runners, even during a job, and moves their folders to the Trash. Without Homebrew, remove these items in your Library folder: `Application Support/io.octorunner.macos`, `Application Support/io.octorunner.macos-update`, `OctoRunnerWorkspaces`, `Caches/io.octorunner.macos`, and `Preferences/io.octorunner.macos.plist`.
 
 ## Get started
 
@@ -128,7 +128,6 @@ These screens use example data. OctoRunner follows the macOS appearance setting 
 Install the current supported Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen#installing). Generate the project and run the OctoRunner scheme on **My Mac** using Xcode. You can run a development build without installing the Homebrew cask.
 
 ```sh
-swift scripts/generate-app-icons.swift
 xcodegen generate
 open OctoRunner.xcodeproj
 ```
