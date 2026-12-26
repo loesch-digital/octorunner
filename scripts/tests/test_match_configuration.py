@@ -24,6 +24,8 @@ $lanes.fetch(:sync_certificates).call
         self.assertEqual(options["type"], "developer_id")
         self.assertEqual(options.get("app_identifier"), [])
         self.assertTrue(options.get("skip_provisioning_profiles"))
+        # Match must never create a certificate, on a developer's Mac either.
+        self.assertIs(options.get("readonly"), True)
 
 
 if __name__ == "__main__":

@@ -23,14 +23,6 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 Synchronize Developer ID certificates via existing Match repository
 
-### mac build_release
-
-```sh
-[bundle exec] fastlane mac build_release
-```
-
-Build, sign, optionally notarize, and package OctoRunner.app for release-it
-
 ----
 
 This README.md is auto-generated and will be re-generated every time [_fastlane_](https://fastlane.tools) is run.

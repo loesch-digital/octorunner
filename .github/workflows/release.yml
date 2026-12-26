@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  workflow_call:
-    inputs:
-      patch_commit:
-        description: Full SHA of the Dependabot merge commit verified by CI
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -19,49 +13,19 @@ concurrency:
   queue: max
 
 jobs:
-  patch-version:
-    if: inputs.patch_commit != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
-    steps:
-      - name: Checkout main and release tags
-        uses: actions/checkout@v7
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Select patch version
-        id: version
-        env:
-          PATCH_COMMIT: ${{ inputs.patch_commit }}
-        run: |
-          tag=$(python3 scripts/release_tools.py next-patch "$PATCH_COMMIT")
-          if [[ -z "$tag" ]]; then
-            echo "A newer stable release tag already includes this commit."
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
   release:
-    needs: patch-version
-    if: >-
-      !cancelled() && (
-        (github.event_name == 'push' && needs.patch-version.result == 'skipped') ||
-        (needs.patch-version.result == 'success' && needs.patch-version.outputs.tag != '')
-      )
     name: Build & Publish OctoRunner Release
     runs-on: xcode-27
     timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      BUNDLE_FROZEN: "true"
+      BUNDLE_PATH: vendor/bundle
+      BUNDLE_VERSION: system
     steps:
       - name: Checkout Release Commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.patch_commit }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -73,16 +37,22 @@ jobs:
       - name: Extract Release Version from Git Tag
         id: version
         env:
-          TAG: ${{ needs.patch-version.outputs.tag || github.ref_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           python3 scripts/release_tools.py metadata "$TAG"
+
+      - name: Require a Commit on Main & Compare Versions
+        id: order
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/release_tools.py check "$TAG"
 
       - name: Run OctoRunnerKit Unit Tests (TDD Suite)
         run: python3 scripts/run-swift-tests.py -- swift test --package-path Packages/OctoRunnerKit --no-parallel
 
       - name: Preserve Swift Test Diagnostics
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: swift-test-diagnostics
           path: DerivedData/SwiftTestDiagnostics
@@ -91,14 +61,13 @@ jobs:
       - name: Test Release Signing Pipeline
         run: python3 -m unittest discover -s scripts/tests -v
 
-      - name: Generate App Icons & Xcode Project
+      - name: Generate Xcode Project
         run: |
-          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-          swift scripts/generate-app-icons.swift
-          xcodegen generate
+          bash scripts/install-xcodegen.sh "$RUNNER_TEMP/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
-      - name: Install Fastlane for Match
-        run: brew list fastlane >/dev/null 2>&1 || brew install fastlane
+      - name: Install Pinned Fastlane
+        run: bundle install
 
       - name: Build & Package OctoRunner.app Archive
         env:
@@ -142,32 +111,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
-          PATCH_COMMIT: ${{ inputs.patch_commit }}
+          LATEST: ${{ steps.order.outputs.latest }}
         run: |
-          if [[ -n "$PATCH_COMMIT" ]]; then
-            if tagged_commit=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}"); then
-              if [[ "$tagged_commit" != "$PATCH_COMMIT" ]]; then
-                echo "::error::Release tag $TAG already points to another commit."
-                exit 1
-              fi
-            else
-              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$PATCH_COMMIT"
-            fi
-          fi
           NOTES_PATH="docs/releases/${TAG}.md"
-          if [[ -n "$PATCH_COMMIT" ]] && [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == false ]]; then
-            # Homebrew must use the checksum of the published archive on a retry.
+          if [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == false ]]; then
+            # A second run finishes the Homebrew update. It must use the checksum of the published archive.
             gh release download "$TAG" --pattern "$(basename "$ZIP_PATH")" --output "$ZIP_PATH" --clobber
           elif [[ -f "$NOTES_PATH" ]]; then
-            python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH" --notes-file "$NOTES_PATH"
+            python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH" --latest "$LATEST" --notes-file "$NOTES_PATH"
           else
-            python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH"
+            python3 scripts/release_tools.py publish "$TAG" "$ZIP_PATH" --latest "$LATEST"
           fi
           SHA256=$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
       - name: Update Homebrew Tap (loesch-digital/tap)
-        if: steps.version.outputs.update_homebrew == 'true'
+        if: steps.version.outputs.update_homebrew == 'true' && steps.order.outputs.latest == 'true'
         env:
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -176,9 +135,10 @@ jobs:
           mkdir -p ~/.ssh
           echo "${HOMEBREW_TAP_DEPLOY_KEY}" > ~/.ssh/homebrew_tap_key
           chmod 600 ~/.ssh/homebrew_tap_key
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          # From https://api.github.com/meta
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
 
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/homebrew_tap_key -o IdentitiesOnly=yes"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/homebrew_tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           git clone git@github.com:loesch-digital/homebrew-tap.git /tmp/homebrew-tap
 
           python3 scripts/release_tools.py cask "v${VERSION}" "${SHA256}" > /tmp/homebrew-tap/Casks/octorunner.rb
