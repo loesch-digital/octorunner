@@ -37,7 +37,7 @@ public actor RunnerLaunchAgentInspector {
     private let stagingRoot: URL
     private let stagingRootPaths: Set<String>
     private let launchctl: Launchctl
-    private let supervisor: RunnerSupervisorActor
+    public nonisolated let supervisor: RunnerSupervisorActor
     private let hasAnotherListener: @Sendable (URL) async throws -> Bool
     private let maximumDefinitionBytes = 64 * 1024
     private var loadingLabels: Set<String> = []

@@ -1,6 +1,150 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "The service could not be stopped. Check its current status.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Dienst konnte nicht gestoppt werden. Prüfe seinen aktuellen Status."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The service could not be stopped. Check its current status."
+            }
+          }
+        }
+      },
+      "The service was stopped but could not be started again. Choose Load service.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Dienst wurde gestoppt, konnte aber nicht wieder gestartet werden. Wähle „Dienst laden“."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The service was stopped but could not be started again. Choose Load service."
+            }
+          }
+        }
+      },
+      "The runner is processing a job. Try again when it has finished.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Runner führt gerade einen Job aus. Versuche es erneut, wenn der Job beendet ist."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The runner is processing a job. Try again when it has finished."
+            }
+          }
+        }
+      },
+      "Restarts the runner when it is idle.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Startet den Runner neu, wenn er keinen Job ausführt."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restarts the runner when it is idle."
+            }
+          }
+        }
+      },
+      "Stops the runner when it is idle. Its configuration and GitHub registration stay.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stoppt den Runner, wenn er keinen Job ausführt. Konfiguration und GitHub-Registrierung bleiben erhalten."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stops the runner when it is idle. Its configuration and GitHub registration stay."
+            }
+          }
+        }
+      },
+      "The runner takes no jobs until you load the service or sign in to macOS again.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Runner nimmt keine Jobs an, bis du den Dienst lädst oder dich neu bei macOS anmeldest."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The runner takes no jobs until you load the service or sign in to macOS again."
+            }
+          }
+        }
+      },
+      "Restart service": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dienst neu starten"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart service"
+            }
+          }
+        }
+      },
+      "Stop service": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dienst stoppen"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Stop service"
+            }
+          }
+        }
+      },
+      "Checking service status…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dienststatus wird geprüft …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Checking service status…"
+            }
+          }
+        }
+      },
       "New runners get their own work folder under ~/Library/OctoRunnerWorkspaces. Use the variables above in workflows and scripts. Later jobs on the same runner can reuse build folders. Add GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT for separate results per attempt.": {
         "localizations": {
           "de": {
