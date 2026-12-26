@@ -1,7 +1,8 @@
+import CoreModels
 import Darwin
 import Foundation
 
-final class AppUpdateStoreLease {
+final class AppUpdateStoreLease: Sendable {
     private let descriptor: Int32
 
     init?(lock: URL, exclusive: Bool) throws {
@@ -119,10 +120,11 @@ struct AppUpdateJournal: Codable, Sendable {
     let previousVersion: String
     let store: AppUpdateStoreBackup
 
-    static let directory = URL.applicationSupportDirectory.appending(path: "io.octorunner.macos-update", directoryHint: .isDirectory)
+    static let directory = URL.applicationSupportDirectory.appending(path: "\(AppIdentity.identifier)-update", directoryHint: .isDirectory)
     static let file = directory.appending(path: "pending.json")
     static let lock = directory.appending(path: "store.lock")
     static let installerLock = directory.appending(path: "installer.lock")
+    static let instanceLock = directory.appending(path: "instance.lock")
     static let candidateLock = directory.appending(path: "candidate.lock")
 
     static func lease(exclusive: Bool) throws -> AppUpdateStoreLease? {
@@ -139,6 +141,18 @@ struct AppUpdateJournal: Codable, Sendable {
         try FileManager.default.removeItem(at: Self.file)
         store.discard()
         update.discard()
+    }
+
+    /// Someone installed a newer version by hand after the update was interrupted. That version replaces both
+    /// recorded ones, so there is nothing to roll back.
+    func isSuperseded(by installed: String) -> Bool {
+        AppUpdaterActor.isVersion(installed, newerThan: update.version)
+            && AppUpdaterActor.isVersion(installed, newerThan: previousVersion)
+    }
+
+    /// Lets the app start again. The backups stay where they are.
+    static func archive(_ file: URL = file) throws {
+        try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent().appending(path: "superseded-\(UUID()).json"))
     }
 
     func rollback() throws {
