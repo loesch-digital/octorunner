@@ -18,7 +18,7 @@ struct WorkflowJobLogView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(selection.jobName).font(.title2.bold()).lineLimit(2).help(selection.jobName)
+                    Text(selection.jobName).font(.title2.bold()).accessibilityAddTraits(.isHeader).lineLimit(2).help(selection.jobName)
                     Text(selection.detail.source.repository).font(.caption).textSelection(.enabled)
                     Text("Run #\(selection.detail.runID) · Attempt \(selection.detail.attempt)", bundle: .module).font(.caption)
                 }

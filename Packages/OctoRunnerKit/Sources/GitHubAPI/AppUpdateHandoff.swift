@@ -62,6 +62,7 @@ public enum AppUpdateHandoff {
     private static var pending: StagedAppUpdate?
     private static var storeLease: AppUpdateStoreLease?
     private static var candidateLease: AppUpdateStoreLease?
+    private static var instanceLease: AppUpdateStoreLease?
     private static let noticeFile = AppUpdateJournal.directory.appending(path: "result.json")
 
     public static var isUpdatePending: Bool { pending != nil }
@@ -147,13 +148,41 @@ public enum AppUpdateHandoff {
                 throw AppUpdateNotice.inProgress
             }
             if !FileManager.default.fileExists(atPath: AppUpdateJournal.file.path) {
+                guard try await claimInstance() else {
+                    await activateRunningCopy()
+                    return false
+                }
                 storeLease = lease
                 return true
             }
         }
         // The shared probe must be released before recovery requests the exclusive lease.
-        try await recoverInterruptedUpdate()
-        return false
+        guard try await recoverInterruptedUpdate() else { return false }
+        return try await allowRegularStartup()
+    }
+
+    /// Two copies on the same data would double every notification and cleanup, see each other's runners as
+    /// foreign, and keep an update from being installed. The kernel releases the lock with the process.
+    private static func claimInstance() async throws -> Bool {
+        instanceLease = try await claimInstance(lock: AppUpdateJournal.instanceLock, patience: .seconds(3))
+        return instanceLease != nil
+    }
+
+    static func claimInstance(lock: URL, patience: Duration) async throws -> AppUpdateStoreLease? {
+        // A copy that is just quitting may still hold the lock.
+        let deadline = ContinuousClock.now + patience
+        while true {
+            if let lease = try AppUpdateStoreLease(lock: lock, exclusive: true) { return lease }
+            guard ContinuousClock.now < deadline else { return nil }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private static func activateRunningCopy() async {
+        guard let identifier = Bundle.main.bundleIdentifier, let url = otherInstances(identifier).first?.bundleURL else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = false
+        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
     }
 
     public static func takeStartupNotice() -> AppUpdateNotice? {
@@ -175,6 +204,7 @@ public enum AppUpdateHandoff {
             guard let lease = try AppUpdateJournal.lease(exclusive: false),
                   !FileManager.default.fileExists(atPath: AppUpdateJournal.file.path) else { return false }
             storeLease = lease
+            instanceLease = try AppUpdateStoreLease(lock: AppUpdateJournal.instanceLock, exclusive: true)
             candidateLease = nil
             return true
         }, timeout: .seconds(45))
@@ -188,7 +218,8 @@ public enum AppUpdateHandoff {
         return journal
     }
 
-    private static func recoverInterruptedUpdate() async throws {
+    /// Returns true when the running version can simply start.
+    private static func recoverInterruptedUpdate() async throws -> Bool {
         var lease = try AppUpdateJournal.lease(exclusive: true)
         guard lease != nil,
               let recovery = try AppUpdateStoreLease(lock: AppUpdateJournal.candidateLock, exclusive: true)
@@ -196,6 +227,12 @@ public enum AppUpdateHandoff {
         defer { withExtendedLifetime(recovery) {} }
         guard let journal = activeJournal, journal.store.hasExpectedLayout(for: OctoRunnerPersistence.defaultStoreURL)
         else { throw AppUpdateNotice.recoveryRequired }
+        let installed = journal.update.installed
+        if journal.isSuperseded(by: AppUpdateArchive.version(of: installed)),
+           (try? AppUpdateArchive.validateSignature(candidate: installed, installed: installed)) != nil {
+            try AppUpdateJournal.archive()
+            return true
+        }
         if AppUpdateArchive.version(of: journal.update.installed) == journal.update.version {
             try AppUpdateArchive.validateSignature(candidate: journal.update.candidate, installed: journal.update.installed)
         }
@@ -204,6 +241,7 @@ public enum AppUpdateHandoff {
         saveNotice(.restoredPreviousVersion)
         lease = nil
         _ = try await open(journal.update.installed, arguments: [])
+        return false
     }
 
     nonisolated static func hasProcessExited(_ pid: pid_t, appKitReportsExit: @autoclosure () -> Bool = false) -> Bool {
@@ -246,6 +284,8 @@ public enum AppUpdateHandoff {
         do {
             try await wait(until: { hasProcessExited(parentPID) }, timeout: .seconds(120))
             guard FileManager.default.fileExists(atPath: update.approval.path) else { return }
+            // The app has quit for this update. From here on, every failure must bring it back and say so.
+            restartOriginal = true
             lease = try AppUpdateJournal.lease(exclusive: true)
             guard lease != nil else { throw AppUpdateError.couldNotReplace }
             installer = try AppUpdateStoreLease(lock: AppUpdateJournal.installerLock, exclusive: true)
@@ -253,7 +293,6 @@ public enum AppUpdateHandoff {
                   otherInstances(identifier).isEmpty,
                   !FileManager.default.fileExists(atPath: AppUpdateJournal.file.path)
             else { throw AppUpdateError.couldNotReplace }
-            restartOriginal = true
             try AppUpdateArchive.validateIdentity(candidate: update.candidate, installed: update.installed, expectedVersion: update.version)
             try AppUpdateArchive.validateSignature(candidate: update.candidate, installed: update.installed)
             let store = try AppUpdateStoreBackup(store: OctoRunnerPersistence.defaultStoreURL)

@@ -4,7 +4,9 @@ import Foundation
 protocol RunnerMigrationOperations: Sendable {
     func stage(at destination: URL) async throws -> String
     func verifyBeforeRegistration() async throws
+    /// Replaces the registration and returns the ID from the new installation, without asking GitHub.
     func register(workDirectory: URL) async throws -> Int64
+    func verifyRegistration(newRemoteID: Int64) async throws
     func commit(newRemoteID: Int64) async throws
     func start() async throws
 }
@@ -62,6 +64,8 @@ actor RunnerMigrationCoordinator {
             guard newID > 0 else { throw RunnerMigrationError.runnerIdentityMismatch }
             entry = entry.at(.registered, newRemoteID: newID)
             try journal.update(entry)
+            // The ID is saved first. If GitHub cannot be reached now, the migration can resume from here.
+            try await operations.verifyRegistration(newRemoteID: newID)
 
             // Save the identity before enabling starts. Once GitHub can send
             // jobs to the replacement it may be unsafe to stop it again.
@@ -91,8 +95,7 @@ actor RunnerMigrationCoordinator {
         try Task.checkCancellation()
         let lock = try journal.lock()
         defer { close(lock) }
-        guard let entry = try journal.pending(runnerID), entry.stage == .preparing,
-              entry.newRemoteID == nil, entry.version == nil,
+        guard let entry = try journal.pending(runnerID), entry.isDiscardable,
               entry.destination.deletingLastPathComponent().standardizedFileURL.path == managedDirectory.standardizedFileURL.path,
               entry.source.standardizedFileURL.path != entry.destination.standardizedFileURL.path else {
             throw RunnerMigrationError.recoveryRequired
@@ -147,6 +150,24 @@ actor RunnerMigrationCoordinator {
         }
         if let workspace, !workspace.discardIfEmpty() { throw RunnerMigrationError.recoveryRequired }
         try journal.complete(runnerID)
+    }
+
+    /// The registration can have succeeded although OctoRunner could not record its ID, for example on a full disk.
+    /// The new installation holds the ID then. Resuming still verifies it with GitHub.
+    func recovery(for runnerID: UUID) throws -> RunnerMigrationRecovery? {
+        guard let entry = try journal.pending(runnerID), entry.stage == .registering, entry.newRemoteID == nil,
+              let new = try? RunnerMigrationSource.inspect(entry.destination).configuration,
+              let old = try? RunnerMigrationSource.inspect(entry.source).configuration,
+              new.agentName == old.agentName, RunnerMigrationPreflight.matchesScope(old.gitHubUrl, actual: new.gitHubUrl),
+              let artifact = entry.artifact, try RunnerMigrationRecovery.Artifact.read(at: entry.destination) == artifact else {
+            return try journal.pending(runnerID)
+        }
+        let lock = try journal.lock()
+        defer { close(lock) }
+        guard try journal.pending(runnerID) == entry else { return try journal.pending(runnerID) }
+        let registered = entry.at(.registered, newRemoteID: new.agentId)
+        try journal.update(registered)
+        return registered
     }
 
     func retryStartup(for runnerID: UUID, destination: URL, remoteID: Int64,

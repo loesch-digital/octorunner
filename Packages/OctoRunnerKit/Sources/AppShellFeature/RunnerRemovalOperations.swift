@@ -69,7 +69,10 @@ final class RunnerRemovalOperations {
     func reviewServiceStop() async throws -> RunnerRemovalActivity? {
         guard serviceAvailable else { throw RunnerSupervisionError.notManaged }
         if mode == .direct {
-            guard await supervisor.snapshot(runnerID: id)?.pid != nil else { return nil }
+            guard await supervisor.snapshot(runnerID: id)?.pid != nil else {
+                try await requireNoLeftoverProcess()
+                return nil
+            }
         } else {
             guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
             switch try await launchAgents.runtime(target) {
@@ -88,7 +91,7 @@ final class RunnerRemovalOperations {
 
     func stopReviewedService(_ reviewed: RunnerRemovalActivity) async throws {
         if mode == .direct {
-            try await stopDirectService(reviewed: reviewed)
+            try await stopDirectService(reviewed: reviewed, untilNextLaunch: true)
         } else {
             guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
             try await launchAgents.stopDefinition(target) {
@@ -97,6 +100,25 @@ final class RunnerRemovalOperations {
                     throw RunnerSupervisionError.activityUnknown
                 }
             }
+        }
+    }
+
+    func startAfterAbortedQuit() async throws {
+        if mode == .direct {
+            try await supervisor.startAfterAbortedQuit(runnerID: id)
+        } else {
+            guard let launchAgents, let target = launchAgentTarget else { throw RunnerSupervisionError.notManaged }
+            guard try await launchAgents.runtime(target) == .unloaded else { return }
+            try await launchAgents.loadDefinition(target)
+        }
+    }
+
+    /// A listener of an earlier app session has no handle in the supervisor, so stopping reports success for it.
+    private func requireNoLeftoverProcess() async throws {
+        guard let root else { return }
+        let configuration = ManagedRunnerConfiguration(runnerID: id, name: name, rootDirectory: root, mode: .direct)
+        guard try await supervisor.leftoverActivity(of: configuration) == nil else {
+            throw RunnerSupervisionError.alreadyRunning
         }
     }
 
@@ -116,10 +138,8 @@ final class RunnerRemovalOperations {
             return github.busy ? .busy([]) : (presence == nil && root != nil ? .unknown : .idle)
         }
         if runner.status == .busy { return .busy([]) }
-        if presence != nil, root != nil, local?.listenerPID == nil, lookup == .notFound || !githubAvailable {
-            return .idle
-        }
-        return .unknown
+        // The process table shows a job on this Mac without GitHub, so an unreachable GitHub does not block a stop.
+        return presence != nil && root != nil ? .idle : .unknown
     }
 
     func validate(_ actions: Set<RunnerRemovalAction>) async throws {
@@ -203,16 +223,17 @@ final class RunnerRemovalOperations {
         root.map { .init(name: name, rootDirectory: $0, label: RunnerServiceLabel.forRunner(named: name)) }
     }
 
-    private func stopDirectService(reviewed: RunnerRemovalActivity) async throws {
+    private func stopDirectService(reviewed: RunnerRemovalActivity, untilNextLaunch: Bool = false) async throws {
         let runtime = await supervisor.snapshot(runnerID: id)
         try await verifyInstallation()
         let currentActivity = try await requireReviewedActivity(reviewed)
         do {
             if case .busy(_, .some) = currentActivity, runtime?.pid != nil {
                 guard let generation = runtime?.generation else { throw RunnerSupervisionError.operationInProgress }
-                try await supervisor.forceStop(runnerID: id, expectedGeneration: generation)
+                try await supervisor.forceStop(runnerID: id, expectedGeneration: generation, untilNextLaunch: untilNextLaunch)
             } else {
-                try await supervisor.stop(runnerID: id)
+                try await supervisor.stop(runnerID: id, untilNextLaunch: untilNextLaunch)
+                try await requireNoLeftoverProcess()
             }
         } catch RunnerSupervisionError.runnerBusy {
             let fresh = try await activity()

@@ -5,6 +5,8 @@ import SecurityKit
 /// Small pages bound API traffic. Completed job details are immutable cache data;
 /// running and queued attempts are fetched again on the next explicit refresh.
 public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
+    /// Bounds the extra requests of one poll. The remaining runs follow in the next ones.
+    static let maximumFollowUps = 5
     private let client: GitHubActionsClient
     private let includesActiveRuns: Bool
     private let secrets: any SecretReading
@@ -22,6 +24,12 @@ public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
 
     public func page(selection: WorkflowHistorySelection, nextPage: URL?, completedAttempts: Set<String>,
                      expiredAttempts: [String: Date]) async throws -> WorkflowHistoryPage {
+        try await page(selection: selection, nextPage: nextPage, completedAttempts: completedAttempts,
+                       expiredAttempts: expiredAttempts, unfinishedRuns: [])
+    }
+
+    public func page(selection: WorkflowHistorySelection, nextPage: URL?, completedAttempts: Set<String>,
+                     expiredAttempts: [String: Date], unfinishedRuns: [WorkflowRunAttempt]) async throws -> WorkflowHistoryPage {
         try Task.checkCancellation()
         guard selection.accountID > 0, !selection.keychainAccountKey.isEmpty else { throw WorkflowHistoryLoadError.authenticationRequired }
         guard let token = try await secrets.readSecret(account: selection.keychainAccountKey, category: "github-oauth"), !token.isEmpty else {
@@ -37,17 +45,34 @@ public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
             if includesActiveRuns, nextPage == nil, page.nextPage != nil || page.totalCount > runs.count {
                 runs = try await addingActiveRuns(to: runs, repository: selection.repository, token: token, rate: &responseRate)
             }
+            var missing: [WorkflowRunAttempt] = []
+            if nextPage == nil {
+                let listed = Set(runs.compactMap { run in run.runAttempt.map { WorkflowRunAttempt(runID: run.id, attempt: $0) } })
+                for run in unfinishedRuns.filter({ !listed.contains($0) }).prefix(Self.maximumFollowUps) where responseRate?.remaining != 0 {
+                    do {
+                        let response = try await client.workflowRunAttempt(repository: selection.repository, runID: run.runID,
+                            attempt: run.attempt, token: token)
+                        if let rate = response.rateLimit { responseRate = rate }
+                        runs += response.items
+                    } catch GitHubActionsError.httpStatus(404, let rate) {
+                        if let rate { responseRate = rate }
+                        missing.append(run)
+                    }
+                    try Task.checkCancellation()
+                }
+            }
             var results: [WorkflowRunDetails] = []
             for var run in runs {
                 if run.status == "completed", let attempt = run.runAttempt, let updated = run.updatedAt,
                    expiredAttempts["\(run.id)/\(attempt)"] == updated { continue }
-                if run.event?.hasPrefix("pull_request") == true, run.pullRequests?.isEmpty != false,
+                let isStored = run.status == "completed"
+                    && run.runAttempt.map { completedAttempts.contains("\(run.id)/\($0)") } == true
+                if !isStored, run.event?.hasPrefix("pull_request") == true, run.pullRequests?.isEmpty != false,
                    let sha = run.headSHA, responseRate?.remaining != 0 {
                     run.pullRequests = try await pullRequests(for: sha, repository: selection.repository, token: token, rate: &responseRate)
                 }
                 try Task.checkCancellation()
-                if let attempt = run.runAttempt,
-                   !(run.status == "completed" && completedAttempts.contains("\(run.id)/\(attempt)")) {
+                if let attempt = run.runAttempt, !isStored {
                     var jobs: [GitHubWorkflowJobDTO] = []
                     var next: URL?
                     var visited: Set<URL> = []
@@ -78,7 +103,7 @@ public actor GitHubWorkflowHistoryLoader: WorkflowHistoryLoading {
                 } else { results.append(WorkflowRunDetails(run: run, jobs: nil)) }
             }
             try Task.checkCancellation()
-            return WorkflowHistoryPage(runs: results, nextPage: page.nextPage, rateLimit: responseRate, observedAt: observedAt)
+            return WorkflowHistoryPage(runs: results, nextPage: page.nextPage, rateLimit: responseRate, observedAt: observedAt, missingRuns: missing)
         } catch let error as GitHubActionsError {
             switch error {
             case .httpStatus(401, _): throw WorkflowHistoryLoadError.authenticationRequired

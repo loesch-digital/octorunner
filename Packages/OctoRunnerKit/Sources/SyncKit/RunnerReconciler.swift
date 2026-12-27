@@ -35,7 +35,7 @@ public enum RunnerReconciler {
             switch (remote.status, remote.busy) {
             case ("online", true): remoteStatus = .busy
             case ("online", false): remoteStatus = .idle
-            case ("offline", false): remoteStatus = .offline
+            case ("offline", _): remoteStatus = .offline
             default: return observation(.unavailable)
             }
             let localPresence = localStatus == .faulted ? .offline : localStatus

@@ -24,7 +24,7 @@ public struct LoginItemSettingsControl: View {
           .foregroundStyle(OctoTheme.warningOrange)
       } else if integration.loginState == .unavailable {
         Text("Login items are unavailable for this app installation.", bundle: .module)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(OctoTheme.secondaryText)
       }
       if let message = integration.errorMessage {
         Text(message).foregroundStyle(OctoTheme.errorRed).textSelection(.enabled)

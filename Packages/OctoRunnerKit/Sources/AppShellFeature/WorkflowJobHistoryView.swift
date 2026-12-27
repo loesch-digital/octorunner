@@ -158,7 +158,7 @@ public struct WorkflowJobHistoryView: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 Text("Recent runs refresh while OctoRunner is active. Add the repositories you want to follow for organization runners.", bundle: .module)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 HStack {
                     TextField(text: $repositoryInput) { Text("owner/repository or GitHub URL", bundle: .module) }
                         .textFieldStyle(.roundedBorder)
@@ -247,7 +247,8 @@ public struct WorkflowJobHistoryView: View {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             guard !Task.isCancelled else { return }
             isRefreshing = true
-            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences)
+            await model.refreshRepositories(request.sources, in: modelContext, preferences: preferences,
+                minimumAge: Double(request.refreshInterval) - 5)
             guard !Task.isCancelled else { return }
             isRefreshing = false
         }

@@ -67,7 +67,7 @@ struct GitHubPermissionTests {
     func fineGrainedTokenDoesNotInventScopes() async throws {
         let session = PermissionFixtureProtocol.session()
         defer { session.invalidateAndCancel() }
-        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.permission-test.\(UUID().uuidString)")
+        let vault = InMemoryKeychain.vault()
         let actor = GitHubOAuthActor(session: session, keychain: vault)
         let result = try await actor.authenticateWithPersonalAccessToken("fixture-token")
         let stored = try await vault.readSecret(account: result.keychainAccountKey)
@@ -81,7 +81,7 @@ struct GitHubPermissionTests {
     func grantedScopesRemainAccurate() async throws {
         let session = PermissionFixtureProtocol.session(scopes: "repo, read:org")
         defer { session.invalidateAndCancel() }
-        let vault = KeychainVaultActor(servicePrefix: "io.octorunner.permission-test.\(UUID().uuidString)")
+        let vault = InMemoryKeychain.vault()
         let actor = GitHubOAuthActor(session: session, keychain: vault)
         let result = try await actor.authenticateWithPersonalAccessToken("fixture-token")
         try await vault.deleteSecret(account: result.keychainAccountKey)

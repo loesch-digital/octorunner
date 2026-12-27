@@ -1,4 +1,5 @@
 import BackgroundMonitoringKit
+import CoreModels
 import Foundation
 import ServiceManagement
 
@@ -13,7 +14,9 @@ public protocol BackgroundMonitoringServicing: Sendable {
 }
 
 public actor BackgroundMonitoringService: BackgroundMonitoringServicing {
-    private let service = SMAppService.agent(plistName: "io.octorunner.macos.background.plist")
+    /// Debug bundles contain no definition with this name, so before macOS 27 they
+    /// report the service as unavailable instead of replacing the installed one.
+    private let service = SMAppService.agent(plistName: "\(AppIdentity.identifier).background.plist")
     private let dockPreference = "preferences.monitorLocalRunnersAfterQuitting"
     private let store = MonitoringSnapshotStore(directory: MonitoringStorage.directory)
 

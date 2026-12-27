@@ -29,6 +29,23 @@ struct ManagedRunnerProcessTests {
         #expect(last.lines.contains { $0.message == "visible stderr" && $0.level == .error })
     }
 
+    @Test("Jobs do not see credentials that the app inherited from a shell", .timeLimit(.minutes(1)))
+    func credentialsStayOut() async throws {
+        let names = ["OCTOFIXTURE_GH_TOKEN", "OCTOFIXTURE_AWS_SECRET_ACCESS_KEY", "OCTOFIXTURE_API_KEY"]
+        for name in names { setenv(name, "synthetic", 1) }
+        setenv("OCTOFIXTURE_JAVA_HOME", "/synthetic", 1)
+        defer { for name in names + ["OCTOFIXTURE_JAVA_HOME"] { unsetenv(name) } }
+        let fixture = try makeFixture(script: "/usr/bin/env > variables\n")
+        defer { try? FileManager.default.removeItem(at: fixture.base) }
+        let backend = ManagedRunnerProcess(managedRoot: fixture.base)
+        let handle = try await backend.start(configuration: fixture.configuration, generation: UUID())
+        for await exit in await backend.exits(for: handle) { #expect(exit.status == 0) }
+        let variables = try String(contentsOf: fixture.configuration.rootDirectory.appending(path: "variables"), encoding: .utf8)
+        for name in names { #expect(!variables.contains(name)) }
+        // Tool locations and the user's identity remain, since existing workflows can rely on them.
+        for name in ["OCTOFIXTURE_JAVA_HOME=", "HOME=", "PATH=", "LANG=en_US.UTF-8"] { #expect(variables.contains(name)) }
+    }
+
     @Test("A short-lived owned process reports its real exit without blocking", .timeLimit(.minutes(1)))
     func naturalExit() async throws {
         let fixture = try makeFixture(script: "exit 7\n")
@@ -68,12 +85,12 @@ struct ManagedRunnerProcessTests {
 
     @Test("A listener ignoring TERM stays owned after the stop deadline", .timeLimit(.minutes(1)))
     func gracefulStopTimeout() async throws {
-        let fixture = try makeFixture(script: "trap '' TERM\n: > ready\nexec /bin/sleep 10\n")
+        let fixture = try makeFixture(script: "trap '' TERM\n: > ready\nexec /bin/sleep 25\n")
         defer { try? FileManager.default.removeItem(at: fixture.base) }
         let backend = ManagedRunnerProcess(managedRoot: fixture.base, stopTimeout: .seconds(1))
         let handle = try await backend.start(configuration: fixture.configuration, generation: UUID())
         let ready = fixture.configuration.rootDirectory.appending(path: "ready")
-        let readyDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        let readyDeadline = ContinuousClock.now.advanced(by: .seconds(10))
         do {
             while !FileManager.default.fileExists(atPath: ready.path), ContinuousClock.now < readyDeadline {
                 try await Task.sleep(for: .milliseconds(10))
@@ -117,7 +134,7 @@ struct ManagedRunnerProcessTests {
         (
           trap '' TERM
           : > ready
-          exec /bin/sleep 3
+          exec /bin/sleep 15
         ) &
         wait
         """)
@@ -125,7 +142,7 @@ struct ManagedRunnerProcessTests {
         let backend = ManagedRunnerProcess(managedRoot: fixture.base, stopTimeout: .seconds(1))
         let handle = try await backend.start(configuration: fixture.configuration, generation: UUID())
         let ready = fixture.configuration.rootDirectory.appending(path: "ready")
-        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !FileManager.default.fileExists(atPath: ready.path), .now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }

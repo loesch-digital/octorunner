@@ -7,6 +7,7 @@ import TelemetryKit
 public struct HostTelemetryDashboardView: View {
     let accountID: Int64?
     let rateBudget: WorkflowHistoryRateBudget
+    @Environment(\.isWindowVisible) private var isWindowVisible
     @Query(sort: \RunnerEntity.name) private var runners: [RunnerEntity]
     @State private var inspector = RunnerProcessInspectorModel()
     @State private var interval = 5
@@ -35,8 +36,8 @@ public struct HostTelemetryDashboardView: View {
             }.padding(20)
         }
         .background(OctoTheme.surfaceLowest)
-        .task(id: TelemetrySamplingRequest(interval: interval, refreshID: refreshID, targets: processTargets)) {
-            guard !Task.isCancelled else { return }
+        .task(id: TelemetrySamplingRequest(interval: interval, refreshID: refreshID, targets: processTargets, isVisible: isWindowVisible)) {
+            guard !Task.isCancelled, isWindowVisible else { return }
             let targets = processTargets
             while !Task.isCancelled {
                 let nextHost = await hostSampler.currentSnapshot()

@@ -22,7 +22,7 @@ class ReleaseChannelTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *arguments],
                               capture_output=True, text=True, env=child_env, cwd=cwd)
 
-    def test_patch_release_uses_the_stable_main_history_and_reuses_its_tag(self):
+    def test_only_the_highest_merged_version_becomes_latest(self):
         with tempfile.TemporaryDirectory() as directory:
             def git(*args):
                 return subprocess.check_output(['git', *args], cwd=directory, text=True).strip()
@@ -34,27 +34,29 @@ class ReleaseChannelTests(unittest.TestCase):
             git('init', '--quiet')
             git('config', 'user.name', 'Release Test')
             git('config', 'user.email', 'release@example.test')
-            stable = commit('Stable')
-            git('tag', 'v0.13.3')
-            merged = commit('Merge Dependabot patch')
-            git('tag', 'v1.0.0-beta.1')
+            merged = commit('Merged')
             git('update-ref', 'refs/remotes/origin/main', merged)
-            unmerged = commit('Unmerged work')
+            for tag in ['v0.9.1', 'v0.13.8', 'v0.13.10', 'v0.13.11', 'v0.14.0-beta.1']:
+                git('tag', tag)
+            git('tag', '-a', 'v0.13.9', '-m', 'Annotated')
+            commit('Unmerged work')
+            git('tag', 'v0.15.0')
 
-            result = self.run_tool('next-patch', merged, cwd=directory)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.strip(), 'v0.13.4')
-            git('tag', '-a', 'v0.13.4', merged, '-m', 'Patch release')
-
-            for sha, expected in [(merged, 'v0.13.4'), (stable, '')]:
-                with self.subTest(sha=sha):
-                    result = self.run_tool('next-patch', sha, cwd=directory)
+            for tag, expected in [('v0.13.10', 'false'), ('v0.13.9', 'false'), ('v0.14.0-beta.1', 'false')]:
+                with self.subTest(tag=tag):
+                    result = self.run_tool('check', tag, cwd=directory)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(result.stdout.strip(), expected)
+                    self.assertEqual(result.stdout, f'latest={expected}\n')
 
-            result = self.run_tool('next-patch', unmerged, cwd=directory)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn('on main', result.stderr)
+            for tag in ['v0.15.0', 'v0.16.0']:
+                with self.subTest(tag=tag):
+                    result = self.run_tool('check', tag, cwd=directory)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, '')
+
+            # A tag that never reached main does not hold back later releases.
+            result = self.run_tool('check', 'v0.13.11', cwd=directory)
+            self.assertEqual(result.stdout, 'latest=true\n')
 
     def test_metadata_distinguishes_numeric_bundle_and_full_beta_version(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,7 +86,21 @@ class ReleaseChannelTests(unittest.TestCase):
         self.assertIn(f'sha256 "{checksum}"', result.stdout)
         self.assertIn('releases/download/v#{version}/OctoRunner-#{version}-arm64.zip', result.stdout)
         self.assertIn('uninstall quit: "io.octorunner.macos"', result.stdout)
-        self.assertIn('"~/Library/Application Support/io.octorunner.macos"', result.stdout)
+        zap = result.stdout.split('  zap ', 1)[1].split('  caveats ', 1)[0]
+        for path in ['Application Support/io.octorunner.macos', 'Application Support/io.octorunner.macos-update',
+                     'OctoRunnerWorkspaces', 'LaunchAgents/io.octorunner.agent.*.plist']:
+            self.assertIn(f'"~/Library/{path}"', zap)
+        self.assertNotIn('delete:', result.stdout)
+
+    def test_cask_stops_runner_services_only_for_zap_and_says_so(self):
+        cask = self.run_tool('cask', 'v0.7.1', 'a' * 64).stdout
+        uninstall, rest = cask.split('  uninstall ', 1)[1].split('  zap ', 1)
+        zap, caveats = rest.split('  caveats ', 1)
+        # Homebrew runs `uninstall` on every upgrade, which must not stop jobs.
+        self.assertNotIn('launchctl', uninstall)
+        self.assertIn('launchctl: "io.octorunner.agent.*"', zap)
+        for text in ['keep running', '--zap', 'running job', 'Trash', 'Keychain']:
+            self.assertIn(text, caveats)
 
     def test_cask_rejects_prerelease_tags_and_malformed_checksums(self):
         for tag, checksum in [('v0.7.1-rc.1', 'a' * 64), ('v0.7.1', 'a' * 63), ('v0.7.1', 'g' * 64)]:
@@ -107,20 +123,22 @@ class ReleaseChannelTests(unittest.TestCase):
             gh.chmod(0o700)
             recorded = root / 'args.json'
             env = {**os.environ, 'PATH': str(root) + os.pathsep + os.environ['PATH'], 'GH_ARGS': str(recorded)}
-            for tag, preview in [('v0.5.0-beta.1', True), ('v0.5.0-rc.2', True), ('v0.5.0', False)]:
+            for tag, preview, latest in [('v0.5.0-beta.1', True, False), ('v0.5.0-rc.2', True, False),
+                                         ('v0.5.0', False, True), ('v0.4.1', False, False)]:
                 with self.subTest(tag=tag):
-                    result = self.run_tool('publish', tag, str(archive), '--notes-file', str(notes), env=env)
+                    result = self.run_tool('publish', tag, str(archive), '--latest', str(latest).lower(),
+                                           '--notes-file', str(notes), env=env)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     args = json.loads(recorded.read_text())
                     self.assertEqual(args[:4], ['release', 'create', tag, str(archive)])
                     self.assertIn('--verify-tag', args)
                     self.assertNotIn('--clobber', args)
                     self.assertEqual('--prerelease' in args, preview)
-                    self.assertIn('--latest=false' if preview else '--latest=true', args)
+                    self.assertIn(f'--latest={str(latest).lower()}', args)
                     self.assertEqual(args[args.index('--notes-file') + 1], str(notes))
             recorded.unlink()
             for tag, path in [('v0.5.0', root / 'missing.zip'), ('unsafe', archive)]:
-                result = self.run_tool('publish', tag, str(path), env=env)
+                result = self.run_tool('publish', tag, str(path), '--latest', 'true', env=env)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(recorded.exists())
 

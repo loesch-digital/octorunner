@@ -54,7 +54,7 @@ struct RunnerMigrationCompletionTests {
         #expect(!runner.isImportedLocal)
         #expect(runner.githubRunnerId == 37)
         #expect(runner.runnerVersion == "2.340.0")
-        #expect(runner.serviceLabel == "io.octorunner.agent.build-fixture")
+        #expect(runner.serviceLabel == RunnerServiceLabel.forRunner(named: "Build Fixture"))
         #expect(runner.executionMode == .launchAgent)
         #expect(runner.rootDirectoryPath == "/tmp/managed runner %20")
         #expect(runner.workDirectoryPath == "/tmp/managed runner %20/_work")
@@ -68,7 +68,7 @@ struct RunnerMigrationCompletionTests {
             config: .init(agentId: 21, agentName: runner.name, gitHubUrl: URL(string: runner.scopeUrlString)!),
             workDirectory: URL(filePath: source).appending(path: "_work"), runnerVersion: nil, listenerPID: nil,
             isWorkerActive: false)
-        #expect(LocalRunnerImportStore.upsert([original], into: context) == 0)
+        #expect(try LocalRunnerImportStore.upsert([original], into: context) == 0)
         #expect(try context.fetchCount(FetchDescriptor<RunnerEntity>()) == 1)
         let id = runner.id
         context.delete(runner)

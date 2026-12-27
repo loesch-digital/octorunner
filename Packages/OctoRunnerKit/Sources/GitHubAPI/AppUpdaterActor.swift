@@ -137,11 +137,7 @@ public actor AppUpdaterActor {
 
     public func checkForUpdates(currentVersion: String = AppUpdaterActor.currentBundleVersion) async throws -> AppUpdateInfo {
         let url = URL(string: "https://api.github.com/repos/\(repositoryOwner)/\(repositoryName)/releases/latest")!
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        request.timeoutInterval = 15
-
+        let request = URLRequest(gitHubAPI: url)
         let (data, response) = try await urlSession.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw AppUpdateError.invalidReleaseResponse

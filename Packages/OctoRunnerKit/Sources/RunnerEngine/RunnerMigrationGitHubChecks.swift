@@ -62,12 +62,7 @@ struct RunnerMigrationGitHubChecks: Sendable {
         try Task.checkCancellation()
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }),
               let url = URL(string: "https://api.github.com\(path)") else { return nil }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.httpMethod = "GET"
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let request = URLRequest(gitHubAPI: url, token: token)
         let response = try await transport.send(request)
         try Task.checkCancellation()
         return response

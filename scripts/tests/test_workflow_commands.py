@@ -26,17 +26,52 @@ def workflow_run(workflow, step):
 
 
 class WorkflowCommandTests(unittest.TestCase):
-    def test_homebrew_publishers_only_stage_the_octorunner_cask(self):
-        workflow = workflow_run("release.yml", "Update Homebrew Tap (loesch-digital/tap)")
-        script = (ROOT / "scripts/update-homebrew-cask.sh").read_text()
-        for publisher in (workflow, script):
-            with self.subTest(publisher=publisher.splitlines()[0]):
-                self.assertIn("loesch-digital/homebrew-tap", publisher)
-                self.assertEqual(re.findall(r"^git add (.+)$", publisher, re.MULTILINE),
-                                 ["Casks/octorunner.rb"])
-                self.assertNotIn("README.md", publisher)
-                self.assertIn('scripts/release_tools.py cask "v${VERSION}" "${SHA256}"', publisher)
-                self.assertNotIn('cask "octorunner" do', publisher)
+    def test_only_a_pushed_tag_starts_a_release(self):
+        source = (ROOT / ".github/workflows/release.yml").read_text()
+        triggers = source.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(triggers, '  push:\n    tags:\n      - "v*"')
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            with self.subTest(workflow=workflow.name):
+                text = workflow.read_text()
+                self.assertNotIn("release.yml", text)
+                if workflow.name != "release.yml":
+                    self.assertNotIn("${{ secrets.", text)
+                    self.assertNotIn("secrets: inherit", text)
+                    self.assertNotIn("git/refs", text)
+
+    def test_actions_are_pinned_to_commits(self):
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            for action in re.findall(r"uses: (.+)$", workflow.read_text(), re.MULTILINE):
+                with self.subTest(workflow=workflow.name, action=action):
+                    if not action.startswith("./"):
+                        self.assertRegex(action, r"^[\w-]+/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
+
+    def test_release_tools_are_pinned(self):
+        source = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertNotIn("brew install", source)
+        self.assertNotIn("ssh-keyscan", source)
+        self.assertIn('BUNDLE_FROZEN: "true"', source)
+        self.assertRegex((ROOT / "Gemfile").read_text(), r'gem "fastlane", "\d+\.\d+\.\d+"')
+        self.assertRegex((ROOT / "Gemfile.lock").read_text(), r"(?m)^  fastlane \(\d+\.\d+\.\d+\) sha256=[0-9a-f]{64}$")
+
+    def test_xcodegen_with_another_checksum_is_not_installed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "curl").write_text('#!/usr/bin/env bash\nwhile [[ "$1" != -o ]]; do shift; done\nprintf changed > "$2"\n')
+            (root / "curl").chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts/install-xcodegen.sh"), str(root / "tools")],
+                env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "tools").exists())
+
+    def test_homebrew_publisher_only_stages_the_octorunner_cask(self):
+        publisher = workflow_run("release.yml", "Update Homebrew Tap (loesch-digital/tap)")
+        self.assertIn("loesch-digital/homebrew-tap", publisher)
+        self.assertEqual(re.findall(r"^git add (.+)$", publisher, re.MULTILINE), ["Casks/octorunner.rb"])
+        self.assertIn('scripts/release_tools.py cask "v${VERSION}" "${SHA256}"', publisher)
+        self.assertIn("&& steps.order.outputs.latest == 'true'", (ROOT / ".github/workflows/release.yml").read_text())
 
     def test_build_workflows_clean_only_build_artifacts_even_after_failure(self):
         for workflow in ("ci.yml", "release.yml"):
@@ -140,31 +175,12 @@ class WorkflowCommandTests(unittest.TestCase):
             executable = root / command
             executable.write_text("#!/usr/bin/env bash\n" + stub)
             executable.chmod(0o755)
-            # Other commands in the generation block are irrelevant boundaries here.
-            for name in ("swift", "xcodegen"):
-                (root / name).write_text("#!/bin/sh\nexit 0\n")
-                (root / name).chmod(0o755)
             return subprocess.run(
                 ["bash", "-euo", "pipefail", "-c", workflow_run(workflow, step)],
                 cwd=cwd,
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}", **(extra_env or {})},
                 capture_output=True, text=True,
             )
-
-    def test_installed_xcodegen_probe_is_silent_in_both_workflows(self):
-        for workflow in ("ci.yml", "release.yml"):
-            with self.subTest(workflow=workflow):
-                result = self.run_step(workflow, "Generate App Icons & Xcode Project", "brew",
-                                       'echo /opt/homebrew/Cellar/xcodegen\necho probe-warning >&2\nexit 0\n')
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, "")
-                self.assertEqual(result.stderr, "")
-
-    def test_missing_xcodegen_is_installed_and_install_failure_stops_build(self):
-        result = self.run_step("ci.yml", "Generate App Icons & Xcode Project", "brew",
-                               'if [[ "$1" == list ]]; then exit 1; fi\necho install-failed >&2\nexit 7\n')
-        self.assertEqual(result.returncode, 7)
-        self.assertIn("install-failed", result.stderr)
 
     def test_release_workflow_extracts_beta_distribution_policy(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -192,7 +208,8 @@ class WorkflowCommandTests(unittest.TestCase):
             "draft": False,
             "user": {"login": "dependabot[bot]"},
             "base": {"ref": "main", "repo": {"full_name": repo}},
-            "head": {"sha": head, "repo": {"full_name": repo}},
+            "head": {"ref": "dependabot/github_actions/actions/checkout-7.0.2", "sha": head,
+                     "repo": {"full_name": repo}},
         }
         patch = "  update-type: version-update:semver-patch"
         minor = "  update-type: version-update:semver-minor"
@@ -225,6 +242,8 @@ esac
             ("different base", jobs, [{**pull, "base": {**pull["base"], "ref": "release"}}], patch, False),
             ("fork", jobs, [{**pull, "head": {**pull["head"], "repo": {"full_name": "fork/octorunner"}}}], patch, False),
             ("draft", jobs, [{**pull, "draft": True}], patch, False),
+            ("release tool", jobs, [{**pull, "head": {**pull["head"], "ref": "dependabot/bundler/fastlane-2.244.0"}}],
+             patch, False),
         ]:
             with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory) / "outputs"
@@ -241,32 +260,24 @@ esac
                 self.assertEqual(actual_merges, expected)
                 self.assertEqual(output.read_text(), f"sha={merge}\n" if eligible else "")
 
-    def test_published_release_cannot_be_overwritten(self):
+    def test_a_failed_publication_never_overwrites_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory) / "release.zip"
             archive.write_bytes(b"synthetic archive")
             result = self.run_step("release.yml", "Publish New GitHub Release", "gh", '''
 case "$2" in
-  view) exit 0 ;;
+  view) echo offline >&2; exit 1 ;;
   upload) echo archive-overwritten; exit 0 ;;
   create) echo release-already-exists >&2; exit 1 ;;
 esac
-''', {"TAG": "v0.4.3", "PATCH_COMMIT": "", "ZIP_PATH": str(archive)})
+''', {"TAG": "v0.4.3", "LATEST": "true", "ZIP_PATH": str(archive)}, cwd=ROOT)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("release-already-exists", result.stderr)
             self.assertNotIn("archive-overwritten", result.stdout)
 
-    def test_patch_retry_uses_the_published_archive_for_homebrew(self):
+    def test_a_second_run_uses_the_published_archive_for_homebrew(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-            subprocess.run(
-                ["git", "-c", "user.name=Workflow Test", "-c", "user.email=workflow@example.test",
-                 "commit", "--quiet", "--allow-empty", "-m", "Dependabot merge"],
-                cwd=root, check=True,
-            )
-            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-            subprocess.run(["git", "tag", "v0.13.4"], cwd=root, check=True)
             archive = root / "release.zip"
             archive.write_bytes(b"rebuilt archive")
             output = root / "outputs"
@@ -276,8 +287,7 @@ case "$1 $2 $3" in
   'release download v0.13.4') printf 'published archive' > "$ZIP_PATH" ;;
   *) exit 20 ;;
 esac
-''', {"TAG": "v0.13.4", "PATCH_COMMIT": commit, "ZIP_PATH": str(archive),
-      "GITHUB_OUTPUT": str(output)}, cwd=root)
+''', {"TAG": "v0.13.4", "LATEST": "true", "ZIP_PATH": str(archive), "GITHUB_OUTPUT": str(output)}, cwd=root)
             self.assertEqual(result.returncode, 0, result.stderr)
             checksum = hashlib.sha256(b"published archive").hexdigest()
             self.assertEqual(output.read_text(), f"sha256={checksum}\n")

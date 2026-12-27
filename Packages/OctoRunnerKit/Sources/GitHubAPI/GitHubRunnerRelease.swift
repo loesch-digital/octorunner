@@ -34,10 +34,7 @@ struct GitHubRunnerRelease: Decodable {
         guard let url = URL(string: "https://api.github.com/repos/actions/runner/releases/\(resource)") else {
             throw GitHubRunnerChecksumError.invalidMetadata
         }
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.httpShouldHandleCookies = false
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let request = URLRequest(gitHubAPI: url)
         let response: GitHubActionsHTTPResponse
         do { response = try await transport.send(request) }
         catch is CancellationError { throw CancellationError() }

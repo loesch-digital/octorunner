@@ -50,7 +50,7 @@ public actor RunnerBinaryCacheActor {
 
     public init(
         cacheDirectory: URL? = nil,
-        urlSession: URLSession = URLSession(configuration: .ephemeral),
+        urlSession: URLSession = RunnerBinaryCacheActor.makeSession(),
         checksumResolver: any GitHubRunnerChecksumResolving = GitHubRunnerChecksumResolver()
     ) {
         if let cacheDirectory {
@@ -58,10 +58,17 @@ public actor RunnerBinaryCacheActor {
         } else {
             let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Caches")
-            self.cacheDirectory = caches.appending(path: "io.octorunner.macos/binaries", directoryHint: .isDirectory)
+            self.cacheDirectory = caches.appending(path: "\(AppIdentity.identifier)/binaries", directoryHint: .isDirectory)
         }
         self.urlSession = urlSession
         self.checksumResolver = checksumResolver
+    }
+
+    /// The default allows a transfer of a few bytes per second to go on for seven days.
+    public static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForResource = 3_600
+        return URLSession(configuration: configuration)
     }
 
     public static func verifySHA256(of fileURL: URL, expectedHex: String) throws -> Bool {
@@ -170,6 +177,16 @@ public actor RunnerBinaryCacheActor {
             try FileManager.default.removeItem(at: destinationURL)
         }
         try FileManager.default.moveItem(at: tempURL, to: destinationURL)
+        removeOtherArchives(keeping: destinationURL)
         return destinationURL
+    }
+
+    /// New runners always use the newest version, and each archive takes about 180 MB.
+    private func removeOtherArchives(keeping current: URL) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path(percentEncoded: false))) ?? []
+        for name in names where name.hasPrefix("actions-runner-") && name != current.lastPathComponent {
+            let archive = cacheDirectory.appending(path: name)
+            if downloads[archive] == nil { try? FileManager.default.removeItem(at: archive) }
+        }
     }
 }

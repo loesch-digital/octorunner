@@ -93,11 +93,7 @@ public actor GitHubOAuthActor: GitHubAuthenticating {
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw GitHubAuthError.invalidTokenOrUnauthorized
         }
-        var request = URLRequest(url: GitHubOAuthConfig.userProfileEndpoint)
-        request.httpMethod = "GET"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let request = URLRequest(gitHubAPI: GitHubOAuthConfig.userProfileEndpoint, token: token)
 
         let response = try await transport.send(request)
         try Task.checkCancellation()

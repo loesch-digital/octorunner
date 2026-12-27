@@ -16,7 +16,7 @@ public final class AppIntegrationController {
     @ObservationIgnored private var loginOperation = 0
     @ObservationIgnored private var hasPresentedWindow = false
 
-    public init(preferences: AppPreferencesStore, loginService: any LoginItemServicing = RunnerSupervisorActor()) {
+    public init(preferences: AppPreferencesStore, loginService: any LoginItemServicing = SystemLoginItemService()) {
         self.preferences = preferences
         self.loginService = loginService
     }

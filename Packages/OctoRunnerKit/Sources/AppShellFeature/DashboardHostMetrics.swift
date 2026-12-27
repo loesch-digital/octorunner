@@ -14,7 +14,7 @@ struct DashboardHostMetrics: View {
                 title: AppLocalization.string("Running Instances", locale: locale),
                 value: AppLocalization.string("\(activeRunnerCount) of \(runnerCount) active", locale: locale),
                 subtitle: activeRunnerCount > 0 ? AppLocalization.string("Supervised by Process Actor", locale: locale) : AppLocalization.string("Engine on standby", locale: locale),
-                accent: activeRunnerCount > 0 ? OctoTheme.onlineGreen : .secondary
+                accent: activeRunnerCount > 0 ? OctoTheme.onlineGreen : OctoTheme.secondaryText
             )
             kpiCard(
                 title: AppLocalization.string("Host CPU Architecture", locale: locale),
@@ -35,7 +35,7 @@ struct DashboardHostMetrics: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             Text(value)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.primary)
@@ -68,14 +68,14 @@ struct DashboardStatusBar: View {
                     .frame(width: 7, height: 7)
                 Text(engineStatusText)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
 
             Spacer()
 
             Text(AppLocalization.string("\(hostDisplay.cpuBrand) • \(hostDisplay.memoryCapacity) GiB Unified RAM", locale: locale))
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
         }
         .padding(.horizontal, 14)
         .frame(height: 32)

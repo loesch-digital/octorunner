@@ -10,6 +10,7 @@ public struct DashboardRunnerRow: View {
     var resourceUsage: RunnerResourceUsage? = nil
     var currentJobControl: DashboardRunnerJobControl? = nil
     let syncObservation: RunnerSyncObservation?
+    var isStatusUnknown = false
     let openLog: () -> Void
     let openSettings: () -> Void
     let migrate: () -> Void
@@ -37,7 +38,7 @@ public struct DashboardRunnerRow: View {
                         .help(runner.name)
                     Text(runner.scopeUrlString)
                         .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(runner.scopeUrlString)
@@ -94,7 +95,7 @@ public struct DashboardRunnerRow: View {
             if !runner.labels.isEmpty {
                 Text(runner.labels.joined(separator: " · "))
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(runner.labels.joined(separator: ", "))
@@ -109,17 +110,34 @@ public struct DashboardRunnerRow: View {
     }
     private var statusContent: some View {
         HStack(spacing: 8) {
-            RunnerStatusBadge(status: runner.status)
+            RunnerCurrentStatus(status: isStatusUnknown ? nil : runner.status)
                 .fixedSize()
             Text(Self.ownershipLabel(imported: runner.isImportedLocal, locale: locale))
                 .lineLimit(1)
             if let version = runner.runnerVersion {
                 Text("v\(version)").lineLimit(1).truncationMode(.middle)
             }
-            if let pid = runner.pid { Text("PID \(String(pid))").lineLimit(1) }
+            if !isStatusUnknown, let pid = runner.pid { Text("PID \(String(pid))").lineLimit(1) }
         }
     }
 
+}
+
+/// The stored state is outdated while the process check fails, so it is not shown as current.
+struct RunnerCurrentStatus: View {
+    @Environment(\.locale) private var locale
+    let status: RunnerStatus?
+
+    var body: some View {
+        if let status {
+            RunnerStatusBadge(status: status)
+        } else {
+            Text(RunnerFleetHealth.unknown.localizedTitle(locale: locale)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
+        }
+    }
+}
+
+extension DashboardRunnerRow {
     static func ownershipLabel(imported: Bool, locale: Locale) -> String {
         AppLocalization.string(imported ? "Imported" : "Managed", locale: locale)
     }

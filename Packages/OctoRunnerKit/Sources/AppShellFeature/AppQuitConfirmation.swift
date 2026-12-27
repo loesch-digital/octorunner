@@ -23,7 +23,7 @@ public enum AppQuitConfirmation {
         return alert
     }
 
-    static func confirmStoppingJobs(_ descriptions: [String], locale: Locale) -> Bool {
+    static func confirmStoppingJobs(_ descriptions: [String], locale: Locale) async -> Bool {
         guard !descriptions.isEmpty else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -48,7 +48,9 @@ public enum AppQuitConfirmation {
         let stop = alert.addButton(withTitle: AppLocalization.string("Stop Runners and Quit", locale: locale))
         stop.hasDestructiveAction = true
         stop.keyEquivalent = ""
-        return alert.runModal() == .alertSecondButtonReturn
+        var response = NSApplication.ModalResponse.abort
+        await present(modal: { response = alert.runModal() })
+        return response == .alertSecondButtonReturn
     }
 
     public static func makeAlert(locale: Locale = .current, keepsMonitoring: Bool = false) -> NSAlert {
@@ -68,7 +70,23 @@ public enum AppQuitConfirmation {
         return alert
     }
 
-    public static func makeBackgroundHandoffError(locale: Locale) -> NSAlert {
+    /// A modal loop inside a main actor task keeps every other main actor task waiting, among
+    /// them the runner checks. The run loop starts it outside of the task instead, also while
+    /// AppKit waits in its modal mode for the answer to a quit request.
+    public static func present(_ makeAlert: @escaping @MainActor () -> NSAlert) async {
+        await present(modal: { _ = makeAlert().runModal() })
+    }
+
+    static func present(modal: @escaping @MainActor () -> Void) async {
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) {
+                MainActor.assumeIsolated { modal() }
+                continuation.resume()
+            }
+        }
+    }
+
+    public static func makeBackgroundHandoffError(stoppedRunners: [String] = [], locale: Locale) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = AppLocalization.string("OctoRunner is still open", locale: locale)
@@ -76,15 +94,23 @@ public enum AppQuitConfirmation {
             "The app could not prepare the background service or update. Check the background monitoring setting and try again.",
             locale: locale
         )
+        appendStoppedRunners(stoppedRunners, to: alert, locale: locale)
         alert.addButton(withTitle: "OK")
         return alert
+    }
+
+    private static func appendStoppedRunners(_ names: [String], to alert: NSAlert, locale: Locale) {
+        guard !names.isEmpty else { return }
+        alert.informativeText += "\n\n" + AppLocalization.string(
+            "These runners were stopped and could not be started again: \(names.formatted(.list(type: .and).locale(locale)))",
+            locale: locale)
     }
 
     public static func shouldTerminate(after response: NSApplication.ModalResponse) -> Bool {
         response == .alertFirstButtonReturn
     }
 
-    public static func makeBlockedAlert(error: any Error, locale: Locale) -> NSAlert {
+    public static func makeBlockedAlert(error: any Error, stoppedRunners: [String] = [], locale: Locale) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = AppLocalization.string("OctoRunner is still open", locale: locale)
@@ -96,6 +122,7 @@ public enum AppQuitConfirmation {
         default:
             AppLocalization.string("A runner could not be stopped. Check its status before quitting again.", locale: locale)
         }
+        appendStoppedRunners(stoppedRunners, to: alert, locale: locale)
         alert.addButton(withTitle: "OK")
         return alert
     }

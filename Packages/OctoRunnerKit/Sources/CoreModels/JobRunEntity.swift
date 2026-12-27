@@ -3,6 +3,9 @@ import SwiftData
 
 @Model
 public final class JobRunEntity {
+    // An index alone does not migrate a store: existing databases get it with the next schema change.
+    #Index<JobRunEntity>([\.accountGitHubUserID, \.repositoryFullName, \.githubRunId])
+
     public var id: UUID = UUID()
     public var githubRunId: Int64 = 0
     public var workflowName: String = ""

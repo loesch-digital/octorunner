@@ -14,6 +14,8 @@ struct RunnerProvisioningFeedback: View {
                     ProgressView().controlSize(.small)
                     Text(progress.localizedMessage(locale: locale))
                         .font(.callout.monospaced())
+                        .lineLimit(2)
+                        .truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(OctoTheme.accentBlue)
@@ -23,7 +25,10 @@ struct RunnerProvisioningFeedback: View {
             }
             if let errorMessage {
                 Label {
-                    Text(errorMessage.localized(locale: locale))
+                    let text = errorMessage.localized(locale: locale)
+                    Text(text)
+                        .lineLimit(5)
+                        .help(text)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 } icon: {
@@ -34,5 +39,6 @@ struct RunnerProvisioningFeedback: View {
                 .foregroundStyle(OctoTheme.errorRed)
             }
         }
+        .announces(errorMessage?.localized(locale: locale) ?? progress?.localizedMessage(locale: locale))
     }
 }

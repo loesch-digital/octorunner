@@ -1,6 +1,7 @@
 import CoreModels
 import Foundation
 import Observation
+import OSLog
 import RunnerEngine
 import SwiftData
 import SyncKit
@@ -11,6 +12,11 @@ import SyncKit
 @Observable
 public final class RunnerHealthMonitor {
     public private(set) var observations: [RunnerHealthObservation] = []
+    /// The last process check failed, so stored runner states can be outdated.
+    public private(set) var isStatusUnknown = false
+    @ObservationIgnored private var needsSave = false
+    @ObservationIgnored private let save: @MainActor (ModelContext) throws -> Void
+    @ObservationIgnored private let logger = Logger(subsystem: "io.octorunner.macos", category: "RunnerHealth")
     @ObservationIgnored private let notifications: AppNotificationsController
     @ObservationIgnored private let sampler: any RunnerProcessSampling
     @ObservationIgnored private let preferences: AppPreferencesStore?
@@ -26,8 +32,10 @@ public final class RunnerHealthMonitor {
         sampler: any RunnerProcessSampling = RunnerProcessSampler(),
         preferences: AppPreferencesStore? = nil,
         supervisor: RunnerSupervisorActor? = nil,
-        publishesRecoveryEvents: Bool = false
+        publishesRecoveryEvents: Bool = false,
+        save: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }
     ) {
+        self.save = save
         self.notifications = notifications
         self.sampler = sampler
         self.preferences = preferences
@@ -37,6 +45,11 @@ public final class RunnerHealthMonitor {
 
     public func health(at date: Date) -> RunnerFleetHealth {
         RunnerFleetHealth.summarize(observations, at: date)
+    }
+
+    /// In memory only: storing the time would write to the database at every check.
+    public func lastObserved(_ runnerID: UUID) -> Date? {
+        observations.first { $0.id == runnerID }?.observedAt
     }
 
     public func start(container: ModelContainer) {
@@ -88,12 +101,25 @@ public final class RunnerHealthMonitor {
                     status = phase == .faulted || phase == .quarantined ? .faulted : .offline
                 }
                 else { status = runner.status == .faulted ? .faulted : .offline }
-                runner.status = status
-                runner.pid = process?.listenerPID ?? process?.workerPID
-                runner.lastHeartbeat = now
+                let pid = process?.listenerPID ?? process?.workerPID
+                if runner.status != status || runner.pid != pid {
+                    runner.status = status
+                    runner.pid = pid
+                    runner.lastHeartbeat = now
+                    needsSave = true
+                }
                 return RunnerHealthObservation(id: runner.id, name: runner.name, status: status, observedAt: now)
             }
-            try context.save()
+            if isStatusUnknown { isStatusUnknown = false }
+            if needsSave {
+                do {
+                    try save(context)
+                    needsSave = false
+                } catch {
+                    // A full disk says nothing about the runners. The next check saves again.
+                    logger.error("Runner states could not be saved: \(error.localizedDescription, privacy: .private)")
+                }
+            }
             await forwardSample(presence, to: targets, observedAt: sampleStarted, revision: revision)
             guard !Task.isCancelled, revision == generation else { return }
             let events = tracker.consume(observations, at: now, locale: preferences?.language.locale ?? .current,
@@ -114,6 +140,7 @@ public final class RunnerHealthMonitor {
             // Unavailable data is not evidence of an outage. Reset the transition
             // baseline so recovery from a measurement failure sends no false alert.
             observations = []
+            if !isStatusUnknown { isStatusUnknown = true }
             _ = tracker.consume([], at: .now)
         }
     }

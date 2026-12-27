@@ -47,13 +47,13 @@ struct RunnerMigrationControls: View {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.right.doc.on.clipboard")
                     .foregroundStyle(OctoTheme.accentBlue)
-                Text(AppLocalization.string("Migrate Imported Runner into OctoRunner Managed Pool", locale: locale))
+                Text(AppLocalization.string("Let OctoRunner Manage This Imported Runner", locale: locale))
                     .font(.system(size: 13, weight: .bold))
             }
 
             Text("Stop the existing runner and disable its previous automatic startup before reviewing the migration.", bundle: .module)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             Toggle(isOn: $registerBackgroundService) {
                 Text("Automatic Background Start on macOS Login", bundle: .module)
@@ -73,7 +73,7 @@ struct RunnerMigrationControls: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .accessibilityHint(Text("Checks the selected runner folder and its GitHub registration.", bundle: .module))
             .disabled(isMigrating || isSaving || needsRecovery)
         }

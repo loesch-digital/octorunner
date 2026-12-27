@@ -19,6 +19,19 @@ class LocalizationCatalogTests(unittest.TestCase):
                             value = catalog['strings'].get(key, {}).get('localizations', {}).get(language, {}).get('stringUnit', {}).get('value')
                             self.assertTrue(value, f'{key}: missing {language}')
 
+    def test_every_key_is_used(self):
+        def normalized(text):
+            return re.sub(r'(\\n|\s)+', ' ', text)
+
+        folders = [ROOT / 'App', SOURCES]
+        source = normalized(' '.join(path.read_text() for folder in folders for path in folder.rglob('*.swift')))
+        for catalog in [ROOT / 'App/Resources/Localizable.xcstrings', *SOURCES.glob('*/Resources/Localizable.xcstrings')]:
+            for key in json.loads(catalog.read_text())['strings']:
+                parts = re.split(r'%(?:\d+\$)?(?:lld|ld|d|@|f|%)', key)
+                with self.subTest(catalog=str(catalog.relative_to(ROOT)), key=key):
+                    for part in parts:
+                        self.assertIn(normalized(json.dumps(part, ensure_ascii=False)[1:-1]), source)
+
     def test_translation_format_arguments_match(self):
         for path in SOURCES.glob('*/Resources/Localizable.xcstrings'):
             for key, entry in json.loads(path.read_text())['strings'].items():

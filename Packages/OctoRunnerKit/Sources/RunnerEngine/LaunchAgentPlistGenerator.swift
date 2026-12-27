@@ -10,12 +10,8 @@ public enum LaunchAgentPlistGenerator {
         let runScriptPath = runnerRootDirectory.appending(path: "run.sh").path(percentEncoded: false)
         let diagDir = runnerRootDirectory.appending(path: "_diag")
 
-        let keepAlive: Any
-        switch configuration.runtimePolicy.restartPolicy {
-        case .always: keepAlive = true
-        case .onNonZeroExit: keepAlive = ["SuccessfulExit": false]
-        case .manual: keepAlive = false
-        }
+        // `SuccessfulExit` cannot detect errors here: run.sh returns 0 after most listener failures.
+        let keepAlive = configuration.runtimePolicy.restartPolicy != .manual
         let plistDict: [String: Any] = [
             "Label": serviceLabel,
             "ProgramArguments": ["/bin/bash", runScriptPath],

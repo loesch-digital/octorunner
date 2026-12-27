@@ -141,12 +141,7 @@ public actor GitHubRunnerSyncActor {
     private func get(_ path: String, token: String, eTag: String? = nil) async throws -> GitHubActionsHTTPResponse? {
         try Task.checkCancellation()
         guard let url = URL(string: "https://api.github.com/\(path)") else { return nil }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
-        request.httpMethod = "GET"
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        var request = URLRequest(gitHubAPI: url, token: token, timeout: 12)
         request.setValue(eTag, forHTTPHeaderField: "If-None-Match")
         do {
             let response = try await transport.send(request)
@@ -161,21 +156,12 @@ public actor GitHubRunnerSyncActor {
     }
 
     private static func retryAt(for response: GitHubActionsHTTPResponse, observedAt: Date) -> Date? {
-        let rate = GitHubRateLimitSnapshot(headers: response.headers, observedAt: observedAt)
+        let rate = GitHubRateLimitSnapshot(response: response, observedAt: observedAt)
         if let seconds = rate.retryAfterSeconds { return observedAt.addingTimeInterval(seconds) }
         if rate.remaining == 0 || response.statusCode == 429 {
             return rate.resetAt.flatMap { $0 > observedAt ? $0 : nil } ?? observedAt.addingTimeInterval(60)
         }
-        if response.data.count <= 16 * 1024,
-           let error = try? JSONDecoder().decode(RateLimitMessage.self, from: response.data),
-           error.message.localizedCaseInsensitiveContains("secondary rate limit") {
-            return observedAt.addingTimeInterval(60)
-        }
         return nil
-    }
-
-    private struct RateLimitMessage: Decodable {
-        let message: String
     }
 
     private struct InventoryPage: Decodable {

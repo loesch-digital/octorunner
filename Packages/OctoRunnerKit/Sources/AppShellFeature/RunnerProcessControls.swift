@@ -5,18 +5,20 @@ import SwiftData
 import SwiftUI
 
 enum RunnerProcessControlAction: String, Identifiable {
-    case start, drain, restart, forceStop, cancelRestart, releaseQuarantine
+    case start, drain, cancelDrain, restart, forceStop, cancelRestart, releaseQuarantine, stopLeftover
 
     var id: Self { self }
 
-    static func available(phase: RunnerRuntimePhase, activity: RunnerActivity) -> [Self] {
-        switch phase {
+    static func available(phase: RunnerRuntimePhase, activity: RunnerActivity, leftover: RunnerActivity? = nil) -> [Self] {
+        if let leftover { return leftover == .idle ? [.stopLeftover] : [] }
+        return switch phase {
         case .stopped, .faulted: [.start]
         case .running: activity == .idle ? [.drain, .restart] : [.drain]
         case .drainTimedOut: [.drain, .forceStop]
         case .waitingToRestart, .waitingForPower, .waitingForCapacity: [.cancelRestart]
         case .quarantined: [.releaseQuarantine]
-        case .starting, .stopping, .draining: []
+        case .draining: [.cancelDrain]
+        case .starting, .stopping: []
         }
     }
 
@@ -24,6 +26,8 @@ enum RunnerProcessControlAction: String, Identifiable {
         switch self {
         case .start: "Start runner"
         case .drain: "Stop after current job"
+        case .cancelDrain: "Keep runner active"
+        case .stopLeftover: "Stop left-over runner"
         case .restart: "Restart runner"
         case .forceStop: "Force stop"
         case .cancelRestart: "Cancel pending start"
@@ -35,6 +39,8 @@ enum RunnerProcessControlAction: String, Identifiable {
         switch self {
         case .start: "Starts the runner under OctoRunner’s supervision."
         case .drain: "Stops the runner after a recent check confirms it is idle."
+        case .cancelDrain: "Cancels the planned stop."
+        case .stopLeftover: "Ends the idle runner process of an earlier OctoRunner session."
         case .restart: "Restarts an idle runner."
         case .forceStop: "May cancel a running job. Requires confirmation."
         case .cancelRestart: "Keeps the runner stopped."
@@ -47,6 +53,7 @@ struct RunnerProcessControls: View {
     @Environment(\.locale) private var locale
     @Environment(\.modelContext) private var context
     @State private var snapshot: RunnerRuntimeSnapshot?
+    @State private var leftover: RunnerActivity?
     @State private var operation: Task<Void, Never>?
     @State private var message: String.LocalizationValue?
     @State private var confirmForce = false
@@ -66,11 +73,18 @@ struct RunnerProcessControls: View {
                     Text(AppLocalization.string("Uptime", locale: locale))
                     Text(startedAt, style: .timer).monospacedDigit()
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             }
-            if snapshot?.phase == .draining {
+            if let leftover {
+                Text(AppLocalization.string(leftover == .busy
+                    ? "An earlier OctoRunner session started this runner. It is processing a job and can be stopped after that."
+                    : "An earlier OctoRunner session started this runner, and it is still active. Stop it, then start it again to control it here.",
+                    locale: locale))
+                    .foregroundStyle(OctoTheme.warningOrange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if snapshot?.phase == .draining {
                 Text(AppLocalization.string("Waiting for the runner to become idle.", locale: locale))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             } else if snapshot?.phase == .drainTimedOut {
                 Text(AppLocalization.string("The wait ended. The runner is still active.", locale: locale))
                     .foregroundStyle(OctoTheme.warningOrange)
@@ -88,14 +102,14 @@ struct RunnerProcessControls: View {
                     .foregroundStyle(OctoTheme.warningOrange)
             } else if snapshot?.phase == .faulted {
                 Text(AppLocalization.string(snapshot?.lastExitStatus.map {
-                    "Runner exit status: \(String($0))"
+                    $0 == 0 ? "The runner ended unexpectedly." : "Runner exit status: \(String($0))"
                 } ?? "The runner could not start.", locale: locale))
                 .foregroundStyle(OctoTheme.warningOrange)
                 .textSelection(.enabled)
             }
             HStack {
                 ForEach(RunnerProcessControlAction.available(phase: snapshot?.phase ?? .stopped,
-                    activity: snapshot?.activity ?? .unknown)) { action in
+                    activity: snapshot?.activity ?? .unknown, leftover: leftover)) { action in
                     let title = AppLocalization.string(action.title, locale: locale)
                     Button(title, role: action == .forceStop ? .destructive : nil) {
                         if action == .forceStop {
@@ -129,12 +143,9 @@ struct RunnerProcessControls: View {
                 let next = await supervisor.snapshot(runnerID: configuration.runnerID)
                 guard !Task.isCancelled else { return }
                 snapshot = next
+                leftover = next?.pid == nil ? try? await supervisor.leftoverActivity(of: configuration) : nil
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
-        }
-        .onDisappear {
-            operation?.cancel()
-            operation = nil
         }
     }
 
@@ -144,15 +155,22 @@ struct RunnerProcessControls: View {
         let expectedGeneration = forceGeneration
         let pendingGeneration = snapshot?.generation
         message = nil
+        // An accepted action finishes and is recorded even when this view closes meanwhile.
         operation = Task {
-            defer { if !Task.isCancelled { operation = nil } }
+            defer { operation = nil }
             do {
                 switch action {
                 case .start, .releaseQuarantine:
                     try await supervisor.configure(configuration)
                     try await supervisor.start(runnerID: id)
                 case .drain:
-                    try await supervisor.requestDrain(runnerID: id, timeout: .seconds(300))
+                    try await supervisor.requestDrain(runnerID: id)
+                case .cancelDrain:
+                    guard let pendingGeneration else { return }
+                    try await supervisor.cancelDrain(runnerID: id, expectedGeneration: pendingGeneration)
+                case .stopLeftover:
+                    try await supervisor.stopLeftover(of: configuration)
+                    leftover = nil
                 case .restart:
                     try await supervisor.restart(runnerID: id)
                 case .forceStop:
@@ -163,7 +181,6 @@ struct RunnerProcessControls: View {
                     try await supervisor.cancelPendingStart(runnerID: id, expectedGeneration: pendingGeneration)
                 }
                 let next = await supervisor.snapshot(runnerID: id)
-                guard !Task.isCancelled else { return }
                 snapshot = next
                 AuditLogRecorder.record(in: context, category: .runnerLifecycle,
                     title: "Runner Control",
@@ -172,11 +189,11 @@ struct RunnerProcessControls: View {
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled else { return }
                 message = switch error as? RunnerSupervisionError {
                 case .runnerBusy: "The runner is processing a job."
                 case .activityUnknown: "The runner status has not been confirmed. Try again shortly."
                 case .operationInProgress: "Another runner action is in progress."
+                case .alreadyRunning: "Another process already runs this runner."
                 case .notManaged: "This runner could not be verified for direct control."
                 default: "The runner action could not be completed."
                 }

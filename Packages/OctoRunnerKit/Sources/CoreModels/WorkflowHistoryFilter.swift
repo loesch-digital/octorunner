@@ -16,16 +16,14 @@ public struct WorkflowHistoryFilter: Sendable {
     }
 
     public func apply(to entries: [WorkflowHistoryEntry]) -> [WorkflowHistoryEntry] {
+        let assigned = runnerID.map { id in
+            Set(entries.lazy.filter { $0.recordKind == "job" && $0.runnerID == id }.map(\.attemptKey))
+        }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return Self.latestWorkflows(in: entries).filter { entry in
             guard status.matches(entry), accountID == nil || entry.accountID == accountID else { return false }
             if let repository, entry.repository.caseInsensitiveCompare(repository) != .orderedSame { return false }
-            if let runnerID {
-                let assigned = entry.runnerID == runnerID || entries.contains {
-                    $0.recordKind == "job" && $0.runKey == entry.runKey && $0.attempt == entry.attempt && $0.runnerID == runnerID
-                }
-                guard assigned else { return false }
-            }
+            if let assigned, entry.runnerID != runnerID, !assigned.contains(entry.attemptKey) { return false }
             return query.isEmpty || ([entry.workflowName, entry.repository, entry.branch, entry.commitSHA, String(entry.githubRunID)]
                 + (entry.pullRequests ?? []).map { "PR #\($0.number)" })
                 .contains { $0.localizedStandardContains(query) }

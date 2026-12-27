@@ -13,7 +13,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
     public let labels: [String]
     public let runnerVersion: String
     public let launchdLabel: String?
-    public let pid: Int32?
     public let remoteID: Int64?
     public let remoteGroupID: Int64?
     public let remoteGroupName: String?
@@ -28,7 +27,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
         labels: [String],
         runnerVersion: String,
         launchdLabel: String?,
-        pid: Int32?,
         remoteID: Int64? = nil,
         remoteGroupID: Int64? = nil,
         remoteGroupName: String? = nil,
@@ -42,7 +40,6 @@ public struct ProvisionedRunnerSummary: Sendable, Equatable {
         self.labels = labels
         self.runnerVersion = runnerVersion
         self.launchdLabel = launchdLabel
-        self.pid = pid
         self.remoteID = remoteID
         self.remoteGroupID = remoteGroupID
         self.remoteGroupName = remoteGroupName
@@ -69,13 +66,7 @@ public actor RunnerProvisionerActor {
         self.binaryCache = binaryCache ?? .shared
         self.runnerSync = runnerSync
         self.baseWorkspacesDirectory = baseWorkspacesDirectory ?? RunnerWorkspaceDirectory.base
-        if let baseRunnersDirectory {
-            self.baseRunnersDirectory = baseRunnersDirectory
-        } else {
-            let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Application Support")
-            self.baseRunnersDirectory = appSupport.appending(path: "io.octorunner.macos/runners", directoryHint: .isDirectory)
-        }
+        self.baseRunnersDirectory = baseRunnersDirectory ?? AppIdentity.managedRunnersDirectory
     }
 
     public func prepareMigration(_ request: RunnerMigrationRequest) async throws -> RunnerMigrationPlan {
@@ -83,8 +74,8 @@ public actor RunnerProvisionerActor {
         return try await recheckMigration(request)
     }
 
-    public func migrationRecovery(for runnerID: UUID) throws -> RunnerMigrationRecovery? {
-        try migrationJournal.pending(runnerID)
+    public func migrationRecovery(for runnerID: UUID) async throws -> RunnerMigrationRecovery? {
+        try await migrationCoordinator.recovery(for: runnerID)
     }
 
     public func migrationProtectedPaths() throws -> Set<String> {
@@ -225,7 +216,7 @@ public actor RunnerProvisionerActor {
         runnerGroup: GitHubRunnerGroupDTO? = nil,
         verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void = { try Task.checkCancellation() },
         onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void
-    ) async throws -> [ProvisionedRunnerSummary] {
+    ) async throws -> RunnerProvisioningResult {
         let (archiveURL, version) = try await prepareRunnerArchive(instanceNames: instanceNames, scopeType: scopeType,
             scopeURL: scopeURL, runnerGroup: runnerGroup, accessToken: accessToken,
             verifyAccountSelection: verifyAccountSelection, onStatusUpdate: onStatusUpdate)
@@ -270,19 +261,29 @@ public actor RunnerProvisionerActor {
                     }
                     let workDir = reservation.url
                     let workFolder = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: workDir)
-                    try await Self.runConfigScript(
-                        in: instanceRoot,
-                        scopeURL: scopeURL,
-                        registrationToken: tokenDTO.token,
-                        runnerName: instanceName,
-                        labels: labels,
-                        configuration: configuration, runnerGroup: runnerGroup?.name,
-                        workFolder: workFolder,
-                        onFailureBeforeLaunch: {
+                    do {
+                        try await Self.runConfigScript(
+                            in: instanceRoot,
+                            scopeURL: scopeURL,
+                            registrationToken: tokenDTO.token,
+                            runnerName: instanceName,
+                            labels: labels,
+                            configuration: configuration, runnerGroup: runnerGroup?.name,
+                            workFolder: workFolder,
+                            onFailureBeforeLaunch: {
+                                reservation.discardIfEmpty()
+                                _ = try? RunnerDirectoryFiles.remove(instanceName, in: instanceParent, expected: instanceIdentity)
+                            }
+                        )
+                    } catch let error as RunnerEngineError {
+                        // The script has ended. Without an identity on disk this folder can never run,
+                        // and left behind it would only block its name for the next try.
+                        if !Self.holdsRegistration(in: instanceParent, name: instanceName) {
                             reservation.discardIfEmpty()
                             _ = try? RunnerDirectoryFiles.remove(instanceName, in: instanceParent, expected: instanceIdentity)
                         }
-                    )
+                        throw error
+                    }
 
                     let registered = try RunnerMigrationSource.inspect(instanceRoot).configuration
                     guard registered.agentName == instanceName, registered.workFolder == workFolder,
@@ -302,7 +303,6 @@ public actor RunnerProvisionerActor {
                         labels: labels,
                         runnerVersion: version,
                         launchdLabel: service.label,
-                        pid: service.pid,
                         remoteID: registered.agentId,
                         remoteGroupID: scopeType == .organization ? registered.poolId.map(Int64.init) : nil,
                         remoteGroupName: scopeType == .organization ? registered.poolName : nil,
@@ -322,7 +322,17 @@ public actor RunnerProvisionerActor {
             }
             try Task.checkCancellation()
             if provisioned.isEmpty, let firstFailure { throw firstFailure }
-            return provisioned.sorted { $0.name < $1.name }
+            return .init(runners: provisioned.sorted { $0.name < $1.name }, firstFailure: firstFailure)
+        }
+    }
+
+    /// Counts an unreadable folder as registered, so it is kept.
+    private static func holdsRegistration(in parent: Int32, name: String) -> Bool {
+        let folder = RunnerDirectoryFiles.openChild(name, in: parent)
+        guard folder >= 0 else { return true }
+        defer { close(folder) }
+        return [".runner", ".credentials"].contains { file in
+            RunnerDirectoryFiles.info(file, in: folder) != nil || errno != ENOENT
         }
     }
 
@@ -359,9 +369,8 @@ public actor RunnerProvisionerActor {
 
     private static func registerBackgroundService(enabled: Bool, instanceName: String, instanceRoot: URL,
         configuration: RunnerLaunchConfiguration, verifyAccountSelection: @MainActor @Sendable () throws -> Void
-    ) async -> (label: String?, pid: Int32?, failed: Bool) {
+    ) async -> (label: String?, failed: Bool) {
         var launchdLabel: String?
-        var launchedPID: Int32?
         var launchAgentFailed = false
 
         if enabled {
@@ -378,14 +387,14 @@ public actor RunnerProvisionerActor {
                     launch: configuration
                 )
                 launchdLabel = label
-                launchedPID = try await Self.bootstrapLaunchAgent(plistURL: plistURL)
+                try await Self.bootstrapLaunchAgent(plistURL: plistURL)
             } catch {
                 // The registration has already completed. Keep its identity so
                 // the user can retry startup without registering again.
                 launchAgentFailed = true
             }
         }
-        return (launchdLabel, launchedPID, launchAgentFailed)
+        return (launchdLabel, launchAgentFailed)
     }
 
     static func createInstanceDirectory(name: String, in base: URL) throws -> URL {
@@ -420,7 +429,7 @@ public actor RunnerProvisionerActor {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
         // The archive's root entry can overwrite the reserved directory's birth time on macOS.
         process.arguments = ["-m", "-xzf", archiveURL.path(percentEncoded: false), "-C", destination.path(percentEncoded: false)]
-        let status = try await ConfigurationProcessRunner.run(process)
+        let status = try await ConfigurationProcessRunner.run(process, timeout: .seconds(600))
 
         guard status == 0 else {
             throw RunnerEngineError.extractionFailed(status)
@@ -452,8 +461,7 @@ public actor RunnerProvisionerActor {
             "--work", workFolder
         ]
         if replaceExisting { process.arguments?.append("--replace") }
-        var environment = ProcessInfo.processInfo.environment.merging(configuration.environment) { _, configured in configured }
-        environment = environment.filter { !$0.key.uppercased().hasPrefix("ACTIONS_RUNNER_INPUT_") }
+        var environment = configuration.processEnvironment()
         environment["ACTIONS_RUNNER_INPUT_TOKEN"] = registrationToken
         environment["ACTIONS_RUNNER_INPUT_RUNNERGROUP"] = runnerGroup
         process.environment = environment
@@ -463,7 +471,7 @@ public actor RunnerProvisionerActor {
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
-        let status = try await ConfigurationProcessRunner.run(process, onFailureBeforeLaunch: onFailureBeforeLaunch)
+        let status = try await ConfigurationProcessRunner.run(process, timeout: .seconds(600), onFailureBeforeLaunch: onFailureBeforeLaunch)
 
         guard status == 0 else {
             throw RunnerEngineError.configurationFailed(
@@ -473,7 +481,7 @@ public actor RunnerProvisionerActor {
         }
     }
 
-    static func bootstrapLaunchAgent(plistURL: URL, executableURL: URL = URL(fileURLWithPath: "/bin/launchctl")) async throws -> Int32? {
+    static func bootstrapLaunchAgent(plistURL: URL, executableURL: URL = URL(fileURLWithPath: "/bin/launchctl")) async throws {
         let uid = getuid()
         let bootstrap = Process()
         bootstrap.executableURL = executableURL
@@ -485,7 +493,6 @@ public actor RunnerProvisionerActor {
         guard status == 0 else {
             throw RunnerEngineError.launchAgentRegistrationFailed(status, "The service was not registered. Registration output was omitted.")
         }
-        return nil
     }
 
 }

@@ -64,29 +64,34 @@ public struct MenuBarStatusView: View {
                 let health = monitor?.health(at: context.date) ?? .unknown
                 Label(health.localizedTitle(locale: locale), systemImage: health.symbolName)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Local runner status", bundle: .module))
+                    .accessibilityValue(health.localizedTitle(locale: locale))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(OctoTheme.surface, in: .rect(cornerRadius: 6))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("Local runner status", bundle: .module))
         }
     }
 
     // MARK: - Runners List
 
+    private func currentStatus(of runner: RunnerEntity) -> RunnerStatus? {
+        monitor?.isStatusUnknown == true ? nil : runner.status
+    }
+
     private func workpoolRunnersSection(results: LocalJobResults) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(AppLocalization.string("LOCAL WORKPOOL RUNNERS", locale: locale))
+            Text(AppLocalization.string("LOCAL RUNNERS", locale: locale))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             if runners.isEmpty {
                 Text(AppLocalization.string("No local runners configured yet.", locale: locale))
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: 80)
                     .background(OctoTheme.surface, in: .rect(cornerRadius: 8))
             } else {
@@ -99,21 +104,26 @@ public struct MenuBarStatusView: View {
                                         Text(runner.name)
                                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                             .lineLimit(1)
-                                        if let pid = runner.pid {
+                                            .truncationMode(.middle)
+                                            .help(runner.name)
+                                        if monitor?.isStatusUnknown != true, let pid = runner.pid {
                                             Text("PID \(String(pid))")
                                                 .font(.system(size: 10, design: .monospaced))
-                                                .foregroundStyle(.secondary)
+                                                .foregroundStyle(OctoTheme.secondaryText)
+                                                .fixedSize()
                                         }
                                     }
-                                    Text(runner.scopeUrlString)
+                                    Text(runner.scopeDisplayName)
                                         .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(OctoTheme.secondaryText)
                                         .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .help(runner.scopeUrlString)
                                 }
 
                                 Spacer()
 
-                                RunnerStatusBadge(status: runner.status)
+                                RunnerCurrentStatus(status: currentStatus(of: runner))
                             }
                             Divider()
                             RunnerLastJobView(entry: results.latestByRunner[runner.id])
@@ -122,7 +132,7 @@ public struct MenuBarStatusView: View {
                             .background(OctoTheme.surface, in: .rect(cornerRadius: 7))
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Runner \(runner.name)")
-                            .accessibilityValue("\(runner.status.localizedBadgeTitle(locale: locale)), \(runner.scopeUrlString)")
+                            .accessibilityValue("\(currentStatus(of: runner)?.localizedBadgeTitle(locale: locale) ?? RunnerFleetHealth.unknown.localizedTitle(locale: locale)), \(runner.scopeDisplayName)")
                         }
                     }
             }
@@ -135,7 +145,7 @@ public struct MenuBarStatusView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(AppLocalization.string("AUTOSTART & SYSTEM POLICIES", locale: locale))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             LoginItemSettingsControl()
                 .toggleStyle(.checkbox)
@@ -155,7 +165,7 @@ public struct MenuBarStatusView: View {
         HStack {
             Text("OctoRunner v\(AppUpdaterActor.currentBundleVersion)")
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             Spacer()
 

@@ -74,7 +74,7 @@ public final class RunnerEntity {
         self.runnerVersion = runnerVersion
         self.isImportedLocal = isImportedLocal
         self.executionModeRaw = isImportedLocal ? RunnerExecutionMode.external.rawValue : executionMode?.rawValue
-        self.serviceLabel = "io.octorunner.agent.\(name)"
+        self.serviceLabel = RunnerServiceLabel.forRunner(named: name)
         self.currentJobName = nil
         self.currentRepo = nil
         self.lastHeartbeat = .now

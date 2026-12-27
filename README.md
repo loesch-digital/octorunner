@@ -47,10 +47,23 @@ To verify a downloaded installation:
 spctl --assess --type execute -vv /Applications/OctoRunner.app
 ```
 
+### Uninstall
+
+Runners are independent of the app: they stay registered with GitHub, keep running, and start at every login, even after OctoRunner is gone. Remove them before you uninstall:
+
+1. In the dashboard, open the menu of each runner and choose **Remove Runner** with all three options selected.
+2. Open **Settings → Auth & Tokens** and choose **Sign Out…** for each account. This deletes its token from the macOS Keychain.
+3. In **Settings → Autostart & Background**, turn off **Launch at macOS login** and **Monitor local runners after quitting**.
+4. Quit OctoRunner and run `brew uninstall --cask octorunner`, or move the app to the Trash.
+
+If you uninstalled the app first, install it again and follow these steps. To delete what is left after that, run `brew uninstall --zap --cask octorunner`, which also stops all background runners, even during a job, and moves their folders to the Trash. Without Homebrew, remove these items in your Library folder: `Application Support/io.octorunner.macos`, `Application Support/io.octorunner.macos-update`, `OctoRunnerWorkspaces`, `Caches/io.octorunner.macos`, and `Preferences/io.octorunner.macos.plist`.
+
 ## Get started
 
 1. **Connect GitHub.** Sign in with a GitHub device code or a personal access token. To switch accounts, open **Settings → Auth & Tokens** and select a connected account. Tokens are stored in the macOS Keychain.
 2. **Add a runner.** Open **New Runner** and choose a repository, an organization, or multiple repositories. The base name prefix names your local runners. Add a shared label such as `mac-build` to route jobs to matching runners. Use **Import Folder…** to add a runner from an existing installation.
+   > **Use private repositories.** Anyone can open a pull request for a public repository, and its workflow can then run code on your Mac with your user account. GitHub advises against self-hosted runners for public repositories. OctoRunner warns you and asks before it creates such a runner. [Security advice from GitHub](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
+
 3. **Route your workflow.** In GitHub Actions, use a label or runner group that matches the intended runners. GitHub assigns the job to an available matching runner. [Using self-hosted runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow)
 
    ```yaml
@@ -71,7 +84,7 @@ From the pool editor, add a new instance and choose its GitHub target, or add a 
 
 ### Where runner files live
 
-Runners created through **New Runner** in OctoRunner 0.10.4 or later, and runners migrated from 0.13.1 onward, have a private work folder under `~/Library/OctoRunnerWorkspaces`. GitHub uses it for checkouts, temporary step scripts, and runner-local caches. The runner program, registration files and logs live under `~/Library/Application Support/io.octorunner.macos/runners`. Upgrading OctoRunner preserves the work folders of existing runners.
+Runners created through **New Runner** in OctoRunner 0.10.4 or later, and runners migrated from 0.13.1 onward, have their own work folder under `~/Library/OctoRunnerWorkspaces`. All runners share your user account, so separate folders do not protect repositories from each other. GitHub uses it for checkouts, temporary step scripts, and runner-local caches. The runner program, registration files and logs live under `~/Library/Application Support/io.octorunner.macos/runners`. Upgrading OctoRunner preserves the work folders of existing runners.
 
 Use `GITHUB_WORKSPACE` for the checkout and `RUNNER_TEMP` for temporary files. Quote path variables in shell scripts and set up tools such as Ruby in the workflow. [Workflow configuration and work folders](docs/user-guide.md#workflow-configuration-and-work-folders)
 
@@ -92,7 +105,7 @@ Your GitHub account needs the corresponding access. Organization policies and ru
 
 ## What you can do
 
-- **Operate runners.** Start, stop, or restart managed runners and follow local log output. Directly managed runners support restart policies, backoff, quarantine, and a local concurrency limit.
+- **Operate runners.** Start, stop, or restart managed runners and follow local log output. OctoRunner stops or restarts a background service only while its runner is idle. Directly managed runners support restart policies, backoff, quarantine, and a local concurrency limit.
 - **Keep runners running after you quit.** Installed user LaunchAgents run independently through `launchd`. Directly managed runners depend on the app. Imported external runners stay with their existing process manager until you migrate them.
 - **Monitor from the menu bar.** See fleet health while the main window is closed. Enable native macOS notifications for runner availability, local job failures, and low disk space in Settings.
 - **Diagnose queued jobs.** See which observed repository runners match a queued job’s labels and whether GitHub reports them idle, busy, or offline. OctoRunner indicates when it lacks enough data to explain the wait.
@@ -115,12 +128,11 @@ These screens use example data. OctoRunner follows the macOS appearance setting 
 Install the current supported Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen#installing). Generate the project and run the OctoRunner scheme on **My Mac** using Xcode. You can run a development build without installing the Homebrew cask.
 
 ```sh
-swift scripts/generate-app-icons.swift
 xcodegen generate
 open OctoRunner.xcodeproj
 ```
 
-The Debug app uses the same local data and Keychain namespace as the release app. Quit the installed app first and use a separate macOS test account when testing with disposable runners. [Development and acceptance](docs/10-development-and-acceptance.md) · [Architecture](docs/ARCHITECTURE.md) · [Interface design](docs/DESIGN.md)
+The Debug app has its own bundle ID, data, Keychain items, and runner folders, so it can run next to an installed release. [Development and acceptance](docs/10-development-and-acceptance.md) · [Architecture](docs/ARCHITECTURE.md) · [Interface design](docs/DESIGN.md)
 
 ```sh
 swift test --package-path Packages/OctoRunnerKit --no-parallel

@@ -54,10 +54,14 @@ struct RunnerBinaryCacheIntegrityTests {
             let root = FileManager.default.temporaryDirectory.appending(path: "download cache \(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: root) }
             let input = localPackage(base.appending(path: "good"))
+            // Archives of earlier runner versions are never used again.
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for name in ["actions-runner-osx-arm64-1.0.0.tar.gz", "notes.txt"] { try Data("old".utf8).write(to: root.appending(path: name)) }
             let cache = RunnerBinaryCacheActor(cacheDirectory: root, checksumResolver: FixtureArchiveChecksum())
             let result = try await cache.ensureBinaryDownloadedAndVerified(package: input)
             #expect(result == root.appending(path: input.filename))
             #expect(try Data(contentsOf: result) == Data("abc".utf8))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == [input.filename, "notes.txt"].sorted())
         }
     }
 

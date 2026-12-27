@@ -5,6 +5,7 @@ import SwiftUI
 import SyncKit
 
 public struct RunnerSyncObservation: Sendable {
+    var runnerID: UUID?
     let comparison: RunnerReconciliation
     let localStatus: RunnerStatus
     let localObservedAt: Date
@@ -19,6 +20,7 @@ public struct RunnerSyncObservation: Sendable {
             expectedID: config.agentId, expectedName: runner.name, localStatus: runner.status,
             localLabels: runner.labels, result: result
         ), localStatus: runner.status, localObservedAt: runner.lastHeartbeat, remoteObservedAt: snapshot.observedAt)
+        runnerID = runner.id
     }
 
     init(comparison: RunnerReconciliation, localStatus: RunnerStatus, localObservedAt: Date, remoteObservedAt: Date) {
@@ -44,6 +46,7 @@ public struct RunnerSyncObservation: Sendable {
 
 struct RunnerSyncStatusView: View {
     @Environment(\.locale) private var locale
+    @Environment(RunnerHealthMonitor.self) private var health: RunnerHealthMonitor?
     let observation: RunnerSyncObservation
     var showsDetails = false
 
@@ -53,6 +56,10 @@ struct RunnerSyncStatusView: View {
         case .reported: comparison.hasStatusConflict || comparison.hasLabelConflict
         default: true
         }
+    }
+
+    private var localObservedAt: Date {
+        observation.runnerID.flatMap { health?.lastObserved($0) } ?? observation.localObservedAt
     }
 
     private var text: String {
@@ -88,7 +95,7 @@ struct RunnerSyncStatusView: View {
                 Text("Local labels differ from GitHub.", bundle: .module)
             }
             if showsDetails {
-                Text("Local process \(observation.localStatus.localizedBadgeTitle(locale: locale)) · \(formatted(observation.localObservedAt))", bundle: .module)
+                Text("Local process \(observation.localStatus.localizedBadgeTitle(locale: locale)) · \(formatted(localObservedAt))", bundle: .module)
                 Text("GitHub sync started \(formatted(observation.remoteObservedAt))", bundle: .module)
                 if comparison.presence == .notFound {
                     Text("The runner may have been removed or the selected account may lack access.", bundle: .module)
@@ -98,7 +105,8 @@ struct RunnerSyncStatusView: View {
         .font(.caption)
         .foregroundStyle(OctoTheme.secondaryText)
         .textSelection(.enabled)
-        .accessibilityElement(children: .combine)
+        // Selectable texts get lost when they are combined into one element.
+        .accessibilityElement(children: .contain)
     }
 
     private func formatted(_ date: Date) -> String {

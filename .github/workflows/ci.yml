@@ -37,7 +37,7 @@ jobs:
       website_only: ${{ steps.scope.outputs.website_only }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.commit || github.sha }}
           fetch-depth: 0
@@ -89,9 +89,12 @@ jobs:
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      BUNDLE_FROZEN: "true"
+      BUNDLE_PATH: vendor/bundle
+      BUNDLE_VERSION: system
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.commit || github.sha }}
 
@@ -105,7 +108,7 @@ jobs:
 
       - name: Preserve Swift Coverage Report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: swift-coverage-xcode-27
           path: Packages/OctoRunnerKit/.build/**/codecov/*.json
@@ -114,7 +117,7 @@ jobs:
 
       - name: Preserve Swift Test Diagnostics
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: swift-test-diagnostics
           path: DerivedData/SwiftTestDiagnostics
@@ -123,11 +126,13 @@ jobs:
       - name: Test Release Signing Pipeline
         run: python3 -m unittest discover -s scripts/tests -v
 
-      - name: Generate App Icons & Xcode Project
+      - name: Generate Xcode Project
         run: |
-          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-          swift scripts/generate-app-icons.swift
-          xcodegen generate
+          bash scripts/install-xcodegen.sh "$RUNNER_TEMP/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+
+      - name: Install Pinned Fastlane
+        run: bundle install
 
       - name: Build OctoRunner.app (Release)
         run: |
@@ -156,7 +161,7 @@ jobs:
 
       - name: Preserve Settings UI Test Results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: settings-ui-tests-xcode-27
           path: DerivedData/SettingsUITests.xcresult

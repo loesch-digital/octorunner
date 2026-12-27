@@ -4,8 +4,15 @@ import Synchronization
 /// Owns an already configured, single-use setup process until it has exited.
 /// Callers must not launch or mutate the process while this operation is running.
 enum ConfigurationProcessRunner {
-    static func run(_ process: Process, onFailureBeforeLaunch: @Sendable () -> Void = {}) async throws -> Int32 {
+    static func run(_ process: Process, timeout: Duration? = nil, onFailureBeforeLaunch: @Sendable () -> Void = {}) async throws -> Int32 {
         let operation = ConfigurationProcessOperation(process: process)
+        let deadline = timeout.map { timeout in
+            Task {
+                try await Task.sleep(for: timeout)
+                operation.expire()
+            }
+        }
+        defer { deadline?.cancel() }
         do {
             let status = try await withTaskCancellationHandler {
                 try Task.checkCancellation()
@@ -30,6 +37,7 @@ private final class ConfigurationProcessOperation: Sendable {
         var started = false
         var finished = false
         var cancelled = false
+        var expired = false
     }
 
     private let process: Process
@@ -66,9 +74,12 @@ private final class ConfigurationProcessOperation: Sendable {
         }
     }
 
-    func cancel() {
+    func cancel() { end { $0.cancelled = true } }
+    func expire() { end { $0.expired = true } }
+
+    private func end(_ reason: (inout State) -> Void) {
         state.withLock { state in
-            state.cancelled = true
+            reason(&state)
             if state.started && !state.finished {
                 // Foundation handles the race with an already exited process.
                 // SIGTERM requests cancellation; completion still waits for exit.
@@ -78,16 +89,18 @@ private final class ConfigurationProcessOperation: Sendable {
     }
 
     private func finish(status: Int32) {
-        let completion = state.withLock { state -> (CheckedContinuation<Int32, any Error>, Bool)? in
+        let completion = state.withLock { state -> (CheckedContinuation<Int32, any Error>, State)? in
             guard !state.finished, let continuation = state.continuation else { return nil }
             state.finished = true
             state.continuation = nil
             process.terminationHandler = nil
-            return (continuation, state.cancelled)
+            return (continuation, state)
         }
-        guard let (continuation, cancelled) = completion else { return }
-        if cancelled {
+        guard let (continuation, state) = completion else { return }
+        if state.cancelled {
             continuation.resume(throwing: CancellationError())
+        } else if state.expired {
+            continuation.resume(throwing: POSIXError(.ETIMEDOUT))
         } else {
             continuation.resume(returning: status)
         }

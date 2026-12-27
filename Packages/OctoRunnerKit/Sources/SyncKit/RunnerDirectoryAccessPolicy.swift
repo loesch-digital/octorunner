@@ -1,3 +1,4 @@
+import CoreModels
 import Foundation
 
 /// Automatic startup work must not cause protected-folder consent prompts.
@@ -9,7 +10,7 @@ public enum RunnerDirectoryAccessPolicy {
     ) -> Bool {
         let candidate = url.standardizedFileURL
         let path = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: candidate)
-        let isWithinAutomaticRoots = ["actions-runner", ".octorunner/runners", "Library/Application Support/io.octorunner.macos/runners"].contains { relativePath in
+        let isWithinAutomaticRoots = ["actions-runner", ".octorunner/runners", AppIdentity.managedRunnersPath].contains { relativePath in
             let root = LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: homeDirectory.appending(path: relativePath))
             return path == root || path.hasPrefix(root + "/")
         }

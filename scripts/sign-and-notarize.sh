@@ -45,9 +45,8 @@ security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
 security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 # Match imports the existing certificate/private key and configures signing access.
-# CI forces the lane into readonly mode; releases must never create certificates.
 CI=true MATCH_KEYCHAIN_NAME="$KEYCHAIN_PATH" MATCH_KEYCHAIN_PASSWORD="$KEYCHAIN_PASSWORD" \
-  fastlane mac sync_certificates
+  bundle exec fastlane mac sync_certificates
 # codesign resolves the certificate chain through the keychain search list.
 security list-keychains -d user -s "$KEYCHAIN_PATH" ${ORIGINAL_KEYCHAINS[@]+"${ORIGINAL_KEYCHAINS[@]}"}
 IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
@@ -61,17 +60,29 @@ codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN_PATH" \
   --options runtime --timestamp --entitlements App/OctoRunner.entitlements "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$SIGNING_DIR/submission.zip"
-xcrun notarytool submit "$SIGNING_DIR/submission.zip" \
-  --key "$SIGNING_DIR/AuthKey.p8" --key-id "$APP_STORE_CONNECT_API_KEY_ID" --issuer "$APP_STORE_CONNECT_API_KEY_ISSUER_ID" \
-  --wait --timeout 30m --output-format json > "$SIGNING_DIR/notarization.json"
-python3 - "$SIGNING_DIR/notarization.json" <<'PY'
+NOTARY_KEY=(--key "$SIGNING_DIR/AuthKey.p8" --key-id "$APP_STORE_CONNECT_API_KEY_ID" --issuer "$APP_STORE_CONNECT_API_KEY_ISSUER_ID")
+NOTARY_EXIT=0
+xcrun notarytool submit "$SIGNING_DIR/submission.zip" "${NOTARY_KEY[@]}" \
+  --wait --timeout 30m --output-format json > "$SIGNING_DIR/notarization.json" || NOTARY_EXIT=$?
+NOTARY_RESULT=$(python3 - "$SIGNING_DIR/notarization.json" <<'PY'
 import json, sys
-with open(sys.argv[1]) as result:
-    response = json.load(result)
-if response.get("status") != "Accepted":
-    raise SystemExit(f"Apple notarization failed: {response}")
-print("Apple notarization accepted.")
+try:
+    with open(sys.argv[1]) as result:
+        response = json.load(result)
+except ValueError:
+    response = {}
+print(response.get("id", ""), response.get("status", ""), sep="|")
 PY
+)
+if [[ "$NOTARY_EXIT" != 0 || "${NOTARY_RESULT#*|}" != Accepted ]]; then
+  echo "Apple notarization failed (notarytool exit code $NOTARY_EXIT):" >&2
+  cat "$SIGNING_DIR/notarization.json" >&2
+  if [[ -n "${NOTARY_RESULT%%|*}" ]]; then
+    xcrun notarytool log "${NOTARY_RESULT%%|*}" "${NOTARY_KEY[@]}" >&2 || true
+  fi
+  exit 1
+fi
+echo "Apple notarization accepted."
 xcrun stapler staple "$APP_PATH"
 xcrun stapler validate "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"

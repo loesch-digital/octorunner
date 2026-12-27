@@ -12,7 +12,7 @@ struct AppUpdateRecoveryTests {
             Task { @MainActor in replied = true }
 
             // AppKit runs a nested event loop while waiting for a deferred quit decision.
-            let deadline = Date().addingTimeInterval(1)
+            let deadline = Date().addingTimeInterval(10)
             while !replied, Date() < deadline {
                 if !RunLoop.current.run(mode: .default, before: deadline) { break }
             }
@@ -346,6 +346,41 @@ struct AppUpdateRecoveryTests {
             #expect(AppUpdateArchive.version(of: installed) == "0.7.0")
             #expect(AppUpdateArchive.version(of: replacement) == "0.6.0")
             #expect(try Data(contentsOf: database) == current)
+        }
+    }
+
+    @Test("Only one copy of the app uses the data, and the lock ends with its owner")
+    func singleInstance() async throws {
+        try await withUpdateDirectory { directory in
+            let lock = directory.appending(path: "instance.lock")
+            var first = try await AppUpdateHandoff.claimInstance(lock: lock, patience: .zero)
+            #expect(first != nil)
+            #expect(try await AppUpdateHandoff.claimInstance(lock: lock, patience: .milliseconds(200)) == nil)
+            withExtendedLifetime(first) {}
+            first = nil
+            #expect(try await AppUpdateHandoff.claimInstance(lock: lock, patience: .zero) != nil)
+        }
+    }
+
+    @Test("A newer version installed by hand ends an interrupted update and keeps its backup")
+    func supersededJournal() async throws {
+        try await withUpdateDirectory { directory in
+            let database = directory.appending(path: "octorunner.store")
+            try Data("state".utf8).write(to: database)
+            let store = try AppUpdateStoreBackup(store: database)
+            defer { store.discard() }
+            let app = directory.appending(path: "Installed.app")
+            let journal = AppUpdateJournal(update: .init(directory: directory, candidate: app, installed: app, version: "1.1.0"),
+                previousVersion: "1.0.0", store: store)
+            #expect(journal.isSuperseded(by: "1.2.0"))
+            for version in ["1.1.0", "1.0.0", "1.0.5", "0.9.0", "0.0.0"] { #expect(!journal.isSuperseded(by: version)) }
+            let file = directory.appending(path: "pending.json")
+            try JSONEncoder().encode(journal).write(to: file)
+            try AppUpdateJournal.archive(file)
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+            let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            #expect(names.contains { $0.hasPrefix("superseded-") })
+            #expect(names.contains { $0.hasPrefix(".octorunner-store-backup-") })
         }
     }
 

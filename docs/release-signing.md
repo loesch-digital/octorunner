@@ -1,4 +1,4 @@
-# Apple signing for GitHub releases
+# Release and signing
 
 For development acceptance before a release, use the [local Xcode / Debug workflow](10-development-and-acceptance.md). It does not require installing the app through Homebrew or using release signing secrets. The same guide covers installing the signed release ZIP directly.
 
@@ -33,8 +33,8 @@ as the Developer ID certificate.
 
 Never commit private keys or paste passwords or tokens into chat. The signing
 script deletes its temporary keychain and decoded notarization key on exit.
-GitHub release signing uses `scripts/sign-and-notarize.sh`. The older local
-Fastlane lane remains available for development and ad hoc builds.
+GitHub release signing uses `scripts/sign-and-notarize.sh`. The Match lane is
+read-only on every machine, so it never creates a certificate.
 
 ## Sign the background helper and app
 
@@ -66,55 +66,47 @@ inspection can reveal the identity's account name and team ID. Share redacted
 output only. For notarization, stapling, and public distribution, use the release
 workflow with its configured GitHub secrets.
 
-## Publish a verified release
+## What happens automatically
 
-After configuring secrets, publish a new patch version from verified `main`.
-Do not replace an already published archive: Homebrew caches archives and checks
-their SHA-256 digests.
+| Event | Result |
+| --- | --- |
+| Push to a branch | Nothing. |
+| Pull request to `main` | CI builds and tests. Nothing is published. |
+| Merge into `main` | CI builds and tests. If the website, `README.md` or its two pictures changed, the website is deployed. No release. |
+| Dependabot pull request | After green CI, minor and patch updates of GitHub Actions are merged and `main` is tested. Fastlane updates and major updates wait for a person. No release. |
+| Tag `v*` pushed | The release workflow tests, signs, notarizes, publishes the GitHub release, and updates Homebrew. |
 
-The workflow uses Xcode 27.2, runs the Python signing regression tests,
-serializes publications, and refuses existing GitHub releases. After a failed
-release, use a new patch tag. The workflow preserves existing assets by omitting
-`--clobber`.
+## Publish a release
 
-CI jobs have an explicit 20-minute execution limit. Release jobs have a
-60-minute limit, including the notarization command's separate 30-minute wait
-limit. These limits apply to execution time after a runner starts the job.
-When a watch stops updating, check the run's current status and step directly
-instead of treating an open local watch as evidence that GitHub is still busy.
-Swift test commands in CI and releases run through `scripts/run-swift-tests.py`.
-It preserves the original exit status and streams output into
-`DerivedData/SwiftTestDiagnostics/swift-tests.log`. Once tests have started,
-120 seconds without output triggers stack sampling of up to eight processes in
-the wrapper's private POSIX session, including SwiftPM's separate child groups.
-The wrapper then exits with status 124. A separate 10-minute deadline bounds the
-entire command, including compilation. The shorter idle deadline applies only
-after tests start. Sampling is bounded and best effort. The wrapper rechecks
-session and group membership before signaling only processes in its private
-session. Diagnostics exclude process arguments and environment dumps. The
-workflow uploads the artifact on success and failure and runs the full test
-command once.
+Only a tag that a person pushes starts a release.
 
-On 2026-11-14, main run `43579538373` hit the job limit after the existing
-`Acknowledgement persists across restarts ...` test began. The same test passed
-in PR run `43578763517` and locally with coverage. The underlying intermittent
-hang recurred in PR run `44462124714` on 2026-11-19 and was bounded by the
-watchdog. The first artifact contained only the waiting SwiftPM parent because its test
-helper starts a separate process group. The launcher therefore follows its
-new private session and rechecks membership before sampling or signaling.
-Processes that leave that session are excluded. A subsequent local three-repetition run reproduced the stall. Sampling the actual
-test helper showed synchronous `Process.waitUntilExit()` in HTTP test-server
-cleanup. PR #28 replaced that fixture with asynchronously observed termination
-and added lifecycle regressions. Its main run then exposed an independent native
-UI launch failure: the app adopted accessory activation policy before its first
-window. PR #29 adds a startup-policy regression and preserves regular activation
-until a window has appeared. PR CI and main run `44470817545` passed, including
-native UI tests. The fixes address the two observed defects. The original CI
-helper stack remains unknown. A further EOF regression
-removes watchdog busy-polling when output closes before the child exits.
+1. Write `docs/releases/vX.Y.Z.md` and merge it into `main` with the changes. Without that file, GitHub generates the notes.
+2. Wait until CI on `main` is green.
+3. Tag the commit on `main` and push the tag.
 
-The additional `xcode-27` label is registered in `.github/actionlint.yaml` for
-local validation because actionlint's built-in label list does not include it.
+   ```sh
+   git fetch origin
+   git tag vX.Y.Z origin/main
+   git push origin vX.Y.Z
+   ```
+
+The tag is the only place for the version number. The workflow writes it into the app.
+
+- A tag whose commit is not on `main` stops before the build.
+- Only the highest stable version becomes the latest release and reaches Homebrew. An older version, for example a fix for an old line, is published without that.
+- A published archive is never replaced, because Homebrew checks its SHA-256 digest. If a step after publishing fails, use **Re-run jobs**: the second run takes the published archive and finishes the Homebrew update.
+- If the workflow fails before publishing, re-run it when the cause was temporary. If the code has to change, use a new patch version.
+- If Apple rejects the notarization, the log shows the submission ID and Apple’s reasons.
+
+## Pinned tools
+
+Actions are pinned to commits, Fastlane by `Gemfile.lock` with checksums, and XcodeGen by version and checksum in `scripts/install-xcodegen.sh`. Dependabot proposes updates for actions and Fastlane. Update XcodeGen by hand. The workflow holds GitHub’s SSH host key from [GitHub’s metadata](https://api.github.com/meta).
+
+CI and releases run on the GitHub-hosted image `xcode-27`. Never give a self-hosted runner of this repository that label: pull requests from forks could then run on it. `.github/actionlint.yaml` lists the label because actionlint does not know it. actionlint 1.7.12 also reports the valid key `queue` in `release.yml`.
+
+## Test time limits
+
+Swift tests run through `scripts/run-swift-tests.py`. After 120 seconds without output, or 10 minutes in total, it samples the hanging test processes, stops only its own processes, and exits with status 124. The log and samples are uploaded as an artifact. CI jobs stop after 20 minutes and releases after 60, including 30 minutes for the notarization.
 
 ## Verification
 

@@ -23,6 +23,7 @@ public final class OAuthDeviceFlowViewModel {
     public var copiedToClipboard: Bool = false
     public var errorMessage: AppErrorMessage?
 
+    @ObservationIgnored private let pasteboard: NSPasteboard
     private let oauthActor: any GitHubAuthenticating
     private var pollingTask: Task<Void, Never>?
     private var deviceRequest: Task<GitHubDeviceCodeResponse, Error>?
@@ -32,8 +33,10 @@ public final class OAuthDeviceFlowViewModel {
     public init(
         oauthActor: any GitHubAuthenticating = GitHubOAuthActor(),
         initialState: AuthFlowState = .initial,
-        copiedToClipboard: Bool = false
+        copiedToClipboard: Bool = false,
+        pasteboard: NSPasteboard = .general
     ) {
+        self.pasteboard = pasteboard
         self.oauthActor = oauthActor
         self.state = initialState
         self.copiedToClipboard = copiedToClipboard
@@ -76,8 +79,8 @@ public final class OAuthDeviceFlowViewModel {
     }
 
     public func copyUserCode(_ code: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(code, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.setString(code, forType: .string)
         copiedToClipboard = true
     }
 

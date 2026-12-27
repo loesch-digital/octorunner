@@ -29,36 +29,52 @@ public enum OctoTheme {
         dark: (0.208, 0.208, 0.208)   // #353535
     )
 
-    // Semantic Colors (Adaptive High Contrast for Light & Dark Mode)
+    // Semantic colors. Text reaches 4.5:1 on cards and pages; the second pair serves Increase Contrast.
     public static let secondaryText = adaptiveColor(
         light: (0.340, 0.370, 0.410),
-        dark: (0.720, 0.750, 0.800)
+        dark: (0.720, 0.750, 0.800),
+        highContrastLight: (0.220, 0.240, 0.280),
+        highContrastDark: (0.880, 0.900, 0.940)
     )
 
+    private static let accentFillRGB: (Double, Double, Double) = (0.0, 0.380, 0.820) // #0061D1
+    /// Background of filled actions with white text, in both appearances. `accentBlue` is too light for that in Dark.
+    public static let accentFill = Color(red: accentFillRGB.0, green: accentFillRGB.1, blue: accentFillRGB.2)
     public static let accentBlue = adaptiveColor(
-        light: (0.0, 0.380, 0.820),   // #0061D1 (WCAG AA >= 4.5:1 on light surface)
-        dark: (0.251, 0.612, 1.0)     // #409CFF (WCAG AA >= 4.5:1 on dark surface)
+        light: accentFillRGB,
+        dark: (0.251, 0.612, 1.0),
+        highContrastLight: (0.0, 0.270, 0.600),
+        highContrastDark: (0.500, 0.760, 1.0)
     )
     public static let onlineGreen = adaptiveColor(
-        light: (0.086, 0.502, 0.220), // #168038 (WCAG AA >= 4.5:1 on light surface)
-        dark: (0.204, 0.780, 0.349)   // #34C759
+        light: (0.070, 0.450, 0.195),
+        dark: (0.204, 0.780, 0.349),
+        highContrastLight: (0.040, 0.320, 0.130),
+        highContrastDark: (0.400, 0.900, 0.530)
     )
     public static let warningOrange = adaptiveColor(
-        light: (0.660, 0.330, 0.0),   // #A85400; text contrast >= 4.5:1 on light surface
-        dark: (1.0, 0.624, 0.039)     // #FF9F0A
+        light: (0.660, 0.330, 0.0),
+        dark: (1.0, 0.624, 0.039),
+        highContrastLight: (0.470, 0.220, 0.0),
+        highContrastDark: (1.0, 0.760, 0.350)
     )
     public static let errorRed = adaptiveColor(
-        light: (0.780, 0.110, 0.110), // #C71C1C
-        dark: (1.0, 0.310, 0.270)     // #FF4F45
+        light: (0.780, 0.110, 0.110),
+        dark: (1.0, 0.310, 0.270),
+        highContrastLight: (0.600, 0.050, 0.050),
+        highContrastDark: (1.0, 0.580, 0.550)
     )
     public static let outlineVariant = adaptiveColor(
         light: (0.680, 0.710, 0.765),
-        dark: (0.255, 0.278, 0.333)
+        dark: (0.255, 0.278, 0.333),
+        highContrastLight: (0.350, 0.380, 0.440),
+        highContrastDark: (0.600, 0.630, 0.700)
     )
 
+    /// A badge tints its own background. A stronger tint would take the contrast from its text.
+    public static let badgeTintOpacity = 0.08
+
     // Terminal Colors
-    public static let terminalBackground = Color(red: 0.094, green: 0.094, blue: 0.094) // #181818
-    public static let terminalForeground = Color(red: 0.890, green: 0.898, blue: 0.918) // #E3E5EA
 
     public static func statusColor(for status: RunnerStatus) -> Color {
         switch status {
@@ -67,7 +83,7 @@ public enum OctoTheme {
         case .busy:
             accentBlue
         case .offline:
-            .secondary
+            secondaryText
         case .faulted:
             errorRed
         case .restarting:
@@ -97,12 +113,21 @@ public enum OctoTheme {
 
     private static func adaptiveColor(
         light: (Double, Double, Double),
-        dark: (Double, Double, Double)
+        dark: (Double, Double, Double),
+        highContrastLight: (Double, Double, Double)? = nil,
+        highContrastDark: (Double, Double, Double)? = nil
     ) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                let tuple = isDark ? dark : light
+                let names: [NSAppearance.Name] = [
+                    .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua
+                ]
+                let tuple = switch appearance.bestMatch(from: names) {
+                case .darkAqua: dark
+                case .accessibilityHighContrastAqua: highContrastLight ?? light
+                case .accessibilityHighContrastDarkAqua: highContrastDark ?? dark
+                default: light
+                }
                 return NSColor(srgbRed: tuple.0, green: tuple.1, blue: tuple.2, alpha: 1.0)
             }
         )

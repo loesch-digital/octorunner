@@ -21,7 +21,7 @@ struct AppPreferencesTests {
         preferences.hideDockIconWhenClosed = false
         preferences.maxConcurrentRunners = 8
         preferences.inheritHostPath = false
-        preferences.diskAutoPruningEnabled = true
+        preferences.storagePolicy.pruningMode = .olderThanDays
         preferences.pruneWorkspacesOlderThanDays = 14
 
         let restored = AppPreferencesStore(defaults: defaults)
@@ -31,7 +31,7 @@ struct AppPreferencesTests {
         #expect(!restored.hideDockIconWhenClosed)
         #expect(restored.maxConcurrentRunners == 8)
         #expect(!restored.inheritHostPath)
-        #expect(restored.diskAutoPruningEnabled)
+        #expect(restored.storagePolicy.pruningMode == .olderThanDays)
         #expect(restored.pruneWorkspacesOlderThanDays == 14)
         #expect(AppPreferencesStore(defaults: other).language == .system)
     }
@@ -43,7 +43,7 @@ struct AppPreferencesTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let preferences = AppPreferencesStore(defaults: defaults)
         #expect(!preferences.launchAtLogin)
-        #expect(!preferences.diskAutoPruningEnabled)
+        #expect(preferences.storagePolicy.pruningMode == .manual)
         #expect(preferences.pruneWorkspacesOlderThanDays == 14)
         #expect(preferences.showInMenuBar)
     }

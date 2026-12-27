@@ -43,16 +43,10 @@ struct BackgroundMonitorAgent {
 
     private static func monitorAfterQuit(revision: UUID) async throws {
         let directory = MonitoringStorage.directory
-        let store = MonitoringSnapshotStore(directory: directory)
-        let monitor = LocalBackgroundMonitor(store: store)
         let lifetime = MonitoringLease(lockFile: directory.appending(path: "worker.lock"))
-        try await lifetime.withOwnership {
-            while try store.readConfiguration()?.revision == revision {
-                try await monitor.refresh(requiringRevision: revision)
-                for _ in 0..<15 {
-                    try await Task.sleep(for: .seconds(1))
-                    if try store.readConfiguration()?.revision != revision { return }
-                }
+        _ = try await lifetime.withOwnership {
+            await AfterQuitMonitor(directory: directory).run(revision: revision) { _ in
+                logger.error("Unable to publish a local runner observation")
             }
         }
     }

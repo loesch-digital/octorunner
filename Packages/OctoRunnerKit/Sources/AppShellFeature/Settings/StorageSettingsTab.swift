@@ -31,6 +31,10 @@ public struct StorageSettingsTab: View {
                     Text(snapshot.observedAt, format: .dateTime.year().month().day().hour().minute())
                         .font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 }
+                if maintenance.snapshot?.incompleteRunnerIDs.isEmpty == false {
+                    Text("Some runner folders could not be measured completely. Cleanup leaves them unchanged.", bundle: .module)
+                        .font(.callout).foregroundStyle(OctoTheme.warningOrange).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Button { analyze() } label: { Text("Analyze storage", bundle: .module) }
                         .accessibilityLabel(Text("Analyze storage", bundle: .module))
@@ -61,7 +65,7 @@ public struct StorageSettingsTab: View {
                     LabeledContent { Text(report.skippedCount, format: .number) } label: { Text("Items skipped", bundle: .module) }
                 }
             }
-            SettingsCard("Cleanup policy", symbol: "slider.horizontal.3", subtitle: "Automatic cleanup checks every ten minutes while OctoRunner is open.") {
+            SettingsCard("Cleanup policy", symbol: "slider.horizontal.3", subtitle: "Automatic cleanup checks once an hour while OctoRunner is open. It can clean only stopped runners, not runners with a loaded LaunchAgent.") {
                 Picker(selection: $preferences.storagePolicy.pruningMode) {
                     Text("Manual only", bundle: .module).tag(WorkspacePruningMode.manual)
                     Text("Remove old data automatically", bundle: .module).tag(WorkspacePruningMode.olderThanDays)
@@ -82,9 +86,10 @@ public struct StorageSettingsTab: View {
                 Stepper(value: $preferences.storagePolicy.minimumFreeSpaceGB, in: 1...1_000) {
                     LabeledContent { Text(preferences.storagePolicy.minimumFreeSpaceGB, format: .number) } label: { Text("Minimum free space (GB)", bundle: .module) }
                 }
-                .disabled(preferences.storagePolicy.pruningMode != .lowDiskSpace)
                 .accessibilityLabel(Text("Minimum free space (GB)", bundle: .module))
                 .accessibilityHint(Text("Stop automatic cleanup when this much volume capacity is available.", bundle: .module))
+                Text("Also the limit for the notification about low disk space.", bundle: .module)
+                    .font(.callout).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
             Text("Cleanup requires an unloaded LaunchAgent and no listener or worker process. Imported runners, tool caches, configuration, binaries and external Xcode caches are excluded. launchd output logs are retained.", bundle: .module)
                 .font(.callout).foregroundStyle(OctoTheme.secondaryText).fixedSize(horizontal: false, vertical: true)

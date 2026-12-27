@@ -18,13 +18,18 @@ public struct OAuthDeviceFlowSheet: View {
         VStack(spacing: 0) {
             sheetHeaderBar
             Divider()
-            mainContentArea
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GeometryReader { area in
+                ScrollView {
+                    mainContentArea
+                        .frame(maxWidth: .infinity, minHeight: area.size.height)
+                }
+            }
             Divider()
             sheetFooterBar
         }
         .frame(width: 580, height: 500)
         .background(OctoTheme.surface)
+        .announces(viewModel.errorMessage?.localized(locale: locale))
         .onDisappear {
             viewModel.cancelFlow()
         }
@@ -37,6 +42,7 @@ public struct OAuthDeviceFlowSheet: View {
                     .foregroundStyle(OctoTheme.accentBlue)
                 Text(AppLocalization.string("OctoRunner — GitHub Authentication", locale: locale))
                     .font(.system(size: 13, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer()
             Button(AppLocalization.string("Close", locale: locale), systemImage: "xmark.circle.fill") {
@@ -45,7 +51,8 @@ public struct OAuthDeviceFlowSheet: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(OctoTheme.secondaryText)
+            .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -68,27 +75,14 @@ public struct OAuthDeviceFlowSheet: View {
 
     private var initialStateView: some View {
         VStack(spacing: 14) {
-            ZStack(alignment: .bottomTrailing) {
-                Image(systemName: "infinity.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 58, height: 58)
-                    .foregroundStyle(OctoTheme.accentBlue)
-                    .padding(8)
-                    .background(OctoTheme.surfaceHighest, in: .rect(cornerRadius: 16))
-
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(OctoTheme.onlineGreen)
-                        .frame(width: 6, height: 6)
-                    Text(AppLocalization.string("READY", locale: locale))
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(OctoTheme.surfaceHigh, in: .capsule)
-                .offset(x: 8, y: 4)
-            }
+            Image(systemName: "infinity.circle.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 58, height: 58)
+                .foregroundStyle(OctoTheme.accentBlue)
+                .padding(8)
+                .background(OctoTheme.surfaceHighest, in: .rect(cornerRadius: 16))
+                .accessibilityHidden(true)
 
             VStack(spacing: 4) {
                 Text("OctoRunner")
@@ -98,7 +92,7 @@ public struct OAuthDeviceFlowSheet: View {
                     .foregroundStyle(OctoTheme.accentBlue)
                 Text(AppLocalization.string("Manage your local macOS runners securely with native background persistence.", locale: locale))
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 420)
             }
@@ -106,10 +100,11 @@ public struct OAuthDeviceFlowSheet: View {
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage.localized(locale: locale), systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 11, weight: .medium))
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(OctoTheme.errorRed)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(OctoTheme.errorRed.opacity(0.14), in: .rect(cornerRadius: 6))
+                    .background(OctoTheme.errorRed.opacity(OctoTheme.badgeTintOpacity), in: .rect(cornerRadius: 6))
             }
 
             Button {
@@ -130,14 +125,14 @@ public struct OAuthDeviceFlowSheet: View {
                 .frame(maxWidth: 440, minHeight: 34)
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .disabled(viewModel.state == .requestingDeviceCode)
 
             HStack {
                 Rectangle().fill(OctoTheme.outlineVariant.opacity(0.4)).frame(height: 1)
                 Text(AppLocalization.string("OR", locale: locale))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
                 Rectangle().fill(OctoTheme.outlineVariant.opacity(0.4)).frame(height: 1)
             }
             .frame(maxWidth: 440)
@@ -151,7 +146,7 @@ public struct OAuthDeviceFlowSheet: View {
                     .foregroundStyle(OctoTheme.onlineGreen)
                 Text(AppLocalization.string("OAuth: repo and admin:org for runner management. Fine-grained PATs can limit access to selected repositories. Stored in macOS Keychain.", locale: locale))
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
         }
         .padding(24)
@@ -228,14 +223,14 @@ public struct OAuthDeviceFlowSheet: View {
 
             Text(AppLocalization.string("We opened github.com/login/device in your default browser and copied the code to your clipboard.", locale: locale))
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 440)
 
             VStack(spacing: 10) {
                 Text(AppLocalization.string("YOUR ONE-TIME DEVICE CODE", locale: locale))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
 
                 HStack(spacing: 14) {
                     Text(response.userCode)
@@ -274,7 +269,7 @@ public struct OAuthDeviceFlowSheet: View {
                     .controlSize(.small)
                 Text(AppLocalization.string("Waiting for browser confirmation • Checking every \(response.interval)s...", locale: locale))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OctoTheme.secondaryText)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
@@ -291,7 +286,7 @@ public struct OAuthDeviceFlowSheet: View {
                     .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(OctoTheme.accentBlue)
+                .tint(OctoTheme.accentFill)
 
                 Button(AppLocalization.string("Cancel", locale: locale), role: .cancel, action: viewModel.cancelFlow)
                     .buttonStyle(.bordered)
@@ -324,7 +319,7 @@ public struct OAuthDeviceFlowSheet: View {
                         .font(.system(size: 12, weight: .semibold))
                     Text("Credentials saved in macOS Keychain on this Mac.", bundle: .module)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                 }
                 Spacer()
             }
@@ -344,7 +339,7 @@ public struct OAuthDeviceFlowSheet: View {
                 .frame(minWidth: 240, minHeight: 34)
             }
             .buttonStyle(.borderedProminent)
-            .tint(OctoTheme.accentBlue)
+            .tint(OctoTheme.accentFill)
             .accessibilityLabel(Text("Done", bundle: .module))
             .accessibilityHint(Text("Closes authentication and returns to the previous view.", bundle: .module))
         }
@@ -353,18 +348,13 @@ public struct OAuthDeviceFlowSheet: View {
 
     private var sheetFooterBar: some View {
         HStack {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(OctoTheme.onlineGreen)
-                    .frame(width: 6, height: 6)
-                Text(AppLocalization.string("Client ID: \(GitHubOAuthConfig.defaultClientID)", locale: locale))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-            }
+            Text(AppLocalization.string("Client ID: \(GitHubOAuthConfig.defaultClientID)", locale: locale))
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(OctoTheme.secondaryText)
             Spacer()
             Text(AppLocalization.string("Apple Silicon (arm64) native", locale: locale))
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(OctoTheme.onlineGreen)
+                .foregroundStyle(OctoTheme.secondaryText)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -403,7 +393,7 @@ public struct OAuthDeviceFlowSheet: View {
                     user: GitHubUserProfileDTO(
                         id: 1001,
                         login: "loesch-digital",
-                        name: "Frank",
+                        name: "Alex",
                         avatarUrl: nil
                     ),
                     scopes: ["repo", "workflow", "admin:org"],

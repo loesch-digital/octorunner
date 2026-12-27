@@ -11,7 +11,7 @@ final class ManagedStorageRunnerGate: StorageRunnerStateChecking {
     private let services: any RunnerServiceStateReading
     private let isAuthorized: @MainActor @Sendable () -> Bool
 
-    init(context: ModelContext, sampler: any RunnerProcessSampling = RunnerProcessSampler(), services: any RunnerServiceStateReading = RunnerSupervisorActor(), isAuthorized: @escaping @MainActor @Sendable () -> Bool = { true }) {
+    init(context: ModelContext, sampler: any RunnerProcessSampling = RunnerProcessSampler(), services: any RunnerServiceStateReading = LaunchAgentServiceStateReader(), isAuthorized: @escaping @MainActor @Sendable () -> Bool = { true }) {
         self.context = context; self.sampler = sampler; self.services = services
         self.isAuthorized = isAuthorized
     }
@@ -34,8 +34,8 @@ final class ManagedStorageRunnerGate: StorageRunnerStateChecking {
               matches.count == 1, let model = matches.first, !model.isImportedLocal,
               let path = model.rootDirectoryPath,
               LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: URL(fileURLWithPath: path)) == LocalRunnerDiscoveryActor.normalizedDirectoryPath(for: runner.root),
-              model.serviceLabel == runner.serviceLabel,
-              model.serviceLabel == RunnerServiceLabel.forRunner(named: model.name) else { return false }
+              // Older entries store the label with capitals. The service always uses the normalized one.
+              runner.serviceLabel == RunnerServiceLabel.forRunner(named: model.name) else { return false }
         return true
     }
 }

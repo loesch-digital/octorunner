@@ -1,7 +1,5 @@
 # Job History Data and Metrics
 
-This guide records work in progress for v0.5.0. The API, persistence, metrics, and handling of loading and account changes are implemented and connected to the Jobs view in the main window. The full v0.5.0 milestone was still in progress at this point.
-
 The Actions client uses GET for workflow runs, jobs, steps, and available job logs. It requires no additional write permissions. The client rejects JSON redirects and limits pagination to HTTPS on `api.github.com` for the requested repository and endpoint. Rate limits and retry delays come from the actual response headers. Error details include status codes and omit response bodies and credentials.
 
 Accounts, repositories, workflow runs, run attempts, and individual matrix jobs have distinct identities. A missing attempt number stays unknown. Once a numbered attempt is available, it takes the place of the unnumbered snapshot in the visible workflow list and metrics. Older attempts stay in storage. Remote history snapshots runner metadata and retains it when a local runner is removed. Existing cascade behavior for legacy local jobs is preserved.
@@ -31,17 +29,13 @@ Select **Jobs & Workflow Runs** in the sidebar to open history in the main windo
 
 **History sources** uses repository URLs from local runners. For organization runners, explicitly add an `owner/repository` or a GitHub repository URL. Additional sources are saved for the active account. Removing a source keeps its saved history. The app uses these sources without enumerating all account repositories or requesting additional GitHub write permissions.
 
-While the app is active and the view is open, it refreshes the first ten runs for each selected source every 60 seconds. Select a specific repository to **Load older runs**. Each run shows its own observation time. **Last response** indicates when the most recent source was loaded. Open runs on older pages can become stale and are labeled accordingly.
+While the app is active and the view is open, it refreshes the first ten runs for each selected source every 60 seconds. Select a specific repository to **Load older runs**. Each run shows its own observation time. **Last response** indicates when the most recent source was loaded. Each refresh also asks for up to five stored runs without a result that are no longer in these lists, so a long or repeated run is completed too. If the job alerts have just read a source, the view uses that response.
 
-A repository error allows the batch to continue with other sources. The view lists the affected sources together. Authentication errors, rate limits, and cancellation stop the batch. After an error, automatic refresh pauses until you retry. The shared account budget lives in AppServices, so active rate restrictions persist across Runner and Jobs views and Jobs view model recreation.
+A repository error allows the batch to continue with other sources. The view lists the affected sources together. Authentication errors, rate limits, and cancellation stop the batch. After a missing or rejected sign-in, automatic refresh pauses until you retry. After other errors it continues at the normal interval. The shared account budget lives in AppServices, so active rate restrictions persist across Runner and Jobs views and Jobs view model recreation.
 
 The duration target starts unset and is saved when selected. Metrics follow the current filters and use a dash when data is missing.
 
-## Verification
-
-On November 12, 2026, 141 coverage-instrumented Swift tests and ten Python tests passed, and the full Xcode Debug build succeeded. Line coverage was 99% for the history store, 100% for metrics, 97% for history filters, 100% for the loader, 99% for the loading view model, and 100% for budget state and history preferences. NSHostingView tests cover the Jobs view at 560 and 900 points in Light and Dark appearances with long names, 80 repository choices, and 80 job snapshots. German and English status labels and safe GitHub links have dedicated tests.
-
-Interactive acceptance of the full app and testing across supported macOS versions remained separate. Verify the following manually.
+## Manual checks
 
 1. Expand **History sources**, add a readable test repository, and remove it again.
 2. Combine status, repository, runner, and search filters in narrow and wide windows.
@@ -58,4 +52,4 @@ PR references come from the base repository in the API response. When references
 
 **Load job log** opens a separate view. Use its load button to request a log snapshot. The snapshot is available on demand in the view, with GitHub as a fallback. Private log export is outside this workflow. A separate byte stream reads up to 1 MiB plus one byte to detect truncation, then stops the transfer. The view displays only UTF-8 text and shows truncation and load time. Logs that are unavailable or have expired get a distinct message.
 
-The log endpoint may redirect once to a temporary HTTPS download URL. That second request omits authorization and cookies. The client rejects further redirects. Signed URLs and log contents stay out of SwiftData, audit logs, and diagnostic output. Local runner live streaming follows separately in v0.6.
+The log endpoint may redirect once to a temporary HTTPS download URL. That second request omits authorization and cookies. The client rejects further redirects. Signed URLs and log contents stay out of SwiftData, audit logs, and diagnostic output.

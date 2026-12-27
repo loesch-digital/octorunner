@@ -97,6 +97,12 @@ public struct WorkflowHistoryEntry: Sendable, Identifiable {
         }
     }
 
+    package struct AttemptKey: Hashable, Sendable {
+        let run: String
+        let attempt: Int?
+    }
+    package var attemptKey: AttemptKey { AttemptKey(run: runKey, attempt: attempt) }
+
     package var runKey: String { Self.runKey(accountID: accountID, repository: repository, runID: githubRunID) }
 
     package static func runKey(accountID: Int64?, repository: String, runID: Int64) -> String {

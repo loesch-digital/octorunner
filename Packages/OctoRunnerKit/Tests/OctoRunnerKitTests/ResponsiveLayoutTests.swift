@@ -152,7 +152,7 @@ struct ResponsiveLayoutTests {
         vm.baseNamePrefix = "mac-studio-with-a-long-descriptive-runner-name-for-builds"
         vm.repositories = try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: JSONSerialization.data(withJSONObject: (1...80).map {
             ["id": $0, "name": "repository-\($0)", "full_name": "organization-with-a-long-name/repository-with-a-long-descriptive-name-\($0)",
-             "html_url": "https://github.com/example/repository-\($0)", "private": true] as [String: Any]
+             "html_url": "https://github.com/example/repository-\($0)", "private": $0 > 1] as [String: Any]
         }))
         vm.selectedRepositoryFullNames = Set(vm.repositories.map(\.fullName))
         vm.availableDefaultLabels += (1...20).map { "long-custom-build-capability-label-\($0)" }

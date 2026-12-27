@@ -1,8 +1,11 @@
 import Foundation
+import OSLog
 import SwiftData
 
 @MainActor
 public enum AuditLogRecorder {
+    private static let logger = Logger(subsystem: "io.octorunner.macos", category: "AuditLog")
+
     @discardableResult
     public static func record(
         in modelContext: ModelContext,
@@ -26,7 +29,8 @@ public enum AuditLogRecorder {
             newValue: newValue
         )
         modelContext.insert(entry)
-        try? modelContext.save()
+        do { try modelContext.save() }
+        catch { logger.error("An audit entry could not be saved: \(error.localizedDescription, privacy: .private)") }
         return entry
     }
 }

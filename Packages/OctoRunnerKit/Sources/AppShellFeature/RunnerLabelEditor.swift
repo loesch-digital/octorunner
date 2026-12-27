@@ -15,7 +15,7 @@ struct RunnerLabelEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(AppLocalization.string("Assigned Labels (Matched by Workflow 'runs-on:')", locale: locale))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
 
             if let review {
                 Button { showReview(review) } label: {
@@ -33,30 +33,29 @@ struct RunnerLabelEditor: View {
     }
 
     private var labelChips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(editableLabels, id: \.self) { label in
-                    HStack(spacing: 4) {
-                        Text(label)
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        if label.lowercased() != "self-hosted" {
-                            Button {
-                                removeLabel(label)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                            }
+        WrappingLayout {
+            ForEach(editableLabels, id: \.self) { label in
+                HStack(spacing: 4) {
+                    Text(label)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(label)
+                    if label.lowercased() != "self-hosted" {
+                        let title = AppLocalization.string("Remove label \(label)", locale: locale)
+                        Button(title, systemImage: "xmark.circle.fill") { removeLabel(label) }
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 10))
+                            .foregroundStyle(OctoTheme.secondaryText)
                             .buttonStyle(.plain)
-                        }
+                            .help(title)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 5))
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 5))
             }
         }
-        .scrollIndicators(.hidden)
         .disabled(!canEditLabels)
     }
 

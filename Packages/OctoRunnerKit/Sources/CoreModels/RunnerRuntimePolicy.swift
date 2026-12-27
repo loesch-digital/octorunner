@@ -6,6 +6,8 @@ public struct RunnerRuntimePolicy: Codable, Sendable, Equatable {
     public var restartPolicy: RunnerRestartPolicy = .always
     public var restartDelaySeconds: Int = 10
     public var quarantineThreshold: Int = 5
+    // Without effect. An older version, for example after a failed update, reads the
+    // stored policy only if these two keys are there, and otherwise resets all of it.
     public var gracefulDrainEnabled: Bool = true
     public var drainTimeoutSeconds: Int = 300
     public var batterySaverEnabled: Bool = false

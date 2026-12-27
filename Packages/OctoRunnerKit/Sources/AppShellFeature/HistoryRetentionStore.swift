@@ -4,8 +4,10 @@ import SwiftData
 
 @MainActor
 enum HistoryRetentionStore {
+    /// Returns the review keys of the removed jobs.
+    @discardableResult
     static func prune(policy: HistoryRetentionPolicy, reviewed: Set<String>, now: Date = .now,
-                      in context: ModelContext) throws {
+                      in context: ModelContext) throws -> Set<String> {
         let jobs = try policy.validJobDays.map { days in
             try expiredJobs(in: context.fetch(FetchDescriptor<JobRunEntity>()),
                             before: cutoff(days, now), reviewed: reviewed, context: context)
@@ -14,7 +16,9 @@ enum HistoryRetentionStore {
             let limit = cutoff(days, now)
             return try context.fetch(FetchDescriptor<AuditLogEntity>(predicate: #Predicate { $0.timestamp < limit }))
         } ?? []
+        let removedKeys = Set(jobs.filter { $0.recordKindRaw == "job" }.map { LocalJobResults.reviewKey(WorkflowHistoryEntry($0)) })
         try remove(jobs, audit: audit, in: context)
+        return removedKeys
     }
 
     static func removeExpiredRefreshedJobs(accountID: Int64, repository: String, runIDs: [Int64],

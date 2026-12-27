@@ -15,7 +15,6 @@ struct DashboardSidebar: View {
     let jobResults: LocalJobResults
     let historyObservationMaxAge: TimeInterval
     let historyRepositories: Set<String>
-    let engineIndicatorColor: Color
     let account: GitHubAccountEntity?
     let accountIsBusy: Bool
     let showAuthentication: () -> Void
@@ -46,7 +45,7 @@ struct DashboardSidebar: View {
                                     if active > 0 {
                                         Text(active, format: .number)
                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(.secondary) // follows the selected row
                                             .accessibilityLabel(Text("Running workflows: \(active)", bundle: .module))
                                     }
                                 }
@@ -54,7 +53,7 @@ struct DashboardSidebar: View {
                             } else if section != .launchdSettings && section != .hostTelemetry {
                               Text("\(runnerCount(for: section))")
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondary) // follows the selected row
                             }
                         }
                         .padding(.vertical, 5)
@@ -89,11 +88,8 @@ struct DashboardSidebar: View {
         HStack {
             Text(usesDashboardSampleData ? "OctoRunner" : "OctoRunner v\(AppUpdaterActor.currentBundleVersion)")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             Spacer()
-            Circle()
-                .fill(engineIndicatorColor)
-                .frame(width: 6, height: 6)
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
@@ -146,7 +142,7 @@ struct DashboardSidebar: View {
                         .foregroundStyle(.primary)
                     Text(AppLocalization.string("Connect OAuth or PAT", locale: locale))
                         .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OctoTheme.secondaryText)
                 }
                 Spacer()
             }
@@ -205,7 +201,7 @@ struct DashboardSidebar: View {
                 isShowingAccountPopover = false
                 signOut(account)
             } label: {
-                Label(AppLocalization.string("Sign Out @\(account.login)", locale: locale), systemImage: "rectangle.portrait.and.arrow.right")
+                Label(AppLocalization.string("Sign Out @\(account.login)…", locale: locale), systemImage: "rectangle.portrait.and.arrow.right")
                     .foregroundStyle(OctoTheme.errorRed)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -235,7 +231,7 @@ struct DashboardSidebar: View {
 
         Text(AppLocalization.string("Scopes: \(account.scopes.isEmpty ? AppLocalization.string("Not reported by token; permissions checked when used", locale: locale) : account.scopes.joined(separator: ", "))", locale: locale))
             .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(OctoTheme.secondaryText)
     }
 
     private func runnerCount(for section: SidebarSection) -> Int {

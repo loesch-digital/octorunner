@@ -23,7 +23,7 @@ public struct RunnerStatusBadge: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(
-            OctoTheme.statusColor(for: status).opacity(0.14),
+            OctoTheme.statusColor(for: status).opacity(OctoTheme.badgeTintOpacity),
             in: .capsule
         )
         .accessibilityElement(children: .combine)

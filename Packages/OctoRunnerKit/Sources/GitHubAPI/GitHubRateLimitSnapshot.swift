@@ -18,4 +18,18 @@ public struct GitHubRateLimitSnapshot: Sendable, Equatable {
         retryAfterSeconds = nonnegative(headers["retry-after"]).map(TimeInterval.init)
         self.observedAt = observedAt
     }
+
+    /// GitHub can report its secondary limit only in the message and asks for at least one minute of waiting then.
+    public init(response: GitHubActionsHTTPResponse, observedAt: Date = .now) {
+        var headers = response.headers
+        if [403, 429].contains(response.statusCode), headers["retry-after"] == nil, headers["x-ratelimit-remaining"] != "0",
+           response.data.count <= 16 * 1024,
+           let error = try? JSONDecoder().decode(Message.self, from: response.data),
+           error.message.localizedCaseInsensitiveContains("secondary rate limit") {
+            headers["retry-after"] = "60"
+        }
+        self.init(headers: headers, observedAt: observedAt)
+    }
+
+    private struct Message: Decodable { let message: String }
 }

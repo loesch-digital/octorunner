@@ -18,6 +18,35 @@ struct LaunchAgentDiagnosticsTests {
         #expect(FileManager.default.fileExists(atPath: fixture.plist.path))
     }
 
+    @Test("Stopping and removing wait until launchd no longer lists the ending process", arguments: [true, false])
+    func waitsForUnload(removes: Bool) async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        await command.set(status: 0, output: fixture.launchctlOutput(pid: 123))
+        await command.set(checksUntilUnloaded: 20)
+        let inspector = fixture.inspector(command)
+        if removes { try await inspector.uninstallDefinition(fixture.target) }
+        else { try await inspector.stopDefinition(fixture.target) {} }
+        #expect(FileManager.default.fileExists(atPath: fixture.plist.path) != removes)
+        #expect(try await inspector.runtime(fixture.target) == (removes ? .unverified : .unloaded))
+    }
+
+    @Test("A service that never ends is reported and keeps its definition")
+    func unloadTimeout() async throws {
+        let fixture = try LaunchAgentDiagnosticFixture()
+        defer { fixture.remove() }
+        try fixture.writeDefinition()
+        let command = LaunchctlFixture()
+        await command.set(status: 0, output: fixture.launchctlOutput(pid: 123))
+        await command.set(checksUntilUnloaded: .max)
+        await #expect(throws: RunnerSupervisionError.operationInProgress) {
+            try await fixture.inspector(command).uninstallDefinition(fixture.target)
+        }
+        #expect(FileManager.default.fileExists(atPath: fixture.plist.path))
+    }
+
     @Test("Uninstall removes only the verified LaunchAgent definition")
     func uninstallInactiveAgent() async throws {
         let fixture = try LaunchAgentDiagnosticFixture()
@@ -311,7 +340,8 @@ private struct LaunchAgentDiagnosticFixture {
     func inspector(_ command: LaunchctlFixture, supervisor: RunnerSupervisorActor = RunnerSupervisorActor(),
                    hasAnotherListener: @escaping @Sendable (URL) async throws -> Bool = { _ in false }) -> RunnerLaunchAgentInspector {
         .init(managedRoot: root.deletingLastPathComponent(), launchAgentsDirectory: agents,
-            launchctl: { try await command.run($0) }, supervisor: supervisor, hasAnotherListener: hasAnotherListener)
+            launchctl: { try await command.run($0) }, supervisor: supervisor, hasAnotherListener: hasAnotherListener,
+            unloadPoll: {})
     }
 
     func launchctlOutput(path: String? = nil, pid: Int32?) -> String {
@@ -344,6 +374,11 @@ private actor LaunchctlFixture {
     private var beforeBootstrap: (@Sendable () throws -> Void)?
     private(set) var commands: [[String]] = []
     private(set) var loadedDefinition: String?
+    /// How many `print` calls after `bootout` still list the service.
+    var checksUntilUnloaded = 0
+    private var isUnloading = false
+
+    func set(checksUntilUnloaded: Int) { self.checksUntilUnloaded = checksUntilUnloaded }
 
     func set(status: Int32, output: String) {
         response = (status, output)
@@ -361,8 +396,16 @@ private actor LaunchctlFixture {
             return (0, "")
         }
         if arguments.first == "bootout" {
-            response = (113, "")
+            isUnloading = true
             return (0, "")
+        }
+        if isUnloading {
+            guard checksUntilUnloaded == 0 else {
+                checksUntilUnloaded -= 1
+                return response
+            }
+            isUnloading = false
+            response = (113, "")
         }
         return response
     }

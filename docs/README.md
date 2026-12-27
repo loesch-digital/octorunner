@@ -12,5 +12,14 @@
 - [Architecture](ARCHITECTURE.md)
 - [Interface design](DESIGN.md)
 - [Build and test locally](10-development-and-acceptance.md)
-- [Release signing](release-signing.md)
-- [Implementation plans and release acceptance](18-remaining-delivery-plan.md)
+- [Release and signing](release-signing.md)
+
+## How features work
+
+- [Runner status and notifications](11-runner-status-and-notifications.md)
+- [Jobs, history and metrics](12-jobs-history-and-metrics.md)
+- [Accounts and credentials](13-accounts-and-credentials.md)
+- [Runner archive integrity](14-runner-archive-integrity.md)
+- [Cache and storage](15-cache-and-storage.md)
+- [Audit log](16-audit-log.md)
+- [Host telemetry](17-host-telemetry.md)

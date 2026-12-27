@@ -1,3 +1,4 @@
+import CoreModels
 import Foundation
 
 public protocol RunnerServiceStateReading: Sendable {
@@ -9,7 +10,7 @@ public struct LaunchAgentServiceStateReader: RunnerServiceStateReading {
 
     public func isUnloaded(label: String) async throws -> Bool {
         try Task.checkCancellation()
-        guard label.hasPrefix("io.octorunner.agent."), !label.contains("/"), !label.contains("\\"),
+        guard label.hasPrefix(AppIdentity.serviceLabelPrefix), !label.contains("/"), !label.contains("\\"),
               label.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
             throw CocoaError(.fileReadNoPermission)
         }

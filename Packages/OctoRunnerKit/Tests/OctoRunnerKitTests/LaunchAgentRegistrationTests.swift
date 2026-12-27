@@ -8,7 +8,7 @@ struct LaunchAgentRegistrationTests {
         let fixture = try RegistrationFixture(body: "printf 'synthetic-private-registration-detail' >&2\nexit 7")
         defer { fixture.remove() }
         do {
-            _ = try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
+            try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
             Issue.record("A rejected registration was accepted")
         } catch let RunnerEngineError.launchAgentRegistrationFailed(status, detail) {
             #expect(status == 7)
@@ -21,7 +21,7 @@ struct LaunchAgentRegistrationTests {
     func nativeArguments() async throws {
         let fixture = try RegistrationFixture(body: "printf '%s\\n' \"$@\" > \"$(dirname \"$0\")/arguments.txt\"\nexit 0")
         defer { fixture.remove() }
-        _ = try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
+        try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
         let arguments = try String(contentsOf: fixture.root.appending(path: "arguments.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         #expect(arguments == ["bootstrap", "gui/\(getuid())", fixture.plist.path(percentEncoded: false)])
@@ -33,7 +33,7 @@ struct LaunchAgentRegistrationTests {
         defer { fixture.remove() }
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
+            try await RunnerProvisionerActor.bootstrapLaunchAgent(plistURL: fixture.plist, executableURL: fixture.executable)
         }
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(!FileManager.default.fileExists(atPath: fixture.root.appending(path: "launched.txt").path(percentEncoded: false)))

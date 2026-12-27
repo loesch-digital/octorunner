@@ -1,4 +1,4 @@
-import AppShellFeature
+@testable import AppShellFeature
 import CoreModels
 import Foundation
 import GitHubAPI
@@ -26,6 +26,37 @@ struct RunnerWizardProvisioningTests {
         #expect(!vm.isLoadingTargets)
     }
 
+    @Test("A failed list keeps its entries, shows the reason and loads what it can")
+    func failedTargetList() async {
+        let client = FailingTargetClient()
+        let vm = AddRunnerWizardViewModel(provisioningClient: client)
+        await vm.loadGitHubTargets(forAccountKey: "github-user:7")
+        #expect(vm.repositories.count == 1 && vm.organizations.count == 1 && vm.errorMessage == nil)
+        await client.fail()
+        await vm.loadGitHubTargets(forAccountKey: "github-user:7")
+        #expect(vm.repositories.count == 1 && vm.organizations.count == 1)
+        #expect(vm.errorMessage != nil && vm.hasTargetLoadFailed && !vm.isLoadingTargets)
+        await client.recover()
+        await vm.loadGitHubTargets(forAccountKey: "github-user:7")
+        #expect(vm.errorMessage == nil && !vm.hasTargetLoadFailed)
+    }
+
+    @Test("A setup can be cancelled until it starts to register runners", arguments: [false, true])
+    func cancellableUntilRegistration(registering: Bool) async throws {
+        let gate = WizardGate()
+        let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(),
+            provisionerActor: WizardProvisioner(gate: gate, progress: registering ? .registeringInstances(count: 1) : .fetchingMetadata))
+        vm.manualTargetInput = "owner/repository"
+        let container = try OctoRunnerPersistence.makeInMemoryContainer()
+        let context = container.mainContext
+        let task = Task { await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7", modelContext: context) }
+        await gate.waitUntilEntered()
+        #expect(vm.isProvisioning && vm.canCancelProvisioning == !registering)
+        await gate.release()
+        _ = await task.value
+        #expect(!vm.canCancelProvisioning)
+    }
+
     @Test("Organization provisioning uses only the selected organization's verified, non-inherited group")
     func usesOrganizationGroup() async throws {
         let engine = WizardProvisioner()
@@ -50,7 +81,7 @@ struct RunnerWizardProvisioningTests {
         let vm = AddRunnerWizardViewModel(provisioningClient: WizardTargetClient(), provisionerActor: engine)
         vm.selectedScope = .personalMultiRepo
         vm.selectedRepositoryFullNames = ["first/build", "middle/build", "third/build"]
-        vm.baseNamePrefix = "itemflux"
+        vm.baseNamePrefix = "mac-build"
         vm.instanceCount = 1
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         let context = container.mainContext
@@ -58,12 +89,12 @@ struct RunnerWizardProvisioningTests {
         #expect(await vm.provisionAndPersistRunners(accountLogin: "fixture", keychainAccountKey: "github-user:7",
             modelContext: context))
         let saved = try context.fetch(FetchDescriptor<RunnerEntity>())
-        #expect(Set(saved.map(\.name)) == ["itemflux-1-first_build", "itemflux-1-third_build"])
+        #expect(Set(saved.map(\.name)) == ["mac-build-1-first_build", "mac-build-1-third_build"])
         #expect(Set(saved.map(\.scopeUrlString)) == ["https://github.com/first/build", "https://github.com/third/build"])
         #expect(saved.allSatisfy { $0.scopeType == .repository && $0.githubRunnerId == 1234 })
         #expect(await engine.calls == 3)
         #expect(vm.provisioningCompleted)
-        #expect(vm.errorMessage != nil)
+        #expect(vm.errorMessage?.localized(locale: Locale(identifier: "en")).contains("Check permissions for this runner target") == true)
     }
 
     @Test("The pool wizard requires an explicit GitHub target")
@@ -182,7 +213,7 @@ struct RunnerWizardProvisioningTests {
             modelContext: context))
         #expect(try context.fetchCount(FetchDescriptor<RunnerEntity>()) == 1)
         #expect(vm.provisioningCompleted)
-        #expect(vm.errorMessage != nil)
+        #expect(vm.errorMessage?.localized(locale: Locale(identifier: "en")).contains("Check permissions for this runner target") == true)
     }
 
     @Test("Manual Multi-Repo input reports invalid entries before any runner is registered")
@@ -415,6 +446,22 @@ private actor WizardTargetClient: RunnerTargetLoading {
     func fetchUserOrganizations(token: String) async throws -> [GitHubOrganizationSummaryDTO] { [] }
 }
 
+private actor FailingTargetClient: RunnerTargetLoading {
+    private var fails = false
+    func fail() { fails = true }
+    func recover() { fails = false }
+    func readToken(for accountLogin: String) async throws -> String { "test-only-credential" }
+    func fetchUserRepositories(token: String) async throws -> [GitHubRepositorySummaryDTO] {
+        if fails { throw URLError(.notConnectedToInternet) }
+        return try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: Data(
+            #"[{"id":1,"name":"build","full_name":"example/build","html_url":"https://github.com/example/build","private":true}]"#.utf8))
+    }
+    func fetchUserOrganizations(token: String) async throws -> [GitHubOrganizationSummaryDTO] {
+        if fails { throw URLError(.notConnectedToInternet) }
+        return try JSONDecoder().decode([GitHubOrganizationSummaryDTO].self, from: Data(#"[{"id":2,"login":"example"}]"#.utf8))
+    }
+}
+
 private actor WizardProvisioner: RunnerProvisioning {
     struct Request: Sendable {
         let names: [String]
@@ -427,17 +474,21 @@ private actor WizardProvisioner: RunnerProvisioning {
     let failedScope: String?
     private(set) var request: Request?
     private(set) var calls = 0
-    init(gate: WizardGate? = nil, failedScope: String? = nil) {
+    let progress: RunnerProvisioningProgress?
+    init(gate: WizardGate? = nil, failedScope: String? = nil, progress: RunnerProvisioningProgress? = nil) {
         self.gate = gate
+        self.progress = progress
         self.failedScope = failedScope
     }
-    func provisionRunners(instanceNames: [String], scopeType: RunnerScopeType, scopeURL: URL, labels: [String], registerLaunchAgent: Bool, accessToken: String, configuration: RunnerLaunchConfiguration, runnerGroup: GitHubRunnerGroupDTO?, verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void, onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void) async throws -> [ProvisionedRunnerSummary] {
+    func provisionRunners(instanceNames: [String], scopeType: RunnerScopeType, scopeURL: URL, labels: [String], registerLaunchAgent: Bool, accessToken: String, configuration: RunnerLaunchConfiguration, runnerGroup: GitHubRunnerGroupDTO?, verifyAccountSelection: @escaping @MainActor @Sendable () throws -> Void, onStatusUpdate: @MainActor @Sendable (RunnerProvisioningProgress) -> Void) async throws -> RunnerProvisioningResult {
         try await verifyAccountSelection()
         calls += 1
         request = Request(names: instanceNames, scope: scopeType, labels: labels, configuration: configuration, runnerGroup: runnerGroup)
+        if let progress { await onStatusUpdate(progress) }
         if calls == 1, let gate { await gate.enter() }
         if scopeURL.path() == failedScope { throw GitHubProvisioningError.httpError(403, "fixture") }
-        return [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, pid: nil, remoteID: 1234)]
+        return .init(runners: [ProvisionedRunnerSummary(name: instanceNames[0], scopeType: scopeType, scopeURL: scopeURL, rootDirectory: URL(fileURLWithPath: "/tmp/runner fixture"), workDirectory: URL(fileURLWithPath: "/tmp/runner fixture/_work"), labels: labels, runnerVersion: "fixture", launchdLabel: nil, remoteID: 1234)],
+            firstFailure: instanceNames.count > 1 ? GitHubProvisioningError.httpError(403, "fixture") : nil)
     }
 }
 

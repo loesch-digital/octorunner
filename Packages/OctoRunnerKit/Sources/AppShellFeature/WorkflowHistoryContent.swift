@@ -40,14 +40,15 @@ public struct WorkflowHistoryContent: View {
         effectiveFilter.repository = repository.isEmpty ? nil : repository
         let rows = effectiveFilter.apply(to: entries)
         let included = Set(rows.map(\.id))
+        let jobs = Dictionary(grouping: entries.lazy.filter { $0.recordKind == "job" }, by: \.attemptKey)
         // Metrics use the same filtered workflows; job rows never multiply run counts.
         let metrics = WorkflowHistoryMetrics(entries: entries.filter { included.contains($0.id) }, now: now, calendar: calendar, durationSLASeconds: durationTarget.map(Double.init), observationMaxAge: observationMaxAge)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Jobs & Workflow Runs", bundle: .module).font(.title2.bold())
-                        Text("Metrics describe the loaded history window", bundle: .module).font(.caption).foregroundStyle(.secondary)
+                        Text("Jobs & Workflow Runs", bundle: .module).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        Text("Metrics describe the loaded history window", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
                     }
                     Spacer(minLength: 8)
                     Button(action: refresh) {
@@ -76,7 +77,7 @@ public struct WorkflowHistoryContent: View {
                         Text(lastRefresh, format: .dateTime.hour().minute().second())
                         Spacer()
                         if let rateLimitRemaining { Text("API: \(rateLimitRemaining)") }
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(OctoTheme.secondaryText)
                 }
                 if rows.isEmpty {
                     ContentUnavailableView {
@@ -86,9 +87,7 @@ public struct WorkflowHistoryContent: View {
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(rows) { entry in
-                            WorkflowRunHistoryRow(entry: entry, jobs: entries.filter {
-                                $0.recordKind == "job" && $0.accountID == entry.accountID && $0.repository == entry.repository && $0.githubRunID == entry.githubRunID && $0.attempt == entry.attempt
-                            }.sorted { ($0.githubJobID ?? 0) < ($1.githubJobID ?? 0) }, now: now, observationMaxAge: observationMaxAge, openDetails: { openDetails(entry) })
+                            WorkflowRunHistoryRow(entry: entry, jobs: (jobs[entry.attemptKey] ?? []).sorted { ($0.githubJobID ?? 0) < ($1.githubJobID ?? 0) }, now: now, observationMaxAge: observationMaxAge, openDetails: { openDetails(entry) })
                         }
                     }
                 }
@@ -96,6 +95,11 @@ public struct WorkflowHistoryContent: View {
                     .disabled(isLoading || !canLoadOlder)
                     .accessibilityLabel(Text("Load older runs", bundle: .module))
                     .accessibilityHint(Text("Select one repository to load its next history page", bundle: .module))
+                if repository.isEmpty, repositories.count > 1 {
+                    Text("Select one repository to load its next history page", bundle: .module)
+                        .font(.caption).foregroundStyle(OctoTheme.secondaryText)
+                        .accessibilityHidden(true)
+                }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }.background(OctoTheme.surfaceLowest)
     }
@@ -143,7 +147,7 @@ public struct WorkflowHistoryContent: View {
     private func percent(_ value: Double?) -> String { value?.formatted(.percent.precision(.fractionLength(1)).locale(locale)) ?? "—" }
     private func metric(_ title: String.LocalizationValue, value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(AppLocalization.string(title, locale: locale)).font(.caption).foregroundStyle(.secondary)
+            Text(AppLocalization.string(title, locale: locale)).font(.caption).foregroundStyle(OctoTheme.secondaryText)
             Text(value).font(.title2.bold()).lineLimit(1)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(OctoTheme.surface, in: .rect(cornerRadius: 10))

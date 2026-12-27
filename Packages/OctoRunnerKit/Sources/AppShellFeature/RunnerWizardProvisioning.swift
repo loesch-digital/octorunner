@@ -41,7 +41,6 @@ enum RunnerWizardProvisioning {
                     workDirectory: summary.workDirectory,
                     rootDirectoryPath: summary.rootDirectory.path(percentEncoded: false),
                     runnerVersion: summary.runnerVersion,
-                    pid: summary.pid,
                     executionMode: mode
                 )
                 entity.pool = pool

@@ -37,8 +37,9 @@ public actor RunnerLaunchAgentInspector {
     private let stagingRoot: URL
     private let stagingRootPaths: Set<String>
     private let launchctl: Launchctl
-    private let supervisor: RunnerSupervisorActor
+    public nonisolated let supervisor: RunnerSupervisorActor
     private let hasAnotherListener: @Sendable (URL) async throws -> Bool
+    private let unloadPoll: @Sendable () async -> Void
     private let maximumDefinitionBytes = 64 * 1024
     private var loadingLabels: Set<String> = []
 
@@ -49,9 +50,10 @@ public actor RunnerLaunchAgentInspector {
 
     init(managedRoot: URL?, launchAgentsDirectory: URL?, launchctl: @escaping Launchctl = RunnerLaunchAgentInspector.runLaunchctl,
          supervisor: RunnerSupervisorActor = RunnerSupervisorActor(),
-         hasAnotherListener: @escaping @Sendable (URL) async throws -> Bool = { _ in false }) {
+         hasAnotherListener: @escaping @Sendable (URL) async throws -> Bool = { _ in false },
+         unloadPoll: @escaping @Sendable () async -> Void = RunnerLaunchAgentInspector.pauseBetweenUnloadChecks) {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        self.managedRoot = managedRoot ?? home.appending(path: "Library/Application Support/io.octorunner.macos/runners")
+        self.managedRoot = managedRoot ?? home.appending(path: AppIdentity.managedRunnersPath)
         self.launchAgentsDirectory = launchAgentsDirectory ?? home.appending(path: "Library/LaunchAgents")
         let stagingRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
         self.stagingRoot = stagingRoot
@@ -64,6 +66,7 @@ public actor RunnerLaunchAgentInspector {
         self.launchctl = launchctl
         self.supervisor = supervisor
         self.hasAnotherListener = hasAnotherListener
+        self.unloadPoll = unloadPoll
     }
 
     /// Loads the verified installed definition only when launchd has no running
@@ -141,13 +144,28 @@ public actor RunnerLaunchAgentInspector {
                 }
             }
         }
-        let response = try await launchctl(["print", identifier])
-        guard response.status == 113, try inspect(target) == definition else {
-            throw RunnerSupervisionError.notManaged
-        }
+        try await waitUntilUnloaded(identifier)
+        guard try inspect(target) == definition else { throw RunnerSupervisionError.notManaged }
         if removeDefinition, try !RunnerDirectoryFiles.remove(name, in: parent, expected: identity) {
             throw RunnerSupervisionError.notManaged
         }
+    }
+
+    /// `bootout` answers before the process has ended, and launchd lists the service until then.
+    /// launchd kills a process that ignores the request after a few seconds.
+    private func waitUntilUnloaded(_ identifier: String) async throws {
+        for attempt in 0..<Self.unloadChecks {
+            if attempt > 0 { await unloadPoll() }
+            if try await launchctl(["print", identifier]).status == 113 { return }
+        }
+        throw RunnerSupervisionError.operationInProgress
+    }
+
+    private static let unloadChecks = 140
+
+    /// Not cancellable: the stop has already been requested, so its result must be known. At most 35 seconds in total.
+    private static let pauseBetweenUnloadChecks: @Sendable () async -> Void = {
+        await Task { try? await Task.sleep(for: .milliseconds(250)) }.value
     }
 
     private func bootstrap(_ target: RunnerLaunchAgentTarget, definition: RunnerLaunchAgentDiagnostic) async throws {
@@ -259,7 +277,7 @@ public actor RunnerLaunchAgentInspector {
     }
 
     private static func validLabel(_ label: String) -> Bool {
-        label.hasPrefix("io.octorunner.agent.") && label.count > "io.octorunner.agent.".count
+        label.hasPrefix(AppIdentity.serviceLabelPrefix) && label.count > AppIdentity.serviceLabelPrefix.count
             && !label.contains("/") && !label.contains("\\")
             && label.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
     }

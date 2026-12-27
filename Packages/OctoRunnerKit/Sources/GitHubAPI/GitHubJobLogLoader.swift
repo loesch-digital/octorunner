@@ -12,14 +12,11 @@ public actor GitHubJobLogLoader {
         guard let slug = GitHubRepositorySlug(input: repository), jobID > 0 else { throw GitHubActionsError.invalidRepository }
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }) else { throw GitHubActionsError.invalidToken }
         let url = URL(string: "https://api.github.com/repos/\(slug.rawValue)/actions/jobs/\(jobID)/logs")!
-        var apiRequest = request(url)
-        apiRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        apiRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        apiRequest.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let apiRequest = URLRequest(gitHubAPI: url, token: token, timeout: 30)
         var response = try await transport.send(apiRequest, maximumBytes: Self.maximumBytes + 1)
         try Task.checkCancellation()
-        let rateHeaders = response.headers.filter { $0.key.hasPrefix("x-ratelimit-") || $0.key == "retry-after" }
-        let apiRate = rateHeaders.isEmpty ? nil : GitHubRateLimitSnapshot(headers: rateHeaders)
+        let rate = GitHubRateLimitSnapshot(response: .init(statusCode: response.statusCode, headers: response.headers, data: response.data))
+        let apiRate = rate.retryAfterSeconds != nil || response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") } ? rate : nil
         guard response.statusCode == 200 || response.statusCode == 302 else {
             throw GitHubActionsError.httpStatus(response.statusCode, rateLimit: apiRate)
         }

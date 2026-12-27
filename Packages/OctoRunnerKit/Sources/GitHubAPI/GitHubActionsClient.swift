@@ -55,16 +55,12 @@ public actor GitHubActionsClient {
         guard let initial = URL(string: "https://api.github.com\(path)?per_page=100&page=1\(status)") else { throw GitHubActionsError.invalidRepository }
         let url = page ?? initial
         try validate(url, path: path, runningOnly: runningOnly)
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        request.httpMethod = "GET"
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let request = URLRequest(gitHubAPI: url, token: token, timeout: 30)
         let response = try await transport.send(request)
         try Task.checkCancellation()
-        let hasRateHeaders = response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") || $0 == "retry-after" }
-        let responseRate = hasRateHeaders ? GitHubRateLimitSnapshot(headers: response.headers) : nil
+        let rate = GitHubRateLimitSnapshot(response: response)
+        let hasRateHeaders = response.headers.keys.contains { $0.hasPrefix("x-ratelimit-") }
+        let responseRate = hasRateHeaders || rate.retryAfterSeconds != nil ? rate : nil
         if let responseRate { rateLimit = responseRate }
         guard response.statusCode == 200 else { throw GitHubActionsError.httpStatus(response.statusCode, rateLimit: responseRate) }
         let next = try nextPage(from: response.headers["link"], path: path, runningOnly: runningOnly)

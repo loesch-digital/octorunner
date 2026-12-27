@@ -1,4 +1,5 @@
 import CoreModels
+import DesignSystem
 import SwiftUI
 
 struct WorkflowPullRequestLinksView: View {
@@ -12,7 +13,7 @@ struct WorkflowPullRequestLinksView: View {
             }
         } else if entry.event?.hasPrefix("pull_request") == true {
             Text("Pull request details unavailable", bundle: .module)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(OctoTheme.secondaryText)
         }
     }
 

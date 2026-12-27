@@ -6,7 +6,7 @@ The view initially loads up to 200 matches. **Load more events** adds up to 200 
 
 **Export shown events…** saves the currently loaded, filtered events as JSON with schema version 1 and ISO 8601 timestamps. The app takes a snapshot before opening the save dialog. Load additional events first to include older entries. The export prompts for a destination. Opening the history reads the local event store without scanning user folders.
 
-Alongside authentication, configuration, and runner events, the app records startup, shutdown, update start, update success and failure, and detected local process state changes. The first process measurement establishes a baseline. Runner process state and workflow job result are recorded separately. A force quit can bypass the regular shutdown entry. Full supervisor crash detection is part of v0.6.0.
+Alongside authentication, configuration, and runner events, the app records startup, shutdown, update start, update success and failure, and detected local process state changes. The first process measurement establishes a baseline. Runner process state and workflow job result are recorded separately. A force quit can bypass the regular shutdown entry.
 
 New system and update events store a predefined set of metadata that excludes tokens, download URLs, and raw error messages. The export contains the visible audit information. Review saved runner names, account names, and configuration values before sharing it.
 

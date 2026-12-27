@@ -83,7 +83,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         if let notice = AppUpdateHandoff.takeStartupNotice() {
             try? AppAuditEvent.updateFailed.record(in: modelContainer.mainContext)
             let locale = services.preferences.language.locale
-            Task { AppUpdatePresentation.makeAlert(notice, locale: locale).runModal() }
+            Task { await AppQuitConfirmation.present { AppUpdatePresentation.makeAlert(notice, locale: locale) } }
         }
     }
 
@@ -93,6 +93,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         services.startRecoveryMonitoring(container: modelContainer)
         Task {
             await services.backgroundMonitoring.resumeForeground()
+            await services.startWantedRunners(in: modelContainer.mainContext)
             services.healthMonitor.start(container: modelContainer)
         }
         services.remoteSyncMonitor.start(container: modelContainer)
@@ -134,37 +135,45 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         }
         isQuitRequestPending = true
         Task {
-            do {
-                if stopRunners, !AppUpdateHandoff.isUpdatePending {
+            do throws(AppQuitSequence.Failure) {
+                try await AppQuitSequence(stopServices: { [services, modelContainer] in
+                    guard stopRunners, !AppUpdateHandoff.isUpdatePending else { return }
                     try await services.stopRunnersForQuit(in: modelContainer.mainContext, locale: locale)
-                }
-                try await services.supervisor.shutdownForQuit()
-                do {
+                }, stopDirectRunners: { [services] in
+                    try await services.supervisor.shutdownForQuit()
+                }, handOff: { [services, modelContainer] in
                     if #available(macOS 27.0, *), services.backgroundMonitoring.state == .enabled,
                        !AppUpdateHandoff.isUpdatePending {
                         sender.setActivationPolicy(.regular)
                     }
-                    try await services.backgroundMonitoring.prepareToQuit(
-                        in: modelContainer.mainContext,
-                        updating: AppUpdateHandoff.isUpdatePending
-                    )
-                    try AppUpdateHandoff.approvePending()
-                } catch {
-                    await services.backgroundMonitoring.resumeForeground()
-                    await services.supervisor.resumeAfterAbortedQuit()
-                    isQuitRequestPending = false
-                    AppUpdateHandoff.cancelPending()
-                    sender.reply(toApplicationShouldTerminate: false)
-                    AppQuitConfirmation.makeBackgroundHandoffError(locale: locale).runModal()
-                    return
-                }
+                    do {
+                        try await services.backgroundMonitoring.prepareToQuit(
+                            in: modelContainer.mainContext,
+                            updating: AppUpdateHandoff.isUpdatePending
+                        )
+                        try AppUpdateHandoff.approvePending()
+                    } catch {
+                        await services.backgroundMonitoring.resumeForeground()
+                        throw error
+                    }
+                }, resume: { [services] in
+                    await services.resumeAfterAbortedQuit()
+                }).run()
                 sender.reply(toApplicationShouldTerminate: true)
             } catch {
                 isQuitRequestPending = false
                 AppUpdateHandoff.cancelPending()
                 sender.reply(toApplicationShouldTerminate: false)
-                if (error as? CocoaError)?.code != .userCancelled {
-                    AppQuitConfirmation.makeBlockedAlert(error: error, locale: locale).runModal()
+                switch error {
+                case .handoff(let stopped):
+                    await AppQuitConfirmation.present {
+                        AppQuitConfirmation.makeBackgroundHandoffError(stoppedRunners: stopped, locale: locale)
+                    }
+                case .blocked(let cause, let stopped):
+                    guard (cause as? CocoaError)?.code != .userCancelled else { return }
+                    await AppQuitConfirmation.present {
+                        AppQuitConfirmation.makeBlockedAlert(error: cause, stoppedRunners: stopped, locale: locale)
+                    }
                 }
             }
         }
@@ -362,6 +371,7 @@ struct OctoRunnerApp: App {
         }
         .environment(services.preferences)
         .environment(services.remoteSyncMonitor)
+        .environment(services.healthMonitor)
         .environment(services.integration)
         .environment(services.backgroundMonitoring)
         .environment(services.notifications)

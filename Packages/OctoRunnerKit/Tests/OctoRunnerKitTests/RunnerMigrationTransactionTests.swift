@@ -4,7 +4,7 @@ import Testing
 
 struct RunnerMigrationTransactionTests {
     @Test("Only successful registration updates the model and enables startup", arguments: [
-        MigrationFailure.staging, .verification, .registration, .commit, .startup, .none
+        MigrationFailure.staging, .verification, .registration, .remoteCheck, .commit, .startup, .none
     ])
     func preservesSingleInstallation(_ failure: MigrationFailure) async throws {
         let fixture = try MigrationSourceFixture()
@@ -58,6 +58,10 @@ struct RunnerMigrationTransactionTests {
         case .registration:
             #expect(recovery?.stage == .registering)
             #expect(recovery?.newRemoteID == nil)
+            #expect(!performed.contains(.commit))
+        case .remoteCheck:
+            #expect(recovery?.stage == .registered)
+            #expect(recovery?.newRemoteID == 37)
             #expect(!performed.contains(.commit))
         case .commit:
             #expect(recovery?.stage == .committing)
@@ -289,6 +293,53 @@ struct RunnerMigrationTransactionTests {
         #expect(try journal.pending(request.runnerID) == nil)
     }
 
+    @Test("A lost connection right after the registration can be resumed without registering again")
+    func resumesAfterFailedRemoteCheck() async throws {
+        let fixture = try MigrationSourceFixture()
+        defer { fixture.remove() }
+        let request = try fixture.request()
+        let destination = fixture.managed.appending(path: request.name)
+        let plan = RunnerMigrationPlan(destination: destination, group: nil, customLabels: [],
+            request: request, source: try RunnerMigrationSource.inspect(fixture.source))
+        let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
+        let operations = MigrationOperationsStub(failure: .remoteCheck)
+        await #expect(throws: RunnerMigrationError.recoveryRequired) {
+            try await RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces).migrate(plan, operations: operations)
+        }
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
+        #expect(try await coordinator.recovery(for: request.runnerID)?.newRemoteID == 37)
+        try await coordinator.retryStartup(for: request.runnerID, destination: destination, remoteID: 37, commit: { _ in }) { _ in }
+        #expect(try journal.pending(request.runnerID) == nil)
+        #expect(await operations.performed.filter { $0 == .registration }.count == 1)
+    }
+
+    @Test("A registration whose ID was not recorded is found in the new folder; without one the folder can be discarded",
+          arguments: [true, false])
+    func recoversUnrecordedRegistration(registered: Bool) async throws {
+        let fixture = try MigrationSourceFixture()
+        defer { fixture.remove() }
+        let request = try fixture.request()
+        let plan = RunnerMigrationPlan(destination: fixture.managed.appending(path: request.name), group: nil, customLabels: [],
+            request: request, source: try RunnerMigrationSource.inspect(fixture.source))
+        let journal = RunnerMigrationJournal(directory: fixture.directory.appending(path: "journals"))
+        let coordinator = RunnerMigrationCoordinator(journal: journal, workspaceBase: fixture.workspaces)
+        await #expect(throws: RunnerMigrationError.recoveryRequired) {
+            try await coordinator.migrate(plan, operations: MigrationOperationsStub(failure: .registration))
+        }
+        if registered {
+            try Data(contentsOf: fixture.metadata).write(to: plan.destination.appending(path: ".runner"))
+            let recovery = try #require(try await coordinator.recovery(for: request.runnerID))
+            #expect(recovery.stage == .registered && recovery.newRemoteID == plan.source.configuration.agentId)
+            #expect(!recovery.isDiscardable)
+        } else {
+            #expect(try await coordinator.recovery(for: request.runnerID)?.isDiscardable == true)
+            try await coordinator.discardPreparation(for: request.runnerID, in: fixture.managed)
+            #expect(try journal.pending(request.runnerID) == nil)
+            #expect(!FileManager.default.fileExists(atPath: plan.destination.path))
+            #expect(FileManager.default.fileExists(atPath: fixture.metadata.path))
+        }
+    }
+
     @Test("An interrupted model commit can be resumed with the verified runner and original mode")
     func retriesVerifiedCommitAndStartup() async throws {
         let fixture = try MigrationSourceFixture()
@@ -316,7 +367,7 @@ struct RunnerMigrationTransactionTests {
 }
 
 enum MigrationFailure: Error, Sendable, Equatable {
-    case staging, verification, registration, commit, startup, none
+    case staging, verification, registration, remoteCheck, commit, startup, none
 }
 
 private actor MigrationOperationsStub: RunnerMigrationOperations {
@@ -342,6 +393,11 @@ private actor MigrationOperationsStub: RunnerMigrationOperations {
         registeredWorkDirectory = workDirectory
         try perform(.registration)
         return 37
+    }
+
+    func verifyRegistration(newRemoteID: Int64) throws {
+        #expect(newRemoteID == 37)
+        if failure == .remoteCheck { throw URLError(.timedOut) }
     }
 
     func commit(newRemoteID: Int64) throws {

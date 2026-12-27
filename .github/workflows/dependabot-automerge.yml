@@ -49,6 +49,8 @@ jobs:
               .state == "open" and .draft == false and .user.login == "dependabot[bot]"
               and .base.repo.full_name == $repo and .base.ref == "main"
               and .head.repo.full_name == $repo and .head.sha == $head
+              # Release tools handle the signing secrets. A person merges those updates.
+              and (.head.ref | startswith("dependabot/github_actions/"))
             ) | .number ]' <<<"$pulls")
           if [[ $(jq 'length' <<<"$matches") != 1 ]]; then
             echo "Not merging: expected exactly one matching open Dependabot PR for $HEAD_SHA."
@@ -89,12 +91,3 @@ jobs:
       contents: read
     with:
       commit: ${{ needs.automerge.outputs.merge_sha }}
-
-  release-patch:
-    needs: [automerge, verify-main]
-    uses: ./.github/workflows/release.yml
-    permissions:
-      contents: write
-    with:
-      patch_commit: ${{ needs.automerge.outputs.merge_sha }}
-    secrets: inherit

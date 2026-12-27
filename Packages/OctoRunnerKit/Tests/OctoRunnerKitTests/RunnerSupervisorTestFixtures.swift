@@ -38,6 +38,7 @@ actor SupervisorProcessFixture: RunnerProcessControlling {
         self.failingGracefulStop = failingGracefulStop
         self.failingFirstForcedStop = failingFirstForcedStop
     }
+    func pid(at index: Int) -> Int32? { starts.indices.contains(index) ? starts[index].pid : nil }
     func start(configuration: ManagedRunnerConfiguration, generation: UUID) async throws -> RunnerProcessHandle {
         let handle = RunnerProcessHandle(runnerID: configuration.runnerID, generation: generation,
             pid: Int32(starts.count + 100), startedAt: .now)

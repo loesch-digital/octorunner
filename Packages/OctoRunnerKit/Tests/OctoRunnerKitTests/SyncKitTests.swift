@@ -1,6 +1,6 @@
 import CoreModels
 import Foundation
-import SyncKit
+@testable import SyncKit
 import Testing
 
 @Suite("SyncKit — Local Runner Discovery & GitHub Reconciliation Tests")
@@ -9,7 +9,7 @@ struct SyncKitTests {
     func backgroundLogAccessPolicy() {
         let home = URL(fileURLWithPath: "/tmp/OctoRunnerPolicyHome", isDirectory: true).resolvingSymlinksInPath()
         #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner/_diag/Runner.log"), homeDirectory: home))
-        #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "Library/Application Support/io.octorunner.macos/runners/one/_diag"), homeDirectory: home))
+        #expect(RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: AppIdentity.managedRunnersPath + "/one/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "Documents/actions-runner/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner-other/_diag"), homeDirectory: home))
         #expect(!RunnerDirectoryAccessPolicy.allowsAutomaticRead(at: home.appending(path: "actions-runner/../Documents/_diag"), homeDirectory: home))
@@ -23,7 +23,7 @@ struct SyncKitTests {
         defer { try? FileManager.default.removeItem(at: home) }
         let paths = ["actions-runner", ".octorunner/runners/managed", "Documents/apps/actions-runner",
                      "Documents/actions-runner", "Desktop/external-runner",
-                     "Library/Application Support/io.octorunner.macos/runners/current-managed"]
+                     AppIdentity.managedRunnersPath + "/current-managed"]
         for (index, path) in paths.enumerated() {
             let directory = home.appending(path: path, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -67,11 +67,11 @@ struct SyncKitTests {
         let jsonString = """
         {
           "agentId": 21,
-          "agentName": "macbook-pro-frank",
+          "agentName": "macbook-pro",
           "poolId": 1,
           "poolName": "Default",
           "serverUrl": "https://pipelinesghubeus25.actions.githubusercontent.com/test/",
-          "gitHubUrl": "https://github.com/loesch-digital/itemflux-ios-app",
+          "gitHubUrl": "https://github.com/loesch-digital/example-app",
           "workFolder": "_work",
           "useV2Flow": true
         }
@@ -81,11 +81,11 @@ struct SyncKitTests {
 
         let decoded = try LocalDotRunnerConfig.decode(from: bomPrefixedData)
         #expect(decoded.agentId == 21)
-        #expect(decoded.agentName == "macbook-pro-frank")
+        #expect(decoded.agentName == "macbook-pro")
         #expect(decoded.workFolder == "_work")
         #expect(decoded.inferredScopeType == .repository)
         #expect(decoded.ownerAndRepo?.owner == "loesch-digital")
-        #expect(decoded.ownerAndRepo?.repo == "itemflux-ios-app")
+        #expect(decoded.ownerAndRepo?.repo == "example-app")
 
         let orgJSON = """
         {
@@ -121,7 +121,7 @@ struct SyncKitTests {
     @Test("Runner refresh recognizes a busy runner under Application Support")
     func discoversRunningProcessWithSpaces() async throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "runner-discovery-\(UUID())")
-        let root = home.appending(path: "Library/Application Support/io.octorunner.macos/runners/fixture")
+        let root = home.appending(path: AppIdentity.managedRunnersPath + "/fixture")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let config = LocalDotRunnerConfig(agentId: 1, agentName: "fixture",
@@ -152,10 +152,10 @@ struct SyncKitTests {
         let dotRunnerJSON = """
         {
           "agentId": 21,
-          "agentName": "macbook-pro-frank",
+          "agentName": "macbook-pro",
           "poolId": 1,
           "poolName": "Default",
-          "gitHubUrl": "https://github.com/loesch-digital/itemflux-ios-app",
+          "gitHubUrl": "https://github.com/loesch-digital/example-app",
           "workFolder": "_work"
         }
         """
@@ -171,7 +171,7 @@ struct SyncKitTests {
         let discovered = await actor.inspectRunnerDirectory(at: tempDir, activeProcesses: activeMap)
         #expect(discovered != nil)
         #expect(discovered?.config.agentId == 21)
-        #expect(discovered?.config.agentName == "macbook-pro-frank")
+        #expect(discovered?.config.agentName == "macbook-pro")
         #expect(discovered?.runnerVersion == "2.338.2")
         #expect(discovered?.listenerPID == 87558)
         #expect(discovered?.localStatus == .idle)
@@ -182,7 +182,7 @@ struct SyncKitTests {
         let json = """
         {
           "id": 21,
-          "name": "macbook-pro-frank",
+          "name": "macbook-pro",
           "os": "macOS",
           "status": "online",
           "busy": false,
@@ -197,7 +197,7 @@ struct SyncKitTests {
 
         let dto = try JSONDecoder().decode(GitHubRemoteRunnerDTO.self, from: json)
         #expect(dto.id == 21)
-        #expect(dto.name == "macbook-pro-frank")
+        #expect(dto.name == "macbook-pro")
         #expect(dto.status == "online")
         #expect(dto.busy == false)
         #expect(dto.labelNames == ["self-hosted", "macOS", "ARM64", "ios-build"])
@@ -209,6 +209,6 @@ private struct DiscoveryProcessSample: RunnerProcessSampling {
     let output: String
 
     func sample() throws -> [String: RunnerProcessPresence] {
-        try RunnerProcessSampler.parseExecutableTable(output)
+        RunnerProcessSampler.presence(of: processTable(output))
     }
 }

@@ -18,7 +18,6 @@ public final class AppPreferencesStore {
     public var hideDockIconWhenClosed: Bool {
         didSet { defaults.set(hideDockIconWhenClosed, forKey: "preferences.hideDockIconWhenClosed") }
     }
-    public var updateChannel: String = "stable"
     public var reviewedJobFailures: Set<String> {
         didSet { persist(reviewedJobFailures, forKey: "preferences.reviewedJobFailures") }
     }
@@ -33,13 +32,6 @@ public final class AppPreferencesStore {
     public var inheritHostPath: Bool {
         didSet { defaults.set(inheritHostPath, forKey: "preferences.inheritHostPath") }
     }
-    public var diskAutoPruningEnabled: Bool {
-        get { storagePolicy.pruningMode != .manual }
-        set {
-            if !newValue { storagePolicy.pruningMode = .manual }
-            else if storagePolicy.pruningMode == .manual { storagePolicy.pruningMode = .olderThanDays }
-        }
-    }
     private var storedPruneWorkspacesOlderThanDays: Int
     public var pruneWorkspacesOlderThanDays: Int {
         get { storedPruneWorkspacesOlderThanDays }
@@ -48,7 +40,6 @@ public final class AppPreferencesStore {
             defaults.set(storedPruneWorkspacesOlderThanDays, forKey: "preferences.pruneWorkspacesOlderThanDays")
         }
     }
-    public var customRunnerDownloadURL: String = ""
 
     private var storedRuntimePolicy = RunnerRuntimePolicy()
     public var runtimePolicy: RunnerRuntimePolicy {

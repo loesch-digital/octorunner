@@ -35,7 +35,7 @@ struct LaunchAgentPanelTests {
     func layout(language: String) throws {
         let container = try OctoRunnerPersistence.makeInMemoryContainer()
         let target = RunnerLaunchAgentTarget(name: "Build Runner", rootDirectory: URL(filePath: "/tmp/build-runner"),
-            label: "io.octorunner.agent.build-runner")
+            label: RunnerServiceLabel.forRunner(named: "Build Runner"))
         let inspector = RunnerLaunchAgentInspector(supervisor: RunnerSupervisorActor(), hasAnotherListener: { _ in true })
         let host = NSHostingView(rootView: RunnerLaunchAgentPanel(runnerID: UUID(), target: target, inspector: inspector)
             .environment(\.locale, Locale(identifier: language)).modelContainer(container))

@@ -1,7 +1,5 @@
 # Runner Status and macOS Notifications
 
-This guide records the v0.5.0 feature branch before release.
-
 The menu bar icon shows the last observed **local process state**. The reading is limited to the local Mac. Every 15 seconds, the app checks for running listener and worker executables without opening runner folders or logs.
 
 | Icon | Meaning |
@@ -18,9 +16,7 @@ Open Settings from the gear in the main window or press `⌘,`. In **Notificatio
 
 Online and offline notifications reflect local process transitions. The first measurement establishes a baseline. Identical follow-up measurements, busy/idle transitions, and measurement failures do not send notifications. After a measurement fails, the next successful measurement establishes a fresh baseline. New event settings preserve existing consent and disabled events. New event types require their own opt-in.
 
-**At this milestone, runner error notifications are disabled pending crash detection in v0.6.0.** The event pipeline can handle error states. Process sampling can detect when an externally managed process disappears, with no exit code available. Full crash detection, KeepAlive and quarantine monitoring, and GitHub reconciliation are part of the next engine milestone.
-
-Monitoring starts when the app launches, continues while its windows are closed, and ends when the app quits. Installed runner LaunchAgents run independently. Monitoring runs in the app process.
+Monitoring starts when the app launches, continues while its windows are closed, and ends when the app quits. Installed runner LaunchAgents run independently. The optional background helper observes runner processes after quitting, but it sends no notifications.
 
 ## Low Disk Space Alerts
 

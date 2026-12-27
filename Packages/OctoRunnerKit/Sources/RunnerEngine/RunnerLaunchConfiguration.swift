@@ -17,6 +17,18 @@ public struct RunnerLaunchConfiguration: Sendable, Equatable {
         self.hostPath = hostPath
     }
 
+    private static let credentialMarkers = ["TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "CREDENTIAL",
+                                            "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"]
+
+    /// The app inherits the variables of the shell that opened it. Tokens among them belong to the user:
+    /// every job could read them, and GitHub masks only its own secrets in the logs.
+    func processEnvironment(inheriting inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        inherited.filter { variable in
+            let name = variable.key.uppercased()
+            return !name.hasPrefix("ACTIONS_RUNNER_INPUT_") && !Self.credentialMarkers.contains { name.contains($0) }
+        }.merging(environment) { _, configured in configured }
+    }
+
     public var environment: [String: String] {
         let system = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         var paths: [String] = []

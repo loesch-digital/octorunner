@@ -16,10 +16,6 @@ public struct GitHubRepositorySummaryDTO: Codable, Sendable, Equatable, Identifi
         case htmlUrl = "html_url"
         case isPrivate = "private"
     }
-
-    public var ownerLogin: String {
-        String(fullName.split(separator: "/").first ?? "")
-    }
 }
 
 public struct GitHubOrganizationSummaryDTO: Codable, Sendable, Equatable, Identifiable {
@@ -94,15 +90,28 @@ public actor GitHubRunnerProvisioningClient {
     }
 
     public func fetchUserRepositories(token: String) async throws -> [GitHubRepositorySummaryDTO] {
-        let url = URL(string: "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET").data
-        return try JSONDecoder().decode([GitHubRepositorySummaryDTO].self, from: data)
+        try await fetchList("user/repos?affiliation=owner,collaborator,organization_member&sort=updated", token: token)
     }
 
     public func fetchUserOrganizations(token: String) async throws -> [GitHubOrganizationSummaryDTO] {
-        let url = URL(string: "https://api.github.com/user/orgs?per_page=100")!
-        let data = try await sendRequest(url: url, token: token, method: "GET").data
-        return try JSONDecoder().decode([GitHubOrganizationSummaryDTO].self, from: data)
+        try await fetchList("user/orgs?", token: token)
+    }
+
+    /// Up to 1,000 entries, newest first. Targets beyond that can still be typed.
+    private func fetchList<Item: Decodable & Identifiable>(_ path: String, token: String) async throws -> [Item] where Item.ID == Int64 {
+        let pageSize = 100
+        var items: [Item] = []
+        var seen: Set<Int64> = []
+        for page in 1...10 {
+            let separator = path.hasSuffix("?") ? "" : "&"
+            let url = URL(string: "https://api.github.com/\(path)\(separator)per_page=\(pageSize)&page=\(page)")!
+            let data = try await sendRequest(url: url, token: token, method: "GET").data
+            let received = try JSONDecoder().decode([Item].self, from: data)
+            // An entry can move to the next page while the list is read.
+            items += received.filter { seen.insert($0.id).inserted }
+            guard received.count == pageSize else { break }
+        }
+        return items
     }
 
     public func fetchArm64RunnerDownload(
@@ -225,12 +234,7 @@ public actor GitHubRunnerProvisioningClient {
         guard !token.isEmpty, token.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw GitHubProvisioningError.missingAuthToken
         }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.httpMethod = method
-        request.httpShouldHandleCookies = false
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+        var request = URLRequest(gitHubAPI: url, token: token, method: method)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body

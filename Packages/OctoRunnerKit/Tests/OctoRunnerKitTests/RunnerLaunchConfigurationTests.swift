@@ -19,7 +19,7 @@ struct RunnerLaunchConfigurationTests {
         case .always: #expect(plist["KeepAlive"] as? Bool == true)
         case .manual: #expect(plist["KeepAlive"] as? Bool == false)
         case .onNonZeroExit:
-            #expect((plist["KeepAlive"] as? [String: Bool]) == ["SuccessfulExit": false])
+            #expect(plist["KeepAlive"] as? Bool == true)
         }
         #expect(plist["ProgramArguments"] as? [String] == ["/bin/bash", "/Users/test/Library/Application Support/runner one/run.sh"])
         #expect(plist["WorkingDirectory"] as? String == "/Users/test/Library/Application Support/runner one")

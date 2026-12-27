@@ -19,12 +19,14 @@ public final class StorageMaintenanceController {
     @ObservationIgnored private let cleaner: WorkspaceCleanerActor
     @ObservationIgnored private let stateChecker: (any StorageRunnerStateChecking)?
     @ObservationIgnored private let supervisor: RunnerSupervisorActor?
-    @ObservationIgnored private let capacity = SystemVolumeCapacitySampler()
+    @ObservationIgnored private let capacity: any VolumeCapacitySampling
     @ObservationIgnored private let logger = Logger(subsystem: "io.octorunner.macos", category: "HistoryRetention")
     @ObservationIgnored private var task: Task<Void, Never>?
 
     public init(preferences: AppPreferencesStore, cleaner: WorkspaceCleanerActor = WorkspaceCleanerActor(),
-                stateChecker: (any StorageRunnerStateChecking)? = nil, supervisor: RunnerSupervisorActor? = nil) {
+                stateChecker: (any StorageRunnerStateChecking)? = nil, supervisor: RunnerSupervisorActor? = nil,
+                capacity: any VolumeCapacitySampling = SystemVolumeCapacitySampler()) {
+        self.capacity = capacity
         self.preferences = preferences; self.cleaner = cleaner
         self.stateChecker = stateChecker
         self.supervisor = supervisor
@@ -37,6 +39,7 @@ public final class StorageMaintenanceController {
         task = Task { [weak self] in
             var lastHistoryCleanup: Date?
             var lastRetentionPolicy: HistoryRetentionPolicy?
+            var lastStorageCleanup: (policy: StoragePolicy, date: Date)?
             while !Task.isCancelled {
                 guard let self else { return }
                 let now = Date.now
@@ -45,7 +48,9 @@ public final class StorageMaintenanceController {
                     let context = container.mainContext
                     if !context.hasChanges {
                         do {
-                            try HistoryRetentionStore.prune(policy: retentionPolicy, reviewed: self.preferences.reviewedJobFailures, now: now, in: context)
+                            let removed = try HistoryRetentionStore.prune(policy: retentionPolicy, reviewed: self.preferences.reviewedJobFailures, now: now, in: context)
+                            let reviewed = self.preferences.reviewedJobFailures
+                            if !reviewed.isDisjoint(with: removed) { self.preferences.reviewedJobFailures = reviewed.subtracting(removed) }
                             lastHistoryCleanup = now
                             lastRetentionPolicy = retentionPolicy
                         } catch {
@@ -53,10 +58,10 @@ public final class StorageMaintenanceController {
                         }
                     }
                 }
-                if self.preferences.storagePolicy.pruningMode != .manual {
-                    await self.refresh(in: container.mainContext)
-                    guard !Task.isCancelled else { return }
-                    await self.clean(in: container.mainContext, automatic: true)
+                let storagePolicy = self.preferences.storagePolicy
+                if lastStorageCleanup.map({ $0.policy != storagePolicy || now.timeIntervalSince($0.date) >= 3_600 }) != false {
+                    await self.cleanAutomatically(in: container.mainContext)
+                    lastStorageCleanup = (storagePolicy, now)
                 }
                 do { try await Task.sleep(for: .seconds(600)) } catch { return }
             }
@@ -65,12 +70,45 @@ public final class StorageMaintenanceController {
 
     public func stop() { task?.cancel(); task = nil }
 
+    /// Only stopped runners can be cleaned, so running ones are not even measured.
+    func cleanAutomatically(in context: ModelContext) async {
+        let policy = preferences.storagePolicy
+        guard !Task.isCancelled, !isBusy, policy.pruningMode != .manual else { return }
+        if policy.pruningMode == .lowDiskSpace {
+            guard let volume = await capacity.sample(), volume.availableBytes < Self.minimumFreeBytes(policy) else { return }
+        }
+        guard let runners = try? managedRunners(in: context) else { return }
+        let checker = checker(in: context)
+        var stopped: [ManagedStorageRunner] = []
+        for runner in runners where (try? await checker.isStopped(runner)) == true { stopped.append(runner) }
+        guard !Task.isCancelled, !stopped.isEmpty else { return }
+        await refresh(stopped)
+        guard !Task.isCancelled, snapshot?.candidates.isEmpty == false else { return }
+        await clean(in: context, automatic: true)
+    }
+
+    private static func minimumFreeBytes(_ policy: StoragePolicy) -> Int64 {
+        Int64(policy.minimumFreeSpaceGB) * 1_000_000_000
+    }
+
+    private func checker(in context: ModelContext) -> any StorageRunnerStateChecking {
+        let policy = preferences.storagePolicy
+        let workspaceAge = preferences.pruneWorkspacesOlderThanDays
+        return stateChecker ?? ManagedStorageRunnerGate(context: context, services: LaunchAgentServiceStateReader(), isAuthorized: { [preferences] in
+            preferences.storagePolicy == policy && preferences.pruneWorkspacesOlderThanDays == workspaceAge
+        })
+    }
+
     public func refresh(in context: ModelContext) async {
+        do { await refresh(try managedRunners(in: context)) }
+        catch { failed = true; snapshot = nil }
+    }
+
+    private func refresh(_ runners: [ManagedStorageRunner]) async {
         guard !Task.isCancelled, !isBusy else { return }
         isBusy = true; failed = false
         defer { isBusy = false }
         do {
-            let runners = try managedRunners(in: context)
             let result = try await cleaner.inspect(runners: runners, workspaceAgeDays: preferences.pruneWorkspacesOlderThanDays,
                 logRetentionDays: preferences.storagePolicy.logRetentionDays)
             guard !Task.isCancelled else { return }
@@ -86,7 +124,7 @@ public final class StorageMaintenanceController {
         let policy = preferences.storagePolicy
         let workspaceAge = preferences.pruneWorkspacesOlderThanDays
         guard !automatic || policy.pruningMode != .manual else { return }
-        let threshold = automatic && policy.pruningMode == .lowDiskSpace ? Int64(policy.minimumFreeSpaceGB) * 1_000_000_000 : nil
+        let threshold = automatic && policy.pruningMode == .lowDiskSpace ? Self.minimumFreeBytes(policy) : nil
         isBusy = true; failed = false; wasInterrupted = false; lastReport = nil
         self.snapshot = nil; volume = nil
         defer { isBusy = false }
@@ -108,10 +146,7 @@ public final class StorageMaintenanceController {
                 context.insert(AuditLogEntity(category: .system, title: "Storage cleanup started", summary: "Reviewing \(snapshot.candidates.count) old managed items. An interrupted attempt may be partial; only a completion entry confirms the final counts."))
                 try context.save()
             }
-            let gate = ManagedStorageRunnerGate(context: context, services: LaunchAgentServiceStateReader(), isAuthorized: { [preferences] in
-                preferences.storagePolicy == policy && preferences.pruneWorkspacesOlderThanDays == workspaceAge
-            })
-            let report = try await cleaner.clean(snapshot.candidates, runners: roots, checker: stateChecker ?? gate,
+            let report = try await cleaner.clean(snapshot.candidates, runners: roots, checker: checker(in: context),
                 workspaceAgeDays: workspaceAge, logRetentionDays: policy.logRetentionDays, stopWhenAvailableBytes: threshold)
             guard !Task.isCancelled else { wasInterrupted = true; return }
             lastReport = report
@@ -136,7 +171,7 @@ public final class StorageMaintenanceController {
             let root = URL(fileURLWithPath: path)
             let parent = root.deletingLastPathComponent().pathComponents
             guard parent == cleaner.baseRunnersDirectory.pathComponents else { return nil }
-            return ManagedStorageRunner(id: model.id, root: root, serviceLabel: model.serviceLabel)
+            return ManagedStorageRunner(id: model.id, root: root, serviceLabel: RunnerServiceLabel.forRunner(named: model.name))
         }
     }
 }

@@ -32,10 +32,11 @@ struct ManagedStorageRunnerGateTests {
         let model = RunnerEntity(name: "Mac Runner", scopeUrl: URL(string: "https://github.com/example/repo")!, workDirectory: root.appending(path: "_work"))
         container.mainContext.insert(model)
         let gate = ManagedStorageRunnerGate(context: container.mainContext, sampler: StorageProcessFixture(values: [:]), services: StorageServiceFixture(unloaded: true))
-        let legacy = ManagedStorageRunner(id: model.id, root: root, serviceLabel: model.serviceLabel)
-        #expect(try await !gate.isStopped(legacy))
-        model.serviceLabel = "io.octorunner.agent.mac-runner"
-        let provisioned = ManagedStorageRunner(id: model.id, root: root, serviceLabel: model.serviceLabel)
+        // Entries of earlier versions kept the capitals and spaces of the name.
+        model.serviceLabel = "io.octorunner.agent.Mac Runner"
+        let raw = ManagedStorageRunner(id: model.id, root: root, serviceLabel: model.serviceLabel)
+        #expect(try await !gate.isStopped(raw))
+        let provisioned = ManagedStorageRunner(id: model.id, root: root, serviceLabel: RunnerServiceLabel.forRunner(named: "Mac Runner"))
         #expect(try await gate.isStopped(provisioned))
     }
 

@@ -18,6 +18,7 @@ public enum RunnerConsoleLogTab: String, CaseIterable, Identifiable, Sendable {
 public struct RunnerConsoleLogSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
+    @Environment(RunnerHealthMonitor.self) private var health: RunnerHealthMonitor?
     public let runner: RunnerEntity
 
     @State private var selectedTab: RunnerConsoleLogTab = .liveJobOutput
@@ -89,19 +90,11 @@ public struct RunnerConsoleLogSheet: View {
                 .background(OctoTheme.surfaceHigh, in: .rect(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(runner.name)
-                        .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    RunnerStatusBadge(status: runner.status)
-                    if let pid = runner.pid {
-                        Text("PID \(String(pid))")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
-                    if let version = runner.runnerVersion {
-                        Text("v\(version)")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { runnerTitle; runnerState }
+                    VStack(alignment: .leading, spacing: 4) {
+                        runnerTitle
+                        HStack(spacing: 8) { runnerState }
                     }
                 }
 
@@ -145,8 +138,32 @@ public struct RunnerConsoleLogSheet: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
             }
+        }
+    }
+
+    private var runnerTitle: some View {
+        Text(runner.name)
+            .font(.system(size: 16, weight: .bold, design: .monospaced))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(runner.name)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var runnerState: some View {
+        RunnerStatusBadge(status: runner.status)
+        if let pid = runner.pid {
+            Text("PID \(String(pid))")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(OctoTheme.secondaryText)
+        }
+        if let version = runner.runnerVersion {
+            Text("v\(version)")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(OctoTheme.secondaryText)
         }
     }
 
@@ -232,8 +249,14 @@ public struct RunnerConsoleLogSheet: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if selectedTab == .diagnostics { diagnosticSummary }
                     if filteredLogLines.isEmpty {
-                        Text("No diagnostic log entries matching current filter.", bundle: .module)
-                            .foregroundStyle(OctoTheme.secondaryText)
+                        Group {
+                            if filterText.isEmpty, filterLevel == nil {
+                                Text("No log entries yet.", bundle: .module)
+                            } else {
+                                Text("No diagnostic log entries matching current filter.", bundle: .module)
+                            }
+                        }
+                        .foregroundStyle(OctoTheme.secondaryText)
                     }
                     ForEach(filteredLogLines) { line in
                         logLineRow(line)
@@ -257,7 +280,7 @@ public struct RunnerConsoleLogSheet: View {
             envRow(AppLocalization.string("GitHub Agent ID", locale: locale), runner.githubRunnerId.map { String($0) } ?? AppLocalization.string("Unregistered", locale: locale))
             envRow(AppLocalization.string("Listener PID", locale: locale), runner.pid.map { String($0) } ?? AppLocalization.string("Not running", locale: locale))
             envRow(AppLocalization.string("Current Status", locale: locale), runner.status.localizedBadgeTitle(locale: locale))
-            envRow(AppLocalization.string("Last Heartbeat", locale: locale), runner.lastHeartbeat.formatted(date: .abbreviated, time: .standard))
+            envRow(AppLocalization.string("Last Heartbeat", locale: locale), (health?.lastObserved(runner.id) ?? runner.lastHeartbeat).formatted(date: .abbreviated, time: .standard))
         } label: {
             Text("Runner Diagnostic Summary", bundle: .module)
         }
@@ -268,7 +291,7 @@ public struct RunnerConsoleLogSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(line.timestampText)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(OctoTheme.secondaryText)
                 .frame(width: 76, alignment: .leading)
 
             Text(line.level.rawValue)
@@ -283,6 +306,13 @@ public struct RunnerConsoleLogSheet: View {
 
             Spacer(minLength: 0)
         }
+        // Combining the texts would leave out the message, because its text can be selected.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spokenText(of: line))
+    }
+
+    static func spokenText(of line: RunnerLogLine) -> String {
+        "\(line.timestampText), \(line.level.rawValue), \(line.message)"
     }
 
     private func envRow(_ key: String, _ value: String) -> some View {
@@ -313,7 +343,7 @@ public struct RunnerConsoleLogSheet: View {
                          : AppLocalization.string("Log source unavailable.", locale: locale))
                         .foregroundStyle(OctoTheme.secondaryText)
                     Spacer()
-                    Text(AppLocalization.string("\(filteredLogLines.count) lines", locale: locale))
+                    Text(AppLocalization.string("Lines: \(filteredLogLines.count)", locale: locale))
                         .foregroundStyle(OctoTheme.secondaryText)
                         .monospacedDigit()
                 }
@@ -323,8 +353,9 @@ public struct RunnerConsoleLogSheet: View {
                 if selectedTab.displaysLog { logControls }
                 Spacer()
                 Button(AppLocalization.string("Done", locale: locale)) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                     .buttonStyle(.borderedProminent)
-                    .tint(OctoTheme.accentBlue)
+                    .tint(OctoTheme.accentFill)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

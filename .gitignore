@@ -17,8 +17,7 @@ fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output
 
-# Node / release-it / Bundler
-node_modules/
+# Bundler
 vendor/bundle/
 .env
 .env.local
