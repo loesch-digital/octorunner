@@ -23,7 +23,12 @@ struct RunnerServiceControl {
         }
     }
 
+    /// Runs to its end once accepted: a closed dialog must not leave the service stopped.
     func restartWhenIdle() async throws {
+        try await Task { try await stopAndLoad() }.value
+    }
+
+    private func stopAndLoad() async throws {
         try await stopWhenIdle()
         // After launchd has let the service go, its processes can need a moment to end.
         for _ in 0..<15 {

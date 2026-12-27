@@ -48,6 +48,21 @@ struct RunnerServiceControlTests {
         }
     }
 
+    @Test("A restart finishes although its dialog was closed while the service was ending")
+    func restartSurvivesCancellation() async throws {
+        let steps = Steps()
+        let control = RunnerServiceControl(review: { .idle }, stop: { _ in
+            steps.performed.append("stop")
+        }, load: {
+            try Task.checkCancellation()
+            steps.performed.append("load")
+        })
+        let restart = Task { try await control.restartWhenIdle() }
+        restart.cancel()
+        try? await restart.value
+        #expect(steps.performed == ["stop", "load"])
+    }
+
     @Test("A restart waits for the old process and reports a service that stays stopped")
     func restarts() async throws {
         let steps = Steps()
