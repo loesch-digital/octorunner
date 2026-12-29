@@ -75,6 +75,7 @@ public final class AppNotificationsController {
         case .runnerError: return policy.runnerError
         case .jobFailure: return policy.jobFailure
         case .lowDiskSpace: return policy.lowDiskSpace
+        case .macHealth: return true
         }
     }
 }

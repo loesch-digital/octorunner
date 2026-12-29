@@ -30,6 +30,11 @@ final class HostTelemetryUITests: XCTestCase {
         refresh.click()
         wait(for: [lostBaseline], timeout: 1)
         XCTAssertTrue(app.descendants(matching: .any)["Sample interval"].firstMatch.exists)
+        let health = app.descendants(matching: .any)["Mac health"].firstMatch
+        if !health.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(health.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["fseventsd memory footprint"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Swap used"].firstMatch.exists)
         let processes = app.descendants(matching: .any)["Processes by Runner"].firstMatch
         if !processes.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(processes.waitForExistence(timeout: 5), app.debugDescription)

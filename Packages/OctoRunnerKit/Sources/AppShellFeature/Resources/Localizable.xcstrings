@@ -16337,6 +16337,346 @@
         }
       }
     },
+    "High fseventsd memory usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High fseventsd memory usage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoher Speicherverbrauch von fseventsd"
+          }
+        }
+      }
+    },
+    "Open Host Telemetry to check memory usage and consider restarting your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Host Telemetry to check memory usage and consider restarting your Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe den Speicherverbrauch in der Host-Telemetrie und erwäge einen Neustart deines Mac."
+          }
+        }
+      }
+    },
+    "Mac health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac health"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-Zustand"
+          }
+        }
+      }
+    },
+    "fseventsd memory limit (GB)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd memory limit (GB)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichergrenze für fseventsd (GB)"
+          }
+        }
+      }
+    },
+    "Automatically end leftover runner processes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically end leftover runner processes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebene Runner-Prozesse automatisch beenden"
+          }
+        }
+      }
+    },
+    "OctoRunner checks your Mac every minute and warns in Host Telemetry after three consecutive readings above the limit. Monitoring stops when you quit OctoRunner.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OctoRunner checks your Mac every minute and warns in Host Telemetry after three consecutive readings above the limit. Monitoring stops when you quit OctoRunner."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OctoRunner prüft deinen Mac jede Minute und warnt in der Host-Telemetrie, wenn drei Messwerte in Folge über der Grenze liegen. Die Überwachung endet, wenn du OctoRunner beendest."
+          }
+        }
+      }
+    },
+    "During a memory warning, OctoRunner rechecks processes left in a runner’s work folder after ten idle minutes and asks them to quit without confirmation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During a memory warning, OctoRunner rechecks processes left in a runner’s work folder after ten idle minutes and asks them to quit without confirmation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei einer Speicherwarnung prüft OctoRunner nach zehn Minuten Runner-Inaktivität die im Arbeitsordner verbliebenen Prozesse erneut und fordert sie ohne Rückfrage zum Beenden auf."
+          }
+        }
+      }
+    },
+    "fseventsd exceeded the memory limit three times in a row. Consider restarting your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd exceeded the memory limit three times in a row. Consider restarting your Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd hat die Speichergrenze dreimal in Folge überschritten. Erwäge einen Neustart deines Mac."
+          }
+        }
+      }
+    },
+    "fseventsd memory footprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd memory footprint"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherverbrauch von fseventsd"
+          }
+        }
+      }
+    },
+    "Swap used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap used"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belegter Swap"
+          }
+        }
+      }
+    },
+    "Swap allocated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap allocated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugewiesener Swap"
+          }
+        }
+      }
+    },
+    "Leftover runner processes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leftover runner processes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebene Runner-Prozesse"
+          }
+        }
+      }
+    },
+    "Could not check for leftover processes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not check for leftover processes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Suche nach verbliebenen Prozessen ist fehlgeschlagen."
+          }
+        }
+      }
+    },
+    "No leftover processes found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leftover processes found."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine verbliebenen Prozesse gefunden."
+          }
+        }
+      }
+    },
+    "End leftover process?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End leftover process?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebenen Prozess beenden?"
+          }
+        }
+      }
+    },
+    "End…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beenden…"
+          }
+        }
+      }
+    },
+    "Ask %@ (PID %@) on %@ to quit? OctoRunner will recheck the process and runner before sending SIGTERM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask %@ (PID %@) on %@ to quit? OctoRunner will recheck the process and runner before sending SIGTERM."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (PID %@) von %@ zum Beenden auffordern? OctoRunner prüft Prozess und Runner erneut, bevor SIGTERM gesendet wird."
+          }
+        }
+      }
+    },
+    "The leftover process ended.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The leftover process ended."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der verbliebene Prozess wurde beendet."
+          }
+        }
+      }
+    },
+    "The process was still running after SIGTERM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The process was still running after SIGTERM."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Prozess lief nach SIGTERM noch."
+          }
+        }
+      }
+    },
+    "The termination request could not be completed or fully recorded. Check the audit log and the next scan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The termination request could not be completed or fully recorded. Check the audit log and the next scan."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfrage zum Beenden konnte nicht abgeschlossen oder vollständig protokolliert werden. Prüfe das Audit-Protokoll und die nächste Prozessprüfung."
+          }
+        }
+      }
+    },
     "OK": {
       "extractionState": "manual",
       "localizations": {

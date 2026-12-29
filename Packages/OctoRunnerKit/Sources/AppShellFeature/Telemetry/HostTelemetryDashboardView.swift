@@ -8,6 +8,7 @@ public struct HostTelemetryDashboardView: View {
     let accountID: Int64?
     let rateBudget: WorkflowHistoryRateBudget
     @Environment(\.isWindowVisible) private var isWindowVisible
+    @Environment(MacHealthMonitor.self) private var monitor: MacHealthMonitor?
     @Query(sort: \RunnerEntity.name) private var runners: [RunnerEntity]
     @State private var inspector = RunnerProcessInspectorModel()
     @State private var interval = 5
@@ -32,6 +33,15 @@ public struct HostTelemetryDashboardView: View {
                     VStack(alignment: .leading, spacing: 12) { heading; controls }
                 }
                 HostTelemetryCards(host: host, disk: disk, capacity: capacity, rate: accountID.flatMap { rateBudget.snapshot(for: $0) })
+                if let monitor {
+                    MacHealthCard(
+                        latest: monitor.latest, warningActive: monitor.warningActive,
+                        leftovers: monitor.leftovers, scanFailed: monitor.scanFailed,
+                        isEnding: monitor.isEnding, outcome: monitor.outcome
+                    ) { process in
+                        Task { await monitor.end(process) }
+                    }
+                }
                 RunnerProcessInspectorView(model: inspector, targets: processTargets)
             }.padding(20)
         }

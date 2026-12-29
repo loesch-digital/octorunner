@@ -98,6 +98,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         }
         services.remoteSyncMonitor.start(container: modelContainer)
         services.diskMonitor.start()
+        services.macHealth.start(container: modelContainer)
         services.storageMaintenance.start(container: modelContainer)
         services.jobFailureMonitor.start(container: modelContainer)
     }
@@ -111,6 +112,7 @@ public final class OctoRunnerAppDelegate: NSObject, NSApplicationDelegate {
         services.healthMonitor.stop()
         services.remoteSyncMonitor.stop()
         services.diskMonitor.stop()
+        services.macHealth.stop()
         services.storageMaintenance.stop()
         services.jobFailureMonitor.stop()
         try? AppAuditEvent.stopped.record(in: modelContainer.mainContext)
@@ -376,6 +378,7 @@ struct OctoRunnerApp: App {
         .environment(services.backgroundMonitoring)
         .environment(services.notifications)
         .environment(services.storageMaintenance)
+        .environment(services.macHealth)
         .environment(\.locale, preferences.language.locale)
         .frame(minWidth: 960, minHeight: 620)
         .background(DashboardCloseButton(shouldClose: appDelegate.shouldCloseDashboard))

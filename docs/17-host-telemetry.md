@@ -1,6 +1,6 @@
 # Host Telemetry
 
-Select **Host Telemetry** in the sidebar to see available local measurements. The view refreshes every 1, 5, or 15 seconds while open. **Refresh telemetry** takes a new measurement. Leaving the view stops its periodic measurements.
+Select **Host Telemetry** in the sidebar to see available local measurements. The host cards refresh every 1, 5, or 15 seconds while open. Mac health uses a separate one-minute interval. **Refresh telemetry** takes a new measurement. Leaving the view stops its periodic measurements.
 
 - **CPU** shows total utilization from two Mach counter readings and the detected performance and efficiency core counts. The first reading needs a second sample before utilization can be calculated. Per-type utilization requires a verified mapping of CPU indices and is unavailable here.
 - **Memory** shows total physical memory, memory in use, and app, wired, and compressed memory from host-wide VM statistics. The card excludes file system caches as a RAM category. An unknown measurement appears as a dash.
@@ -8,6 +8,20 @@ Select **Host Telemetry** in the sidebar to see available local measurements. Th
 - **GitHub API** shows the last rate-limit headers observed by Jobs for the active account, including measurement age and reset time. Switching accounts shows only the selected account's observation. Refresh Jobs to update the measurement. Host Telemetry uses no additional GitHub API requests. Older responses cannot overwrite newer observations.
 
 Queries read system counters, device metadata, and volume capacity. They leave Documents and runner work directories untouched. An unavailable reading stays unknown.
+
+## Mac health
+
+While OctoRunner is running it checks Mac health every minute, including when all windows are closed. The dashboard interval and manual refresh apply to the other host readings. Quitting the app stops Mac health monitoring.
+
+The card shows the physical footprint of the file events service (`fseventsd`), swap used and allocated across the Mac, and the sample time. The footprint comes from the rounded MEM column of `top`. The process inspector shows resident memory instead. An unavailable reading breaks a streak but cannot establish recovery.
+
+In **Settings → Notifications → Mac health**, choose the limit in GB (default 2 GB). Three consecutive readings above it trigger a warning in Host Telemetry. With macOS notifications enabled, the app sends one alert per episode. A reading at or below the limit or a replacement service process rearms the alert. If the warning persists, consider restarting the Mac after jobs finish.
+
+### Leftover runner processes
+
+A process needs ten minutes of observations with no worker for its runner. It must run under your account, have a parent chain back to launchd without a runner, and have an executable or working directory in exactly one managed workspace. Imported runners do not authorize a signal. A failed scan, changed identity or long gap interrupts the observation period. An unobservable process or a shared build service outside the workspace may be absent.
+
+**End…** asks for confirmation. **Automatically end leftover runner processes** is off by default. When enabled it skips confirmation only during a sustained warning with a current reading above the limit. Both paths record intent, recheck eligibility, request SIGTERM for that single process and check for exit for up to two seconds. An unconfirmed exit means the process may still be running. Review the [audit log](16-audit-log.md) for the outcome. The same small PID race as in the process inspector applies.
 
 ## Verification
 

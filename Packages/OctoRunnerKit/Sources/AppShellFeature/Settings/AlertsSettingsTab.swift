@@ -13,6 +13,7 @@ public struct AlertsSettingsTab: View {
     SettingsPage("Notifications", subtitle: "Choose which local events should notify you.") {
       deliveryCard
       eventTriggersCard
+      macHealthCard
     }
     .onDisappear { permissionTask?.cancel() }
   }
@@ -118,6 +119,32 @@ public struct AlertsSettingsTab: View {
       .font(.callout).foregroundStyle(OctoTheme.secondaryText)
     }
     .disabled(!preferences.notificationPolicy.enabled)
+  }
+
+  private var macHealthCard: some View {
+    @Bindable var preferences = preferences
+    return SettingsCard(
+      "Mac health", symbol: "macmini",
+      subtitle: "OctoRunner checks your Mac every minute and warns in Host Telemetry after three consecutive readings above the limit. Monitoring stops when you quit OctoRunner."
+    ) {
+      Stepper(value: $preferences.footprintLimitGB, in: 1...128) {
+        LabeledContent {
+          Text(preferences.footprintLimitGB, format: .number)
+        } label: {
+          Text("fseventsd memory limit (GB)", bundle: .module)
+        }
+      }
+      Toggle(isOn: $preferences.automaticallyEndLeftovers) {
+        Text("Automatically end leftover runner processes", bundle: .module)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Text(
+        "During a memory warning, OctoRunner rechecks processes left in a runner’s work folder after ten idle minutes and asks them to quit without confirmation.",
+        bundle: .module
+      )
+      .fixedSize(horizontal: false, vertical: true)
+      .font(.callout).foregroundStyle(OctoTheme.secondaryText)
+    }
   }
 
   private var notificationBinding: Binding<Bool> {

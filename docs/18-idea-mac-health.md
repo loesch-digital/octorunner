@@ -1,6 +1,6 @@
 # 0.14.0 plan: Mac health and clean-up in Host Telemetry
 
-**Status: planned, awaiting approval to implement (2026-12-29).** Steps 1, 2 and 4 have no external gate. Step 3 waits for one manual experiment, and 0.14.0 may ship without it.
+**Status: implementation in progress (2026-12-29).** Steps 1, 2 and 4 are in the [implementation plan](superpowers/plans/2026-12-29-mac-health.md). The service restart in step 3 awaits the owner's experiment. The [Host Telemetry guide](17-host-telemetry.md#mac-health) describes the controls available before that experiment.
 
 ## Why
 
@@ -60,7 +60,7 @@ A job can still arrive in the last moment ([runner lifecycle](ARCHITECTURE.md#wh
 
 ## 4. End left-over processes automatically
 
-A setting, off by default, ends left-over processes with the same checks and audit entries as in step 2, but without the question. It needs no extra rights.
+During an active warning with a current footprint above the limit, a setting, off by default, ends left-over processes with the same checks and audit entries as in step 2, but without the question. It needs no extra rights.
 
 `fseventsd` is never restarted automatically in 0.14.0. Without a password prompt that needs a privileged helper: a small root service inside the signed app bundle, registered with [`SMAppService.daemon`](https://developer.apple.com/documentation/servicemanagement/smappservice/daemon(plistname:)) and approved once by an administrator in System Settings. It is added in a later release only if the warning really recurs.
 
