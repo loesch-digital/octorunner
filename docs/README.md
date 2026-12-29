@@ -23,3 +23,7 @@
 - [Cache and storage](15-cache-and-storage.md)
 - [Audit log](16-audit-log.md)
 - [Host telemetry](17-host-telemetry.md)
+
+## Release plans
+
+- [0.14.0 · Mac health and clean-up in Host Telemetry](18-idea-mac-health.md)
