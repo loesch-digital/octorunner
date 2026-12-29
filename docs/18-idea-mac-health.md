@@ -1,6 +1,6 @@
 # 0.14.0 plan: Mac health and clean-up in Host Telemetry
 
-**Status: planned, awaiting approval to implement (2026-12-29).** Steps 1 and 2 have no external gate. Step 3 waits for one manual experiment. Step 4 waits for an owner decision.
+**Status: planned, awaiting approval to implement (2026-12-29).** Steps 1, 2 and 4 have no external gate. Step 3 waits for one manual experiment, and 0.14.0 may ship without it.
 
 ## Why
 
@@ -12,7 +12,7 @@ Why `fseventsd` grew here is unknown. A [developer report about macOS 26.7.1](ht
 
 - Host Telemetry also shows the size of `fseventsd`, swap, and left-over processes.
 - A threshold that can be set in the app (proposal: 2 GB for `fseventsd`).
-- Above the threshold the app can clean up, also automatically if chosen.
+- Above the threshold the app can clean up, also automatically if chosen. For `fseventsd` this is limited for now, see step 4.
 - Everything in OctoRunner: no separate daemon or script elsewhere on the Mac.
 
 ## Checked on macOS 27.2
@@ -45,36 +45,36 @@ The list shows name, runner, age and memory. **End…** asks first, then checks 
 
 ## 3. Restart the service on request
 
-**Experiment first.** The owner runs it once by hand in a maintenance window, with runners idle and no backup running:
+**Experiment first.** The owner runs it once by hand before this step is built, with runners idle:
 
 1. Note PID and footprint. Send SIGTERM as administrator. Note whether SIP allows it, and when a new PID appears.
 2. With Xcode open throughout, change files outside Xcode before, during and after the restart. Check that Xcode builds the current contents and Spotlight finds a new file.
-3. If Time Machine is in use, complete a backup afterwards and check that it contains the new file.
 
-Record the result and macOS version here. If the service does not return or a client misses changes, OctoRunner only recommends restarting the Mac. On a macOS major version without a result, it does the same.
+Time Machine is not used on this Mac, so the experiment needs no backup or restore. How Time Machine reacts to the restart stays untested, and the confirmation in the app says so.
+
+Record the result and macOS version here. If the service does not return or a client misses changes, OctoRunner only recommends restarting the Mac. It does the same on a macOS major version without a result, and in 0.14.0 if the experiment is not done in time.
 
 **Then in the app:** above the threshold, **Restart service…** explains the effect and asks for an administrator password. It continues only if no runner that OctoRunner knows is running a job, and otherwise offers to try again later. Right before the signal it checks PID, start time, path and jobs again. It then measures the new process and writes intent and result to the audit log.
 
 A job can still arrive in the last moment ([runner lifecycle](ARCHITECTURE.md#who-controls-a-runner-process)). This is accepted: no runner is stopped, and the job at most sees a short gap in file events. The confirmation says so.
 
-## 4. Clean up automatically
+## 4. End left-over processes automatically
 
-One setting per action, both off by default:
+A setting, off by default, ends left-over processes with the same checks and audit entries as in step 2, but without the question. It needs no extra rights.
 
-- **Left-over processes:** the same checks as in step 2, without the question. Needs no extra rights.
-- **`fseventsd`:** the same checks as in step 3, at most once a day. Without a password prompt this needs a privileged helper: a small root service inside the signed app bundle, registered with [`SMAppService.daemon`](https://developer.apple.com/documentation/servicemanagement/smappservice/daemon(plistname:)) and approved once by an administrator in System Settings. It accepts only calls from OctoRunner, offers only this restart, and checks the target itself.
+`fseventsd` is never restarted automatically in 0.14.0. Without a password prompt that needs a privileged helper: a small root service inside the signed app bundle, registered with [`SMAppService.daemon`](https://developer.apple.com/documentation/servicemanagement/smappservice/daemon(plistname:)) and approved once by an administrator in System Settings. It is added in a later release only if the warning really recurs.
 
-## Questions for the owner
+## Owner decisions (2026-12-29)
 
-1. May automatic ending of left-over processes ship in 0.14.0, off by default? Recommendation: yes.
-2. Is a privileged helper inside OctoRunner acceptable, although it is technically a daemon? It is the only way found to restart `fseventsd` unattended. Recommendation: ship the password version first and add the helper in a later release if the warning really recurs.
-3. If the experiment is not done in time, may 0.14.0 ship without step 3? Recommendation: yes, with the advice to restart the Mac.
-4. When can the experiment run, and is Time Machine used on that Mac?
+- Automatic ending of left-over processes may ship in 0.14.0, off by default.
+- The `fseventsd` restart ships with the administrator password only. A helper comes later, if at all.
+- 0.14.0 may ship without the restart. The app then advises restarting the Mac.
+- The experiment runs before the restart is built, when the runners are idle, and without Time Machine.
 
 ## Verification
 
 - Failing tests first, with injected samples and simulated time: parsing `top` including units and unexpected output, threshold and repeat rules, a replaced service process.
-- Left-over rules: ended parent, same name elsewhere, two matching runners, reused PID, active worker, job arriving during the question. Signals in tests go only to processes the test created.
+- Left-over rules: ended parent, same name elsewhere, two matching runners, reused PID, active worker, job arriving during the question, automatic mode off by default. Signals in tests go only to processes the test created.
 - Service restart: privileged step simulated, with cancelled password, refused signal, service not returning and active job.
 - Check `top` and the password prompt in the signed app, on macOS 15 and the current release.
 - Views in German and English, narrow and wide, with and without values. UI tests on CI only.
