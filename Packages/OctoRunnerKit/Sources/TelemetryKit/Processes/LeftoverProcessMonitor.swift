@@ -6,6 +6,7 @@ public actor LeftoverProcessMonitor {
         let process: RunnerProcessMetadata
         let target: LeftoverTarget
         let since: Double
+        let firstSample: Date
         let lastUptime: Double
         let lastSample: Date
     }
@@ -36,16 +37,15 @@ public actor LeftoverProcessMonitor {
 
         let sample = try backend.leftoverSample()
         let table = Dictionary(grouping: sample.processes, by: \.identity.pid)
-        let workers = sample.processes.filter { $0.executablePath.hasSuffix("/Runner.Worker") }
+        var busy = Set<String>()
+        for process in sample.processes where process.executablePath.hasSuffix("/Runner.Worker") {
+            // A linked executable can hide the installation it was launched from.
+            guard let root = RunnerProcessTree.runnerRoot(process.executablePath),
+                  folders.contains(where: { $0.runner.rootPath == root }) else { return [] }
+            busy.insert(root)
+        }
         let idle = folders.filter { target in
-            guard target.managed, !workers.contains(where: { $0.executablePath.hasPrefix(target.runner.rootPath + "/") }) else {
-                return false
-            }
-            return !folders.contains { other in
-                guard other.runner.id != target.runner.id else { return false }
-                return other.runner.rootPath == target.runner.rootPath || other.workPath == target.workPath
-                    || other.workPath.hasPrefix(target.workPath + "/") || target.workPath.hasPrefix(other.workPath + "/")
-            }
+            target.managed && !busy.contains(target.runner.rootPath) && !target.overlapsAnotherRunner(in: folders)
         }
         guard !idle.isEmpty else { return [] }
         var result: [InspectedRunnerProcess] = []
@@ -58,12 +58,14 @@ public actor LeftoverProcessMonitor {
                   folders.count(where: { $0.contains(process.executablePath, cwd) }) == 1 else { continue }
             let prior = previous[process.identity]
             var since = sample.uptime
+            var firstSample = sample.sampledAt
             if let prior, prior.target == target, prior.process.hasSameIdentityAndLocation(as: process),
                (0...120).contains(sample.uptime - prior.lastUptime),
                (0...120).contains(sample.sampledAt.timeIntervalSince(prior.lastSample)) {
                 since = prior.since
+                firstSample = prior.firstSample
             }
-            next[process.identity] = Observation(process: process, target: target, since: since,
+            next[process.identity] = Observation(process: process, target: target, since: since, firstSample: firstSample,
                                                  lastUptime: sample.uptime, lastSample: sample.sampledAt)
             if sample.uptime - since >= 600 {
                 result.append(InspectedRunnerProcess(runner: target.runner, metadata: process,
@@ -104,8 +106,16 @@ public actor LeftoverProcessMonitor {
 
     public func terminate(_ process: InspectedRunnerProcess, targets: [LeftoverTarget]) async throws -> Bool {
         let fresh = try snapshot(targets: targets)
+        let folders = targets.compactMap(resolved)
         guard let match = fresh.first(where: { $0.id == process.id }), match.runner == process.runner,
-              match.metadata.hasSameIdentityAndLocation(as: process.metadata) else {
+              match.metadata.hasSameIdentityAndLocation(as: process.metadata),
+              let evidence = observed[process.id], process.sampledAt >= evidence.firstSample,
+              folders.count == targets.count, folders.contains(evidence.target),
+              !evidence.target.overlapsAnotherRunner(in: folders),
+              let cwd = backend.workingDirectory(of: match.metadata), cwd.hasPrefix("/"),
+              evidence.target.contains(match.metadata.executablePath, cwd),
+              folders.count(where: { $0.contains(match.metadata.executablePath, cwd) }) == 1 else {
+            observed.removeValue(forKey: process.id)
             throw RunnerProcessError.changedOrUnattributed
         }
         try Task.checkCancellation()
@@ -121,6 +131,17 @@ public actor LeftoverProcessMonitor {
 }
 
 private extension LeftoverTarget {
+    func overlapsAnotherRunner(in folders: [LeftoverTarget]) -> Bool {
+        folders.contains { other in
+            guard other.runner.id != runner.id else { return false }
+            return other.runner.rootPath == runner.rootPath || overlaps(other.runner.rootPath) || overlaps(other.workPath)
+        }
+    }
+
+    private func overlaps(_ path: String) -> Bool {
+        path == workPath || path.hasPrefix(workPath + "/") || workPath.hasPrefix(path + "/")
+    }
+
     func contains(_ executable: String, _ directory: String) -> Bool {
         executable.hasPrefix(workPath + "/") || directory == workPath || directory.hasPrefix(workPath + "/")
     }

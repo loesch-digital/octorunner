@@ -60,6 +60,38 @@ struct LeftoverProcessTests {
         }
     }
 
+    @Test(arguments: ["/workspaces/build/imported", "/workspaces/build", "/workspaces"])
+    func overlappingInstallation(root: String) async throws {
+        let backend = backend()
+        let monitor = LeftoverProcessMonitor(backend: backend, userID: 501)
+        let imported = RunnerProcessTarget(id: UUID(), name: "Imported", rootPath: root)
+        let managed = LeftoverTarget(runner: runner, workPath: "/workspaces/build", managed: true)
+        let other = LeftoverTarget(runner: imported, workPath: "/external/builds", managed: false)
+        let rows = [process(path: managed.workPath + "/imported/bin/helper"), process(13),
+                    process(14, path: root + "/bin/Runner.Worker")]
+        for minute in 0...10 {
+            backend.update(rows, at: 10 + Double(minute * 60), cwd: [12: "/tmp", 13: managed.workPath + "/imported"])
+            let candidates = try await monitor.snapshot(targets: [managed, other])
+            #expect(candidates.isEmpty)
+        }
+    }
+
+    @Test func staleConfirmationAfterWorkspaceMove() async throws {
+        let backend = backend()
+        backend.exits.withLock { $0 = true }
+        let monitor = LeftoverProcessMonitor(backend: backend, userID: 501)
+        let selected = try await ready(monitor, backend)
+        let moved = LeftoverTarget(runner: runner, workPath: "/external/builds", managed: true)
+        for minute in 1...11 {
+            backend.update([process()], at: 610 + Double(minute * 60), cwd: [12: moved.workPath])
+            _ = try await monitor.snapshot(targets: [moved])
+        }
+        await #expect(throws: RunnerProcessError.self) {
+            try await monitor.terminate(selected, targets: [moved])
+        }
+        #expect(backend.signalled.isEmpty)
+    }
+
     private func ready(_ monitor: LeftoverProcessMonitor, _ backend: LeftoverFixture) async throws -> InspectedRunnerProcess {
         for minute in 0..<10 {
             backend.update([process()], at: 10 + Double(minute * 60), cwd: [12: work])
@@ -101,7 +133,9 @@ struct LeftoverProcessTests {
 
     @Test func confirmationRechecks() async throws {
         let worker = process(40, path: "/fixture/bin.1.2.3/Runner.Worker")
-        for changed in [[process(start: 101)], [process(parent: 29)], [process(), worker], [process(uid: 502)]] {
+        let unresolvedWorker = process(41, path: "/outside/bin/Runner.Worker")
+        for changed in [[process(start: 101)], [process(parent: 29)], [process(), worker],
+                        [process(), unresolvedWorker], [process(uid: 502)]] {
             let backend = backend()
             let monitor = LeftoverProcessMonitor(backend: backend, userID: 501)
             let selected = try await ready(monitor, backend)
@@ -113,6 +147,18 @@ struct LeftoverProcessTests {
             backend.update([process()], at: 612, cwd: [12: work])
             #expect(try await monitor.snapshot(targets: [target]).isEmpty)
         }
+    }
+
+    @Test func workingDirectoryChangesImmediatelyBeforeSignal() async throws {
+        let backend = backend()
+        backend.exits.withLock { $0 = true }
+        let monitor = LeftoverProcessMonitor(backend: backend, userID: 501)
+        let selected = try await ready(monitor, backend)
+        backend.nextDirectory.withLock { $0 = "/tmp" }
+        await #expect(throws: RunnerProcessError.self) {
+            try await monitor.terminate(selected, targets: [target])
+        }
+        #expect(backend.signalled.isEmpty)
     }
 
     @Test(arguments: [true, false])
@@ -154,6 +200,7 @@ private final class LeftoverFixture: LeftoverProcessBackend {
     private let directories = Mutex<[Int32: String]>([:])
     let exits = Mutex(false)
     let unavailable = Mutex(false)
+    let nextDirectory = Mutex<String?>(nil)
     var signalled: [ProcessIdentity] { inspector.signalled }
 
     func update(_ rows: [RunnerProcessMetadata], at uptime: Double, cwd: [Int32: String]) {
@@ -167,7 +214,16 @@ private final class LeftoverFixture: LeftoverProcessBackend {
         return try sample()
     }
     func requestTermination(of process: RunnerProcessMetadata) throws { try inspector.requestTermination(of: process) }
-    func workingDirectory(of process: RunnerProcessMetadata) -> String? { directories.withLock { $0[process.identity.pid] } }
+    func workingDirectory(of process: RunnerProcessMetadata) -> String? {
+        let replacement = nextDirectory.withLock { value in
+            defer { value = nil }
+            return value
+        }
+        return directories.withLock { table in
+            defer { if let replacement { table[process.identity.pid] = replacement } }
+            return table[process.identity.pid]
+        }
+    }
     func hasExited(_ identity: ProcessIdentity) -> Bool { exits.withLock { $0 } }
     func canonicalPath(_ path: String) -> String? { path.hasSuffix("/") ? String(path.dropLast()) : path }
 }
