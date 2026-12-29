@@ -18,6 +18,17 @@ public final class MacHealthMonitor {
     private(set) var scanFailed = false
     private(set) var isEnding = false
     private(set) var outcome: LeftoverOutcome?
+    private(set) var restartResult: ServiceRestartResult?
+    private(set) var restarting = false
+    private let osMajor: () -> Int
+    private let requestRestart: @MainActor (ProcessIdentity) async -> ServiceRestartResult
+    private let waitForService: @MainActor () async -> Void
+
+    var restartTarget: ProcessIdentity? {
+        guard osMajor() == 27, !stopped, let bytes = latest?.footprintBytes,
+              bytes > UInt64(preferences.footprintLimitGB) * 1_000_000_000 else { return nil }
+        return latest?.identity
+    }
 
     private let preferences: AppPreferencesStore
     private let notifications: AppNotificationsController
@@ -41,14 +52,23 @@ public final class MacHealthMonitor {
             candidates: { try await monitor.snapshot(targets: $0) },
             terminate: { try await monitor.terminate($0, targets: $1) },
             fetchRunners: { throw CocoaError(.fileReadUnknown) },
-            audit: { _ in throw CocoaError(.fileWriteUnknown) })
+            audit: { _ in throw CocoaError(.fileWriteUnknown) },
+            osMajor: { ProcessInfo.processInfo.operatingSystemVersion.majorVersion },
+            requestRestart: { await ServiceRestart.request($0) },
+            waitForService: { try? await Task.sleep(for: .milliseconds(500)) })
     }
 
     init(preferences: AppPreferencesStore, notifications: AppNotificationsController,
          sample: @escaping @MainActor () async -> MacHealthSample,
          candidates: @escaping @MainActor ([LeftoverTarget]) async throws -> [InspectedRunnerProcess],
          terminate: @escaping @MainActor (InspectedRunnerProcess, [LeftoverTarget]) async throws -> Bool,
-         fetchRunners: @escaping () throws -> [RunnerEntity], audit: @escaping (AuditLogEntity) throws -> Void) {
+         fetchRunners: @escaping () throws -> [RunnerEntity], audit: @escaping (AuditLogEntity) throws -> Void,
+         osMajor: @escaping () -> Int,
+         requestRestart: @escaping @MainActor (ProcessIdentity) async -> ServiceRestartResult,
+         waitForService: @escaping @MainActor () async -> Void) {
+        self.osMajor = osMajor
+        self.requestRestart = requestRestart
+        self.waitForService = waitForService
         self.preferences = preferences
         self.notifications = notifications
         self.sample = sample
@@ -84,10 +104,16 @@ public final class MacHealthMonitor {
     }
 
     func refresh() async {
-        guard !refreshing, !stopped, !isEnding, !Task.isCancelled else { return }
+        guard !restarting, !refreshing, !stopped, !isEnding, !Task.isCancelled else { return }
         refreshing = true
         defer { refreshing = false }
         let reading = await sample()
+        await observe(reading)
+        guard !stopped, !Task.isCancelled, !isEnding, !restarting else { return }
+        await scanLeftovers(reading)
+    }
+
+    private func observe(_ reading: MacHealthSample) async {
         guard !stopped, !Task.isCancelled else { return }
         latest = reading
         let threshold = UInt64(preferences.footprintLimitGB) * 1_000_000_000
@@ -102,7 +128,9 @@ public final class MacHealthMonitor {
         if let pendingAlert, reading.identity != nil, reading.footprintBytes != nil, await notifications.publish(pendingAlert) {
             self.pendingAlert = nil
         }
-        guard !stopped, !Task.isCancelled, !isEnding else { return }
+    }
+
+    private func scanLeftovers(_ reading: MacHealthSample) async {
         do {
             let found = try await candidates(targets())
             guard !stopped, !Task.isCancelled, !isEnding else { return }
@@ -121,12 +149,58 @@ public final class MacHealthMonitor {
         }
     }
 
+    func restartService(_ expected: ProcessIdentity) async {
+        guard !stopped, !Task.isCancelled, !restarting, !refreshing, !isEnding else {
+            restartResult = .busy
+            return
+        }
+        guard restartTarget == expected else { restartResult = .changed; return }
+        restarting = true
+        restartResult = nil
+        defer { restarting = false }
+        let fresh = await sample()
+        latest = fresh
+        guard !stopped, !Task.isCancelled, restartTarget == expected else {
+            restartResult = .changed
+            return
+        }
+        do {
+            guard try fetchRunners().allSatisfy({
+                ($0.status == .idle || $0.status == .offline) && $0.currentJobName == nil
+            }) else { restartResult = .busy; return }
+        } catch { restartResult = .failed; return }
+
+        let detail = "fseventsd PID \(expected.pid), start \(expected.startSeconds).\(expected.startMicroseconds), \(fresh.footprintBytes ?? 0) bytes."
+        do {
+            try audit(AuditLogEntity(category: .system, severity: .warning,
+                title: "Service restart requested", summary: detail))
+            var result = await requestRestart(expected)
+            var summary = detail
+            if result == .sent {
+                result = .unverified
+                for _ in 0..<10 {
+                    await waitForService()
+                    let reading = await sample()
+                    latest = reading
+                    guard let next = reading.identity, next != expected, let bytes = reading.footprintBytes else { continue }
+                    summary += " New PID \(next.pid), \(bytes) bytes."
+                    result = .restarted
+                    if !stopped { await observe(reading) }
+                    break
+                }
+            }
+            try audit(AuditLogEntity(category: .system, severity: .warning,
+                title: "Service restart: \(result.rawValue)", summary: summary))
+            restartResult = result
+        } catch { restartResult = .auditFailed }
+    }
+
     func end(_ process: InspectedRunnerProcess) async {
         await end(process, automatic: false)
     }
 
     private func end(_ process: InspectedRunnerProcess, automatic: Bool) async {
-        guard !stopped, !Task.isCancelled, !isEnding,
+        guard !restarting, !stopped, !Task.isCancelled, !isEnding,
               leftovers.contains(where: { $0.id == process.id && $0.runner == process.runner }) else { return }
         isEnding = true
         defer { isEnding = false }

@@ -41,6 +41,9 @@ struct MacHealthViewTests {
                         latest: populated ? sample : nil, warningActive: populated,
                         leftovers: populated ? [process] : [], scanFailed: !populated,
                         isEnding: false, outcome: populated ? .stillRunning : nil,
+                        restartTarget: populated ? sample.identity : nil,
+                        restartResult: populated ? .busy : nil,
+                        restart: { _ in Issue.record("Rendering must not restart the service") },
                         end: { _ in Issue.record("Rendering must not end a process") }
                     )
                     let host = NSHostingView(rootView: card

@@ -17,6 +17,14 @@ The card shows the physical footprint of the file events service (`fseventsd`), 
 
 In **Settings → Notifications → Mac health**, choose the limit in GB (default 2 GB). Three consecutive readings above it trigger a warning in Host Telemetry. With macOS notifications enabled, the app sends one alert per episode. A reading at or below the limit or a replacement service process rearms the alert. If the warning persists, consider restarting the Mac after jobs finish.
 
+### Restarting the file events service
+
+On macOS 27, a current measurement above the limit enables **Restart service…**. Wait for jobs to finish. Confirm the brief interruption in file events and authenticate in the macOS administrator dialog. Time Machine behavior during the interruption is untested. A job starting at the last moment could miss events.
+
+OctoRunner remeasures the process and checks every registered runner before requesting authorization. After authorization the command checks the PID, start time to the second, root ownership and executable path again, and refuses to proceed if a runner worker or Xcode build is running. It sends SIGTERM once to that PID. OctoRunner checks for a replacement with a readable footprint and records the request and outcome in the audit log. A job or PID can still change between the checks and the signal.
+
+On other macOS major versions or if recovery cannot be verified, consider restarting the Mac once jobs finish. The automatic cleanup setting applies only to leftover runner processes.
+
 ### Leftover runner processes
 
 A process needs ten minutes of observations with no worker for its runner. It must run under your account, have a parent chain back to launchd without a runner, and have an executable or working directory in exactly one managed workspace. Imported runners do not authorize a signal. A failed scan, changed identity or long gap interrupts the observation period. An unobservable process or a shared build service outside the workspace may be absent.

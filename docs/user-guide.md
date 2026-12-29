@@ -71,7 +71,7 @@ When a job requests the `self-hosted` label and is queued without an assigned ru
 
 Open **Host Telemetry** in the sidebar for CPU, memory, storage, and I/O measurements, plus the last observed GitHub API rate limit. Choose a sampling interval or refresh manually. When a runner process is available, inspect its resource usage and uptime. The process inspector asks for confirmation before terminating an identified process.
 
-[Mac health](17-host-telemetry.md#mac-health) checks file service memory, swap and leftover runner processes every minute while the app runs. Set the warning limit and optional automatic clean-up in **Settings → Notifications → Mac health**. Automatic clean-up starts off and applies only to verified leftover processes during a memory warning.
+[Mac health](17-host-telemetry.md#mac-health) checks file service memory, swap and leftover runner processes every minute while the app runs. Set the warning limit and optional automatic clean-up in **Settings → Notifications → Mac health**. Automatic clean-up starts off and applies only to verified leftover processes during a memory warning. On macOS 27, **Restart service…** is available above the memory limit. It requires confirmation and administrator authorization each time.
 
 ## Audit Log
 

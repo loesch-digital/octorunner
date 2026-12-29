@@ -1,6 +1,198 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "Restart service…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dienst neu starten …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart service…"
+            }
+          }
+        }
+      },
+      "Restart fseventsd?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd neu starten?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart fseventsd?"
+            }
+          }
+        }
+      },
+      "Restart fseventsd": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd neu starten"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart fseventsd"
+            }
+          }
+        }
+      },
+      "macOS will ask for administrator permission. File events can briefly stop, including for a job that starts now. Time Machine is untested. Keep the Mac idle until the service returns.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "macOS fragt nach Administratorrechten. Dateiereignisse können kurz ausbleiben, auch für einen jetzt startenden Job. Time Machine wurde nicht getestet. Warte mit neuen Jobs, bis der Dienst wieder läuft."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "macOS will ask for administrator permission. File events can briefly stop, including for a job that starts now. Time Machine is untested. Keep the Mac idle until the service returns."
+            }
+          }
+        }
+      },
+      "Waiting for authorization or service recovery…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Warten auf Freigabe oder Rückkehr des Dienstes …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Waiting for authorization or service recovery…"
+            }
+          }
+        }
+      },
+      "fseventsd restarted. The new measurement is shown below.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd wurde neu gestartet. Unten steht der neue Messwert."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd restarted. The new measurement is shown below."
+            }
+          }
+        }
+      },
+      "A runner or build may be active. Try again when all jobs finish.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ein Runner oder Build könnte aktiv sein. Versuche es erneut, wenn alle Jobs beendet sind."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "A runner or build may be active. Try again when all jobs finish."
+            }
+          }
+        }
+      },
+      "The process or reading changed. Check the latest measurement.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Prozess oder Messwert hat sich geändert. Prüfe die aktuelle Messung."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The process or reading changed. Check the latest measurement."
+            }
+          }
+        }
+      },
+      "Authorization was cancelled.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die Freigabe wurde abgebrochen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Authorization was cancelled."
+            }
+          }
+        }
+      },
+      "Could not verify a replacement service. Check the next measurement before retrying. Consider restarting your Mac.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der neue Dienst ließ sich nicht bestätigen. Prüfe vor einem weiteren Versuch den nächsten Messwert. Erwäge einen Neustart des Mac."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Could not verify a replacement service. Check the next measurement before retrying. Consider restarting your Mac."
+            }
+          }
+        }
+      },
+      "Could not save the audit entry. Check the log and the service before retrying.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Protokolleintrag konnte nicht gespeichert werden. Prüfe vor einem weiteren Versuch das Protokoll und den Dienst."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Could not save the audit entry. Check the log and the service before retrying."
+            }
+          }
+        }
+      },
+      "The restart request failed. Consider restarting your Mac when jobs finish.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Neustart ist fehlgeschlagen. Erwäge nach Abschluss der Jobs einen Neustart des Mac."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The restart request failed. Consider restarting your Mac when jobs finish."
+            }
+          }
+        }
+      },
       "Also the limit for the notification about low disk space.": {
         "localizations": {
           "de": {

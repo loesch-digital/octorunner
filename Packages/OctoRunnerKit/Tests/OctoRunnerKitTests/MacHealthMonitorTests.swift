@@ -7,6 +7,90 @@ import Testing
 
 @MainActor
 struct MacHealthMonitorTests {
+    @Test func onlyTestedReleaseAndHighReadingAllowConfirmation() async throws {
+        let f = try HealthFixture()
+        defer { f.clean() }
+        f.major = 15
+        await f.monitor.refresh()
+        #expect(f.monitor.restartTarget == nil)
+        f.major = 27
+        f.bytes = 2_000_000_000
+        await f.monitor.refresh()
+        #expect(f.monitor.restartTarget == nil)
+        f.bytes = 3_000_000_000
+        await f.monitor.refresh()
+        let id = try #require(f.monitor.restartTarget)
+        f.runner.status = .busy
+        await f.monitor.restartService(id)
+        #expect(f.monitor.restartResult == .busy)
+        f.runner.status = .idle
+        f.runner.currentJobName = "test"
+        await f.monitor.restartService(id)
+        #expect(f.requests == 0)
+        f.runner.currentJobName = nil
+        f.servicePID += 1
+        await f.monitor.restartService(id)
+        #expect(f.requests == 0)
+        #expect(f.monitor.restartResult == .changed)
+    }
+
+    @Test func aJobArrivingDuringTheFreshSampleBlocksAuthorization() async throws {
+        let f = try HealthFixture()
+        defer { f.clean() }
+        await f.monitor.refresh()
+        let id = try #require(f.monitor.restartTarget)
+        f.onSample = { [unowned f] in f.runner.status = .busy }
+        await f.monitor.restartService(id)
+        #expect(f.requests == 0)
+        #expect(f.monitor.restartResult == .busy)
+    }
+
+    @Test func aMissingReplacementClearsTheStaleConfirmationTarget() async throws {
+        let f = try HealthFixture()
+        defer { f.clean() }
+        f.response = .unverified
+        await f.monitor.refresh()
+        let id = try #require(f.monitor.restartTarget)
+        await f.monitor.restartService(id)
+        #expect(f.monitor.latest?.identity == nil)
+        #expect(f.monitor.restartTarget == nil)
+        #expect(f.monitor.restartResult == .unverified)
+    }
+
+    @Test func restartRequiresAuditAndFreshHighReading() async throws {
+        let f = try HealthFixture()
+        defer { f.clean() }
+        await f.monitor.refresh()
+        let id = try #require(f.monitor.restartTarget)
+        f.failAudit = true
+        await f.monitor.restartService(id)
+        #expect(f.monitor.restartResult == .auditFailed)
+        f.failAudit = false
+        f.bytes = nil
+        await f.monitor.restartService(id)
+        #expect(f.requests == 0)
+    }
+
+    @Test func simulatedRestartReportsOnlyMeasuredRecovery() async throws {
+        for result in [ServiceRestartResult.cancelled, .failed, .busy, .unverified, .restarted] {
+            let f = try HealthFixture()
+            defer { f.clean() }
+            f.response = result
+            for _ in 0..<3 { await f.monitor.refresh() }
+            #expect(f.requests == 0)
+            let id = try #require(f.monitor.restartTarget)
+            await f.monitor.restartService(id)
+            #expect(f.requests == 1)
+            #expect(f.records.count == 2)
+            #expect(f.monitor.restartResult == result)
+            if result == .restarted {
+                #expect(f.monitor.latest?.identity?.pid == 22)
+                #expect(!f.monitor.warningActive)
+                #expect(f.records.last?.summary.contains("22") == true)
+            }
+        }
+    }
+
     @Test func preferencesPersistWithSafeDefaults() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -132,6 +216,11 @@ private final class HealthFixture {
         workDirectory: AppIdentity.managedRunnersDirectory.appending(path: "fixture/_work"), executionMode: .direct)
     var records: [AuditLogEntity] = []
     var pid: Int32 = 42
+    var major = 27
+    var onSample: (() -> Void)?
+    var requests = 0
+    var response = ServiceRestartResult.failed
+    var servicePID: Int32 = 21
     var bytes: UInt64? = 3_000_000_000
     var stopDuringExit = false
     var signals = 0
@@ -156,8 +245,9 @@ private final class HealthFixture {
     lazy var monitor: MacHealthMonitor = MacHealthMonitor(preferences: preferences,
         notifications: AppNotificationsController(preferences: preferences, client: client),
         sample: { [unowned self] in
+            onSample?()
             now.addTimeInterval(60)
-            return MacHealthSample(sampledAt: now, identity: .init(pid: 21, startSeconds: 10, startMicroseconds: 1),
+            return MacHealthSample(sampledAt: now, identity: servicePID == 0 ? nil : .init(pid: servicePID, startSeconds: 10, startMicroseconds: 1),
                 footprintBytes: bytes, swapUsedBytes: nil, swapTotalBytes: nil)
         },
         candidates: { [unowned self] _ in [process] },
@@ -170,7 +260,14 @@ private final class HealthFixture {
         audit: { [unowned self] event in
             if failAudit { throw CocoaError(.fileWriteUnknown) }
             records.append(event)
-        })
+        },
+        osMajor: { [unowned self] in major },
+        requestRestart: { [unowned self] _ in
+            requests += 1
+            if response == .unverified { servicePID = 0; bytes = nil }
+            if response == .restarted { servicePID += 1; bytes = 5_000_000 }
+            return response == .unverified || response == .restarted ? .sent : response
+        }, waitForService: {})
 }
 
 private actor HealthNotificationClient: AppNotificationClient {

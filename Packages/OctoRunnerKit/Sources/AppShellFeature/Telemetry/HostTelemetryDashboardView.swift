@@ -37,7 +37,10 @@ public struct HostTelemetryDashboardView: View {
                     MacHealthCard(
                         latest: monitor.latest, warningActive: monitor.warningActive,
                         leftovers: monitor.leftovers, scanFailed: monitor.scanFailed,
-                        isEnding: monitor.isEnding, outcome: monitor.outcome
+                        isEnding: monitor.isEnding || monitor.restarting, outcome: monitor.outcome,
+                        restartTarget: monitor.restartTarget,
+                        restartResult: monitor.restarting ? .sent : monitor.restartResult,
+                        restart: { target in Task { await monitor.restartService(target) } }
                     ) { process in
                         Task { await monitor.end(process) }
                     }

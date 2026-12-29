@@ -6,6 +6,56 @@ struct MacHealthTests {
     private let service = ProcessIdentity(pid: 42, startSeconds: 100, startMicroseconds: 1)
     private let replacement = ProcessIdentity(pid: 42, startSeconds: 100, startMicroseconds: 2)
 
+    @Test func privilegedRequestHasOneFixedTargetAndRechecksAfterAuthorization() throws {
+        for pid: Int32 in [-1, 0, 1] {
+            #expect(ServiceRestart.script(for: .init(pid: pid, startSeconds: 100, startMicroseconds: 1)) == nil)
+        }
+        let script = try #require(ServiceRestart.script(for: service))
+        #expect(script.contains("with administrator privileges"))
+        #expect(script.contains("/bin/kill -TERM 42"))
+        #expect(script.contains("/bin/ps -p 42"))
+        #expect(script.contains("Runner"))
+        #expect(script.contains("xcodebuild"))
+        #expect(script.contains(SystemMacHealthSampler.servicePath))
+    }
+
+    @Test func authorizationScriptParsesAndRechecksIdleStateWithoutPrivileges() throws {
+        let source = try #require(ServiceRestart.script(for: service))
+        // Compile only. Exercise the guard separately with fixture data and no signal command.
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).appendingPathExtension("scpt")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let compiler = Process()
+        compiler.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
+        compiler.arguments = ["-o", temp.path, "-e", source]
+        try compiler.run()
+        compiler.waitUntilExit()
+        #expect(compiler.terminationStatus == 0)
+        let command = try #require(source.components(separatedBy: "do shell script \"").last?
+            .components(separatedBy: "\" with administrator privileges").first)
+            .replacingOccurrences(of: "\\\"", with: "\"")
+        let path = SystemMacHealthSampler.servicePath
+        for (uid, workers, expected) in [(0, 0, "busy"), (501, 1, "changed"), (0, 1, "sent")] {
+            let mock = command.components(separatedBy: "; ").map { part in
+                if part.hasPrefix("start=") { return "start='Thu Jan  1 00:01:40 1970'" }
+                if part.hasPrefix("current=") { return "current='Thu Jan  1 00:01:40 1970    \(uid) \(path)'" }
+                if part.hasPrefix("/usr/bin/pgrep") { return "(exit \(workers)) && { echo busy" }
+                if part.hasPrefix("/bin/kill") { return ":" }
+                return part
+            }.joined(separator: "; ")
+            try #require(!mock.contains("/bin/kill") && !mock.contains("osascript"))
+            let shell = Process()
+            shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+            shell.arguments = ["-c", mock]
+            let output = Pipe()
+            shell.standardOutput = output
+            try shell.run()
+            shell.waitUntilExit()
+            #expect(shell.terminationStatus == 0)
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            #expect(String(decoding: data, as: UTF8.self) == expected + "\n")
+        }
+    }
+
     @Test("top MEM uses binary units and a PID-specific row")
     func topUnits() {
         for (value, bytes): (String, UInt64) in [

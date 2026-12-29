@@ -9,7 +9,13 @@ struct MacHealthCard: View {
     let scanFailed: Bool
     let isEnding: Bool
     let outcome: LeftoverOutcome?
+    let restartTarget: ProcessIdentity?
+    let restartResult: ServiceRestartResult?
+    let restart: (ProcessIdentity) -> Void
     let end: (InspectedRunnerProcess) -> Void
+
+    @State private var restartConfirmation: ProcessIdentity?
+    @State private var confirmingRestart = false
 
     @State private var detail: InspectedRunnerProcess?
     @State private var confirmation: InspectedRunnerProcess?
@@ -19,11 +25,27 @@ struct MacHealthCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Label { Text("Mac health", bundle: .module) } icon: { Image(systemName: "macmini") }
                 .font(.headline).accessibilityAddTraits(.isHeader)
-            if warningActive {
+            if let restartTarget {
+                Button {
+                    restartConfirmation = restartTarget
+                    confirmingRestart = true
+                } label: { Text("Restart service…", bundle: .module) }
+                .disabled(isEnding)
+                .alert(Text("Restart fseventsd?", bundle: .module), isPresented: $confirmingRestart,
+                       presenting: restartConfirmation) { target in
+                    Button(role: .destructive) { restart(target) } label: { Text("Restart fseventsd", bundle: .module) }
+                    Button(role: .cancel) {} label: { Text("Cancel", bundle: .module) }
+                } message: { _ in
+                    Text("macOS will ask for administrator permission. File events can briefly stop, including for a job that starts now. Time Machine is untested. Keep the Mac idle until the service returns.", bundle: .module)
+                }
+            } else if warningActive {
                 Label {
                     Text("fseventsd exceeded the memory limit three times in a row. Consider restarting your Mac.", bundle: .module)
                 } icon: { Image(systemName: "exclamationmark.triangle") }
                 .foregroundStyle(OctoTheme.warningOrange)
+            }
+            if let restartResult {
+                restartStatus(restartResult)
             }
             Divider()
             measurement("fseventsd memory footprint", bytes: latest?.footprintBytes)
@@ -68,6 +90,28 @@ struct MacHealthCard: View {
             Button(role: .cancel) {} label: { Text("Cancel", bundle: .module) }
         } message: { process in
             Text("Ask \(process.name) (PID \(String(process.id.pid))) on \(process.runner.name) to quit? OctoRunner will recheck the process and runner before sending SIGTERM.", bundle: .module)
+        }
+    }
+
+    @ViewBuilder
+    private func restartStatus(_ result: ServiceRestartResult) -> some View {
+        switch result {
+        case .sent:
+            Text("Waiting for authorization or service recovery…", bundle: .module)
+        case .restarted:
+            Text("fseventsd restarted. The new measurement is shown below.", bundle: .module)
+        case .busy:
+            Text("A runner or build may be active. Try again when all jobs finish.", bundle: .module)
+        case .changed:
+            Text("The process or reading changed. Check the latest measurement.", bundle: .module)
+        case .cancelled:
+            Text("Authorization was cancelled.", bundle: .module)
+        case .unverified:
+            Text("Could not verify a replacement service. Check the next measurement before retrying. Consider restarting your Mac.", bundle: .module)
+        case .auditFailed:
+            Text("Could not save the audit entry. Check the log and the service before retrying.", bundle: .module)
+        case .failed:
+            Text("The restart request failed. Consider restarting your Mac when jobs finish.", bundle: .module)
         }
     }
 

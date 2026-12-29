@@ -1,6 +1,6 @@
 # 0.14.0 plan: Mac health and clean-up in Host Telemetry
 
-**Status: implementation in progress (2026-12-29).** Steps 1, 2 and 4 are in the [implementation plan](superpowers/plans/2026-12-29-mac-health.md). The service restart in step 3 awaits the owner's experiment. The [Host Telemetry guide](17-host-telemetry.md#mac-health) describes the controls available before that experiment.
+**Status: implementation in progress (2026-12-29).** All four steps are in the [implementation plan](superpowers/plans/2026-12-29-mac-health.md). The owner verified the manual service restart on macOS 27.2 (step 3). The [Host Telemetry guide](17-host-telemetry.md#mac-health) describes the controls and version checks.
 
 ## Why
 
@@ -23,7 +23,7 @@ Why `fseventsd` grew here is unknown. A [developer report about macOS 26.7.1](ht
 | Can a regular user read it? | `proc_pidinfo` and `proc_pid_rusage` fail with `EPERM`, because the service belongs to root. `/usr/bin/top -l 1 -pid <pid> -stats pid,mem` works without extra rights and took 0.5 s on a busy Mac. PID, path and start time are readable directly. | Run `top` with fixed arguments and no shell. Its output is rounded text, so test the parser. |
 | Swap? | `sysctlbyname("vm.swapusage")` works. | Show it for the whole Mac. It does not name a culprit. |
 | Does the service come back? | Its launchd job has `KeepAlive`. | launchd should start it again. The experiment confirms it. |
-| How can it be restarted? | Ending it needs root. Since macOS 14.4 `launchctl kickstart -k` is refused for critical system processes, and [Apple recommends `kill`](https://developer.apple.com/documentation/macos-release-notes/macos-14_4-release-notes). | Send SIGTERM to the verified PID. Not tried yet. |
+| How can it be restarted? | Ending it needs root. Since macOS 14.4 `launchctl kickstart -k` is refused for critical system processes, and [Apple recommends `kill`](https://developer.apple.com/documentation/macos-release-notes/macos-14_4-release-notes). | Send SIGTERM to the verified PID. Verified manually on macOS 27.2. |
 
 ## 1. Measure and warn
 
@@ -45,16 +45,20 @@ The list shows name, runner, age and memory. **End…** asks first, then checks 
 
 ## 3. Restart the service on request
 
-**Experiment first.** The owner runs it once by hand before this step is built, with runners idle:
+**Experiment completed on macOS 27.2 (2026-12-29).** With runners idle, the owner sent SIGTERM as administrator. The system accepted it and a new PID appeared by the second poll (roughly 0.1 seconds between checks). The footprint went from 5,184 KiB to 3,296 KiB after 18 seconds. The initial reading was below the warning threshold, so this checks service recovery only.
+
+Xcode stayed open. The owner built and ran the test project after each external edit. Runs printed 1 before the signal, 2 immediately after the signal and 3 after recovery. Spotlight found each of the three corresponding new files. Time Machine and the signed app's authorization prompt remain untested.
+
+**Procedure for each new macOS major version**, with runners idle:
 
 1. Note PID and footprint. Send SIGTERM as administrator. Note whether SIP allows it, and when a new PID appears.
 2. With Xcode open throughout, change files outside Xcode before, during and after the restart. Check that Xcode builds the current contents and Spotlight finds a new file.
 
 Time Machine is not used on this Mac, so the experiment needs no backup or restore. How Time Machine reacts to the restart stays untested, and the confirmation in the app says so.
 
-Record the result and macOS version here. If the service does not return or a client misses changes, OctoRunner only recommends restarting the Mac. It does the same on a macOS major version without a result, and in 0.14.0 if the experiment is not done in time.
+If the service does not return or a client misses changes, offer only the Mac restart advice on that major version. Keep this fallback for untested major versions.
 
-**Then in the app:** above the threshold, **Restart service…** explains the effect and asks for an administrator password. It continues only if no runner that OctoRunner knows is running a job, and otherwise offers to try again later. Right before the signal it checks PID, start time, path and jobs again. It then measures the new process and writes intent and result to the audit log.
+**In the app:** above the threshold, **Restart service…** explains the effect and asks for an administrator password. It continues only if no runner that OctoRunner knows is running a job, and otherwise offers to try again later. Right before the signal it checks PID, start time, path and jobs again. It then measures the new process and writes intent and result to the audit log.
 
 A job can still arrive in the last moment ([runner lifecycle](ARCHITECTURE.md#who-controls-a-runner-process)). This is accepted: no runner is stopped, and the job at most sees a short gap in file events. The confirmation says so.
 

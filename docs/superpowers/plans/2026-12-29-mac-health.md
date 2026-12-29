@@ -49,4 +49,11 @@ macOS 15+, English and German, no new daemon, no privileged restart until the ow
 
 ## Manual acceptance
 
-Check the signed build's measurements. Guide the owner one step at a time through the experiment in the spec. Record the outcome before implementing step 3 of the spec.
+Check the signed build's measurements. The owner completed the [experiment on macOS 27.2](../../18-idea-mac-health.md#3-restart-the-service-on-request).
+
+### Task 4: Manual service restart
+
+- [x] Add failing tests for the OS and threshold gates, runner activity, identity changes, cancelled or refused authorization, recovery, timeout and audit failures.
+- [x] Recheck the root service and workers after authorization. Use a single SIGTERM, verify the replacement and record both audit entries. Simulate all privileged operations in tests.
+- [x] Wire confirmation and results into the bilingual card, verify layout and run the suites.
+- [ ] Verify the signed app prompt separately.

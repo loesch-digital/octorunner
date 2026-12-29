@@ -65,7 +65,9 @@ public struct SystemMacHealthSampler: Sendable {
         }
     }
 
-    private static func serviceIdentity() -> ProcessIdentity? {
+    static let servicePath = "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/Support/fseventsd"
+
+    static func serviceIdentity() -> ProcessIdentity? {
         let size = proc_listpids(UInt32(PROC_UID_ONLY), 0, nil, 0)
         guard size > 0 else { return nil }
         var pids = [Int32](repeating: 0, count: Int(size) / MemoryLayout<Int32>.stride + 256)
@@ -73,7 +75,7 @@ public struct SystemMacHealthSampler: Sendable {
             proc_listpids(UInt32(PROC_UID_ONLY), 0, buffer.baseAddress, Int32(buffer.count))
         }
         guard count > 0 else { return nil }
-        let executable = "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/Support/fseventsd"
+        let executable = Self.servicePath
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         for pid in pids.prefix(Int(count) / MemoryLayout<Int32>.stride) where pid > 1 {
             let length = proc_pidpath(pid, &path, UInt32(path.count))
