@@ -18,6 +18,7 @@ public final class AppServices {
     public let remoteSyncMonitor = RunnerRemoteSyncMonitor()
     public let storageMaintenance: StorageMaintenanceController
     public let diskMonitor: DiskSpaceMonitor
+    public let macHealth: MacHealthMonitor
     public let jobFailureMonitor: LocalJobFailureMonitor
     public let supervisor: RunnerSupervisorActor
     public let launchAgents: RunnerLaunchAgentInspector
@@ -64,6 +65,7 @@ public final class AppServices {
         healthMonitor = RunnerHealthMonitor(notifications: notifications, sampler: sampler, preferences: preferences,
             supervisor: supervisor, publishesRecoveryEvents: true)
         diskMonitor = DiskSpaceMonitor(preferences: preferences, notifications: notifications)
+        macHealth = MacHealthMonitor(preferences: preferences, notifications: notifications)
         jobFailureMonitor = LocalJobFailureMonitor(preferences: preferences, notifications: notifications, rateBudget: historyRateBudget)
     }
 

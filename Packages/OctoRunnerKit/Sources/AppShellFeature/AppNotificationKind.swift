@@ -6,4 +6,5 @@ public enum AppNotificationKind: Sendable, Equatable {
     case runnerError
     case jobFailure
     case lowDiskSpace
+    case macHealth
 }

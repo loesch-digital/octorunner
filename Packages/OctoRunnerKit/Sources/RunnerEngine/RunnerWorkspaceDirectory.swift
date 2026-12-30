@@ -4,7 +4,15 @@ import Darwin
 import Foundation
 import SyncKit
 
-enum RunnerWorkspaceDirectory {
+public enum RunnerWorkspaceDirectory {
+    /// Only the two layouts provisioned by this app can establish process ownership.
+    public static func isManaged(rootPath: String, workPath: String) -> Bool {
+        let root = URL(filePath: rootPath, directoryHint: .isDirectory)
+        guard root.standardizedFileURL.path == rootPath,
+              root.deletingLastPathComponent().path == AppIdentity.managedRunnersDirectory.path else { return false }
+        return workPath == root.appending(path: "_work").path || workPath == location(for: root, in: base).path
+    }
+
     struct Reservation: Sendable {
         let url: URL
         let identity: stat

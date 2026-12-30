@@ -38,7 +38,7 @@ enum RunnerProcessTree {
         return result
     }
 
-    private static func runnerRoot(_ path: String) -> String? {
+    static func runnerRoot(_ path: String) -> String? {
         let executable = URL(fileURLWithPath: path)
         guard ["Runner.Listener", "Runner.Worker"].contains(executable.lastPathComponent) else { return nil }
         let bin = executable.deletingLastPathComponent()

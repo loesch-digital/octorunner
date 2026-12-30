@@ -74,6 +74,7 @@ extension SettingsTab {
         "Notifications", "Enable macOS notifications", "Play notification sounds",
         "Runner comes online", "Runner goes offline", "Runner enters an error state",
         "Local workflow job fails", "Low disk space",
+        "Mac health", "fseventsd memory limit (GB)", "Automatically end leftover runner processes",
       ]
     }
   }

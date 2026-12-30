@@ -21,6 +21,17 @@ public final class AppPreferencesStore {
     public var reviewedJobFailures: Set<String> {
         didSet { persist(reviewedJobFailures, forKey: "preferences.reviewedJobFailures") }
     }
+    private var storedFootprintLimitGB: Int
+    public var footprintLimitGB: Int {
+        get { storedFootprintLimitGB }
+        set {
+            storedFootprintLimitGB = Self.clamp(newValue, to: 1...128)
+            defaults.set(storedFootprintLimitGB, forKey: "preferences.footprintLimitGB")
+        }
+    }
+    public var automaticallyEndLeftovers: Bool {
+        didSet { defaults.set(automaticallyEndLeftovers, forKey: "preferences.automaticallyEndLeftovers") }
+    }
     private var storedMaxConcurrentRunners: Int
     public var maxConcurrentRunners: Int {
         get { storedMaxConcurrentRunners }
@@ -81,6 +92,8 @@ public final class AppPreferencesStore {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        storedFootprintLimitGB = Self.clamp(defaults.object(forKey: "preferences.footprintLimitGB") as? Int ?? 2, to: 1...128)
+        automaticallyEndLeftovers = defaults.bool(forKey: "preferences.automaticallyEndLeftovers")
         reviewedJobFailures = Self.load(Set<String>.self, from: defaults, key: "preferences.reviewedJobFailures") ?? []
         language = AppLanguage(rawValue: defaults.string(forKey: "preferences.language") ?? "") ?? .system
         launchAtLogin = defaults.object(forKey: "preferences.launchAtLogin") as? Bool ?? false

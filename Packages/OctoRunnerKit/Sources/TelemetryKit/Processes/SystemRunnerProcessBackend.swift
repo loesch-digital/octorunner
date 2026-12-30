@@ -6,6 +6,10 @@ public struct SystemRunnerProcessBackend: RunnerProcessBackend {
     public init() {}
 
     public func sample() throws -> RunnerProcessSample {
+        try sample(checkWorkers: false)
+    }
+
+    func sample(checkWorkers: Bool) throws -> RunnerProcessSample {
         try Task.checkCancellation()
         let bytes = proc_listpids(UInt32(PROC_UID_ONLY), geteuid(), nil, 0)
         guard bytes > 0 else { throw RunnerProcessError.unavailable }
@@ -13,11 +17,15 @@ public struct SystemRunnerProcessBackend: RunnerProcessBackend {
         let count = pids.withUnsafeMutableBytes { buffer in
             proc_listpids(UInt32(PROC_UID_ONLY), geteuid(), buffer.baseAddress, Int32(buffer.count))
         }
-        guard count > 0, Int(count) <= pids.count * MemoryLayout<Int32>.stride else { throw RunnerProcessError.unavailable }
+        guard count > 0, Int(count) < pids.count * MemoryLayout<Int32>.stride else { throw RunnerProcessError.unavailable }
         var processes: [RunnerProcessMetadata] = []
         for pid in pids.prefix(Int(count) / MemoryLayout<Int32>.stride) where pid > 1 {
             try Task.checkCancellation()
-            if let process = metadata(pid: pid) { processes.append(process) }
+            if let process = metadata(pid: pid) {
+                processes.append(process)
+            } else if checkWorkers, couldBeWorker(pid) {
+                throw RunnerProcessError.unavailable
+            }
         }
         return RunnerProcessSample(uptime: ProcessInfo.processInfo.systemUptime, sampledAt: .now, processes: processes)
     }
@@ -52,7 +60,14 @@ public struct SystemRunnerProcessBackend: RunnerProcessBackend {
             cpuTimeSeconds: cpu, residentBytes: hasStats ? task.pti_resident_size : nil)
     }
 
-    private func bsdInfo(_ pid: Int32) -> proc_bsdinfo? {
+    private func couldBeWorker(_ pid: Int32) -> Bool {
+        var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+        let length = proc_name(pid, &buffer, UInt32(buffer.count))
+        if length > 0 { return String(decoding: buffer.prefix(Int(length)), as: UTF8.self) == "Runner.Worker" }
+        return kill(pid, 0) == 0 || errno != ESRCH
+    }
+
+    func bsdInfo(_ pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = MemoryLayout<proc_bsdinfo>.size
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(size)) == size ? info : nil

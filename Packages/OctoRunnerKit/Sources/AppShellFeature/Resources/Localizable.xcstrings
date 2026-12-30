@@ -1,6 +1,198 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "Restart service…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dienst neu starten …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart service…"
+            }
+          }
+        }
+      },
+      "Restart fseventsd?": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd neu starten?"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart fseventsd?"
+            }
+          }
+        }
+      },
+      "Restart fseventsd": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd neu starten"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restart fseventsd"
+            }
+          }
+        }
+      },
+      "macOS will ask for administrator permission. File events can briefly stop, including for a job that starts now. Time Machine is untested. Keep the Mac idle until the service returns.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "macOS fragt nach Administratorrechten. Dateiereignisse können kurz ausbleiben, auch für einen jetzt startenden Job. Time Machine wurde nicht getestet. Warte mit neuen Jobs, bis der Dienst wieder läuft."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "macOS will ask for administrator permission. File events can briefly stop, including for a job that starts now. Time Machine is untested. Keep the Mac idle until the service returns."
+            }
+          }
+        }
+      },
+      "Waiting for authorization or service recovery…": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Warten auf Freigabe oder Rückkehr des Dienstes …"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Waiting for authorization or service recovery…"
+            }
+          }
+        }
+      },
+      "fseventsd restarted. The new measurement is shown below.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd wurde neu gestartet. Unten steht der neue Messwert."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "fseventsd restarted. The new measurement is shown below."
+            }
+          }
+        }
+      },
+      "A runner or build may be active. Try again when all jobs finish.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ein Runner oder Build könnte aktiv sein. Versuche es erneut, wenn alle Jobs beendet sind."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "A runner or build may be active. Try again when all jobs finish."
+            }
+          }
+        }
+      },
+      "The process or reading changed. Check the latest measurement.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Prozess oder Messwert hat sich geändert. Prüfe die aktuelle Messung."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The process or reading changed. Check the latest measurement."
+            }
+          }
+        }
+      },
+      "Authorization was cancelled.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Die Freigabe wurde abgebrochen."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Authorization was cancelled."
+            }
+          }
+        }
+      },
+      "Could not verify a replacement service. Check the next measurement before retrying. Consider restarting your Mac.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der neue Dienst ließ sich nicht bestätigen. Prüfe vor einem weiteren Versuch den nächsten Messwert. Erwäge einen Neustart des Mac."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Could not verify a replacement service. Check the next measurement before retrying. Consider restarting your Mac."
+            }
+          }
+        }
+      },
+      "Could not save the audit entry. Check the log and the service before retrying.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Protokolleintrag konnte nicht gespeichert werden. Prüfe vor einem weiteren Versuch das Protokoll und den Dienst."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Could not save the audit entry. Check the log and the service before retrying."
+            }
+          }
+        }
+      },
+      "The restart request failed. Consider restarting your Mac when jobs finish.": {
+        "localizations": {
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Neustart ist fehlgeschlagen. Erwäge nach Abschluss der Jobs einen Neustart des Mac."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "The restart request failed. Consider restarting your Mac when jobs finish."
+            }
+          }
+        }
+      },
       "Also the limit for the notification about low disk space.": {
         "localizations": {
           "de": {
@@ -16333,6 +16525,346 @@
           "stringUnit": {
             "state": "translated",
             "value": "OctoRunner konnte die Wiederherstellung nicht abschließen. Behalte die Sicherungsdateien und lies den Abschnitt zur Wiederherstellung in der Dokumentation."
+          }
+        }
+      }
+    },
+    "High fseventsd memory usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High fseventsd memory usage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoher Speicherverbrauch von fseventsd"
+          }
+        }
+      }
+    },
+    "Open Host Telemetry to check memory usage and consider restarting your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Host Telemetry to check memory usage and consider restarting your Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe den Speicherverbrauch in der Host-Telemetrie und erwäge einen Neustart deines Mac."
+          }
+        }
+      }
+    },
+    "Mac health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac health"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-Zustand"
+          }
+        }
+      }
+    },
+    "fseventsd memory limit (GB)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd memory limit (GB)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichergrenze für fseventsd (GB)"
+          }
+        }
+      }
+    },
+    "Automatically end leftover runner processes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically end leftover runner processes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebene Runner-Prozesse automatisch beenden"
+          }
+        }
+      }
+    },
+    "OctoRunner checks your Mac every minute and warns in Host Telemetry after three consecutive readings above the limit. Monitoring stops when you quit OctoRunner.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OctoRunner checks your Mac every minute and warns in Host Telemetry after three consecutive readings above the limit. Monitoring stops when you quit OctoRunner."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OctoRunner prüft deinen Mac jede Minute und warnt in der Host-Telemetrie, wenn drei Messwerte in Folge über der Grenze liegen. Die Überwachung endet, wenn du OctoRunner beendest."
+          }
+        }
+      }
+    },
+    "During a memory warning, OctoRunner rechecks processes left in a runner’s work folder after ten idle minutes and asks them to quit without confirmation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During a memory warning, OctoRunner rechecks processes left in a runner’s work folder after ten idle minutes and asks them to quit without confirmation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei einer Speicherwarnung prüft OctoRunner nach zehn Minuten Runner-Inaktivität die im Arbeitsordner verbliebenen Prozesse erneut und fordert sie ohne Rückfrage zum Beenden auf."
+          }
+        }
+      }
+    },
+    "fseventsd exceeded the memory limit three times in a row. Consider restarting your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd exceeded the memory limit three times in a row. Consider restarting your Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd hat die Speichergrenze dreimal in Folge überschritten. Erwäge einen Neustart deines Mac."
+          }
+        }
+      }
+    },
+    "fseventsd memory footprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fseventsd memory footprint"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherverbrauch von fseventsd"
+          }
+        }
+      }
+    },
+    "Swap used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap used"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belegter Swap"
+          }
+        }
+      }
+    },
+    "Swap allocated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap allocated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugewiesener Swap"
+          }
+        }
+      }
+    },
+    "Leftover runner processes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leftover runner processes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebene Runner-Prozesse"
+          }
+        }
+      }
+    },
+    "Could not check for leftover processes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not check for leftover processes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Suche nach verbliebenen Prozessen ist fehlgeschlagen."
+          }
+        }
+      }
+    },
+    "No leftover processes found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leftover processes found."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine verbliebenen Prozesse gefunden."
+          }
+        }
+      }
+    },
+    "End leftover process?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End leftover process?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbliebenen Prozess beenden?"
+          }
+        }
+      }
+    },
+    "End…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beenden…"
+          }
+        }
+      }
+    },
+    "Ask %@ (PID %@) on %@ to quit? OctoRunner will recheck the process and runner before sending SIGTERM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask %@ (PID %@) on %@ to quit? OctoRunner will recheck the process and runner before sending SIGTERM."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (PID %@) von %@ zum Beenden auffordern? OctoRunner prüft Prozess und Runner erneut, bevor SIGTERM gesendet wird."
+          }
+        }
+      }
+    },
+    "The leftover process ended.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The leftover process ended."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der verbliebene Prozess wurde beendet."
+          }
+        }
+      }
+    },
+    "The process was still running after SIGTERM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The process was still running after SIGTERM."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Prozess lief nach SIGTERM noch."
+          }
+        }
+      }
+    },
+    "The termination request could not be completed or fully recorded. Check the audit log and the next scan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The termination request could not be completed or fully recorded. Check the audit log and the next scan."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfrage zum Beenden konnte nicht abgeschlossen oder vollständig protokolliert werden. Prüfe das Audit-Protokoll und die nächste Prozessprüfung."
           }
         }
       }

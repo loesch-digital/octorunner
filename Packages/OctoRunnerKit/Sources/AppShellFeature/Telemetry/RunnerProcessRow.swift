@@ -8,6 +8,7 @@ struct RunnerProcessRow: View {
     let isTerminating: Bool
     let inspect: (InspectedRunnerProcess) -> Void
     let terminate: (InspectedRunnerProcess) -> Void
+    var isLeftover = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -40,10 +41,12 @@ struct RunnerProcessRow: View {
 
     private var metrics: some View {
         HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("CPU", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
-                if let cpu = process.cpuPercent { Text(cpu / 100, format: .percent.precision(.fractionLength(1))).monospacedDigit() }
-                else { Text("—") }
+            if !isLeftover {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("CPU", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
+                    if let cpu = process.cpuPercent { Text(cpu / 100, format: .percent.precision(.fractionLength(1))).monospacedDigit() }
+                    else { Text("—") }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Resident memory", bundle: .module).font(.caption).foregroundStyle(OctoTheme.secondaryText)
@@ -62,10 +65,12 @@ struct RunnerProcessRow: View {
             Button { inspect(process) } label: { Text("Inspect", bundle: .module) }
                 .accessibilityLabel(Text("Inspect", bundle: .module))
                 .accessibilityHint(Text("Show the process identity, executable and latest measurements.", bundle: .module))
-            Button(role: .destructive) { terminate(process) } label: { Text("Terminate…", bundle: .module) }
-                .disabled(isTerminating)
-                .accessibilityLabel(Text("Terminate…", bundle: .module))
-                .accessibilityHint(Text("Review and confirm a SIGTERM request for this process.", bundle: .module))
+            Button(role: .destructive) { terminate(process) } label: {
+                if isLeftover { Text("End…", bundle: .module) }
+                else { Text("Terminate…", bundle: .module) }
+            }
+            .disabled(isTerminating)
+            .accessibilityHint(Text("Review and confirm a SIGTERM request for this process.", bundle: .module))
         }
         .buttonStyle(.bordered)
     }
