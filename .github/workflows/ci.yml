@@ -85,9 +85,9 @@ jobs:
     name: Build and test the macOS app
     needs: scope
     if: needs.scope.outputs.website_only == 'false'
-    # Temporary hosted fallback while xcode-27 jobs expire without a runner.
+    # Temporary fallback while hosted arm64 jobs expire without a runner.
     # https://github.com/actions/runner-images/issues/15616
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
@@ -141,6 +141,7 @@ jobs:
           xcodebuild -project OctoRunner.xcodeproj \
             -scheme OctoRunner \
             -configuration Release \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
