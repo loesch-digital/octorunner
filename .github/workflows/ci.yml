@@ -85,12 +85,10 @@ jobs:
     name: Build and test the macOS app
     needs: scope
     if: needs.scope.outputs.website_only == 'false'
-    # Temporary fallback while hosted arm64 jobs expire without a runner.
-    # https://github.com/actions/runner-images/issues/15616
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 20
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       BUNDLE_FROZEN: "true"
       BUNDLE_PATH: vendor/bundle
       BUNDLE_VERSION: system
@@ -112,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: swift-coverage-xcode-26
+          name: swift-coverage-xcode-27
           path: Packages/OctoRunnerKit/.build/**/codecov/*.json
           include-hidden-files: true
           retention-days: 14
@@ -141,7 +139,6 @@ jobs:
           xcodebuild -project OctoRunner.xcodeproj \
             -scheme OctoRunner \
             -configuration Release \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
@@ -166,7 +163,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: settings-ui-tests-xcode-26
+          name: settings-ui-tests-xcode-27
           path: DerivedData/SettingsUITests.xcresult
           retention-days: 7
 

@@ -89,19 +89,13 @@ class WorkflowCommandTests(unittest.TestCase):
                 self.assertTrue(all(not path.exists() for path in paths[:2]))
                 self.assertTrue(all((path / "file").exists() for path in paths[2:]))
 
-    def test_build_workflows_pin_the_toolchain_available_on_each_hosted_image(self):
-        for workflow, image, version in (
-            ("ci.yml", "macos-26-intel", "26.6"),
-            ("release.yml", "xcode-27", "27.2"),
-        ):
+    def test_build_workflows_use_the_same_current_toolchain(self):
+        for workflow in ("ci.yml", "release.yml"):
             with self.subTest(workflow=workflow):
                 source = (ROOT / ".github/workflows" / workflow).read_text()
-                self.assertEqual(re.findall(r"^    runs-on: ((?:macos|xcode)-.+)$", source, re.MULTILINE), [image])
-                self.assertIn(f"DEVELOPER_DIR: /Applications/Xcode_{version}.app/Contents/Developer", source)
+                self.assertEqual(re.findall(r"^    runs-on: (xcode-.+)$", source, re.MULTILINE), ["xcode-27"])
+                self.assertIn("DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", source)
                 self.assertNotIn("matrix.", source)
-        release_build = workflow_run("ci.yml", "Build OctoRunner.app (Release)")
-        self.assertIn("ARCHS=arm64", release_build)
-        self.assertIn("ONLY_ACTIVE_ARCH=NO", release_build)
 
     def test_ci_skips_the_mac_build_only_for_website_changes(self):
         source = (ROOT / ".github/workflows/ci.yml").read_text()
