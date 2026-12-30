@@ -89,12 +89,15 @@ class WorkflowCommandTests(unittest.TestCase):
                 self.assertTrue(all(not path.exists() for path in paths[:2]))
                 self.assertTrue(all((path / "file").exists() for path in paths[2:]))
 
-    def test_build_workflows_use_the_same_current_toolchain(self):
-        for workflow in ("ci.yml", "release.yml"):
+    def test_build_workflows_pin_the_toolchain_available_on_each_hosted_image(self):
+        for workflow, image, version in (
+            ("ci.yml", "macos-26", "26.6"),
+            ("release.yml", "xcode-27", "27.2"),
+        ):
             with self.subTest(workflow=workflow):
                 source = (ROOT / ".github/workflows" / workflow).read_text()
-                self.assertEqual(re.findall(r"^    runs-on: (xcode-.+)$", source, re.MULTILINE), ["xcode-27"])
-                self.assertIn("DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", source)
+                self.assertEqual(re.findall(r"^    runs-on: ((?:macos|xcode)-.+)$", source, re.MULTILINE), [image])
+                self.assertIn(f"DEVELOPER_DIR: /Applications/Xcode_{version}.app/Contents/Developer", source)
                 self.assertNotIn("matrix.", source)
 
     def test_ci_skips_the_mac_build_only_for_website_changes(self):

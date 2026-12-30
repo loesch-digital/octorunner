@@ -102,7 +102,9 @@ The tag is the only place for the version number. The workflow writes it into th
 
 Actions are pinned to commits, Fastlane by `Gemfile.lock` with checksums, and XcodeGen by version and checksum in `scripts/install-xcodegen.sh`. Dependabot proposes updates for actions and Fastlane. Update XcodeGen by hand. The workflow holds GitHub’s SSH host key from [GitHub’s metadata](https://api.github.com/meta).
 
-CI and releases run on the GitHub-hosted image `xcode-27`. Never give a self-hosted runner of this repository that label: pull requests from forks could then run on it. `.github/actionlint.yaml` lists the label because actionlint does not know it. actionlint 1.7.12 also reports the valid key `queue` in `release.yml`.
+CI temporarily uses GitHub's `macos-26` image with Xcode 26.6 while [Xcode 27 jobs expire before assignment](https://github.com/actions/runner-images/issues/15616). Releases use `xcode-27` with Xcode 27.2. Once GitHub assigns those jobs reliably, restore the release toolchain in CI and update the artifact names and workflow test together.
+
+Never give a self-hosted runner of this repository either hosted label: pull requests from forks could then run on it. `.github/actionlint.yaml` lists `xcode-27` because actionlint does not know it. actionlint 1.7.12 also reports the valid key `queue` in `release.yml`.
 
 ## Test time limits
 
