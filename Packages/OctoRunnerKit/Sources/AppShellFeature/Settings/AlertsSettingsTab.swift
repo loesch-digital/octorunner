@@ -148,11 +148,9 @@ public struct AlertsSettingsTab: View {
   }
 
   private var notificationBinding: Binding<Bool> {
-    Binding(get: { preferences.notificationPolicy.enabled }, set: changePermission)
-  }
-
-  private func changePermission(_ enabled: Bool) {
-    permissionTask?.cancel()
-    permissionTask = Task { await notifications.setEnabled(enabled) }
+    Binding(get: { preferences.notificationPolicy.enabled }) { enabled in
+      permissionTask?.cancel()
+      permissionTask = Task { await notifications.setEnabled(enabled) }
+    }
   }
 }

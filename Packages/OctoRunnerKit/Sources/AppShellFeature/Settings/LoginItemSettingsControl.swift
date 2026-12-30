@@ -37,11 +37,9 @@ public struct LoginItemSettingsControl: View {
   // An asynchronous system write must reconcile its actual result, rather than
   // optimistically updating the saved preference through a normal binding.
   private var loginBinding: Binding<Bool> {
-    Binding(get: { preferences.launchAtLogin }, set: changeRegistration)
-  }
-
-  private func changeRegistration(_ enabled: Bool) {
-    registrationTask?.cancel()
-    registrationTask = Task { await integration.setLaunchAtLogin(enabled) }
+    Binding(get: { preferences.launchAtLogin }) { enabled in
+      registrationTask?.cancel()
+      registrationTask = Task { await integration.setLaunchAtLogin(enabled) }
+    }
   }
 }
